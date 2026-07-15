@@ -73,10 +73,10 @@ export default function useInfiniteScroll(endpoint, params = {}) {
 
     // Trigger initial load when reset clears items
     useEffect(() => {
-        if (items.length === 0 && hasMore && !isLoading && !isLoadingMore) {
+        if (items.length === 0 && hasMore && !isLoading && !isLoadingMore && !error) {
             fetchPage(1, false);
         }
-    }, [items.length, hasMore, isLoading, isLoadingMore, fetchPage]);
+    }, [items.length, hasMore, isLoading, isLoadingMore, error, fetchPage]);
 
     const loadMore = useCallback(() => {
         if (hasMore && !isLoading && !isLoadingMore) {
