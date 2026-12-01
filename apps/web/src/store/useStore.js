@@ -85,24 +85,29 @@ export const useAppStore = create(
                 // 3. Fetch role and profile (using main client is safe now)
                 let role = 'CUSTOMER';
                 let favorites = [];
+                let userData = null;
                 try {
                     const meRes = await apiClient.get('/auth/users/me/');
-                    role = meRes.data.role || 'CUSTOMER';
-                    const rawFavorites = meRes.data.favorite_stores || [];
+                    userData = meRes.data;
+                    role = userData.role || 'CUSTOMER';
+                    const rawFavorites = userData.favorite_stores || [];
                     favorites = rawFavorites.map(s => typeof s === 'object' ? s.id : s);
                 } catch (meErr) {
                     console.error("Profile fetch failed, defaulting to CUSTOMER", meErr);
                 }
 
-                set({ token: access, userRole: role, savedStores: favorites });
+                set({ token: access, userRole: role, savedStores: favorites, currentUser: userData });
                 return role;
             },
 
             clearAuth: () => {
                 localStorage.removeItem('access_token');
                 localStorage.removeItem('refresh_token');
-                set({ token: null, userRole: null });
+                set({ token: null, userRole: null, currentUser: null });
             },
+
+            currentUser: null,
+            setCurrentUser: (user) => set({ currentUser: user }),
 
             refreshUserRole: async () => {
                 const token = localStorage.getItem('access_token');
@@ -117,7 +122,8 @@ export const useAppStore = create(
                         const favorites = rawFavorites.map(s => typeof s === 'object' ? s.id : s);
                         set({ 
                             userRole: data.role || 'CUSTOMER',
-                            savedStores: favorites
+                            savedStores: favorites,
+                            currentUser: data
                         });
                     }
                 } catch (e) {
@@ -138,9 +144,11 @@ export const useAppStore = create(
 
             // Location Slice
             userLocation: { lat: null, lng: null, name: null, granted: false },
+            locationRadius: null,
             setUserLocation: (loc) => set((state) => ({
                 userLocation: { ...state.userLocation, ...loc }
             })),
+            setLocationRadius: (radius) => set({ locationRadius: radius }),
             clearUserLocation: () => set({
                 userLocation: { lat: null, lng: null, name: null, granted: false }
             }),
@@ -195,7 +203,9 @@ export const useAppStore = create(
                 selectedStore: state.selectedStore,
                 activeReservation: state.activeReservation,
                 userLocation: state.userLocation,
-                savedStores: state.savedStores
+                locationRadius: state.locationRadius,
+                savedStores: state.savedStores,
+                currentUser: state.currentUser
             }),
         }
     )
