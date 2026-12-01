@@ -12,12 +12,11 @@ import {
 import toast from 'react-hot-toast';
 import { useAppStore } from '../store/useStore';
 import { useCurrency, formatPriceStatic } from '../utils/useCurrency';
+import { resolveMediaUrl } from '../utils/imageUtils';
 import { QRCodeSVG } from 'qrcode.react';
 import OptimizedImage from '../components/OptimizedImage';
 import PaginationControls from '../components/PaginationControls';
 import PackagingSlip from '../components/PackagingSlip';
-
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8008';
 
 const softChime = new Audio('/media/sounds/chapuunotification.mp3');
 softChime.preload = 'auto';
@@ -2422,7 +2421,7 @@ export default function SellerDashboard() {
                             <div className="mb-4">
                                 <p className="text-xs font-bold text-slate-400 uppercase mb-1">Receipt Image</p>
                                 <OptimizedImage
-                                    src={`${BACKEND_URL}${verifyModal.order.payment_receipt}`}
+                                    src={resolveMediaUrl(verifyModal.order.payment_receipt)}
                                     alt="Payment receipt"
                                     className="rounded-xl max-h-60 w-full object-contain border border-white/10"
                                     wrapperClassName="w-full"
