@@ -17,7 +17,7 @@ import OptimizedImage from '../components/OptimizedImage';
 import PaginationControls from '../components/PaginationControls';
 import PackagingSlip from '../components/PackagingSlip';
 
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000';
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8008';
 
 const softChime = new Audio('/media/sounds/chapuunotification.mp3');
 softChime.preload = 'auto';
