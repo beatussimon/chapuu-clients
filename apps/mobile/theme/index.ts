@@ -1,32 +1,71 @@
 export const colors = {
-  // Brand
+  // Brand - Editorial Monochrome (Option 5)
   primary: {
-    400: '#facc15', // Gold accent
-    500: '#eab308', // Primary gold
-    600: '#ca8a04',
+    50: '#fafafa',
+    100: '#f4f4f5',
+    200: '#e4e4e7',
+    300: '#d4d4d8',
+    400: '#a1a1aa',
+    500: '#000000', // Stark Jet Black
+    600: '#18181b',
+    700: '#27272a',
+    800: '#3f3f46',
+    900: '#52525b',
+    white: '#ffffff',
+  },
+
+  // Subtle Champagne / Bronze Accent (Loyalty Gold Tier & Ratings)
+  champagne: {
+    300: '#E8D5B5',
+    400: '#D4AF37',
+    500: '#C5A880',
+    600: '#B08D57',
   },
   
-  // Backgrounds
+  // Backgrounds - Warm Dark Mode
   dark: {
-    900: '#0f172a', // Main slate bg
-    950: '#020617', // Deep slate bg
+    900: '#121212', // Warm obsidian
+    950: '#0a0a0a', // Deep black
+    card: '#161616',
+    cardBorder: 'rgba(255, 255, 255, 0.08)',
+  },
+
+  // Backgrounds - Crisp Light Mode
+  light: {
+    bg: '#ffffff',
+    surface: '#faf8f5',
+    card: '#ffffff',
+    cardBorder: 'rgba(0, 0, 0, 0.08)',
+  },
+
+  // Inverted Contrast Hero Cards (Signature Mockup Pattern)
+  heroCard: {
+    darkHeroBg: '#FAF6F0', // Cream hero card on dark screen
+    darkHeroText: '#181614',
+    lightHeroBg: '#181614', // Charcoal hero card on light screen
+    lightHeroText: '#FAF6F0',
   },
   
   // Text
   text: {
     primary: '#ffffff',
-    secondary: '#94a3b8', // slate-400
-    tertiary: '#64748b', // slate-500
+    secondary: '#a1a1aa',
+    tertiary: '#71717a',
+    darkPrimary: '#09090b',
+    darkSecondary: '#71717a',
+    darkTertiary: '#a1a1aa',
   },
   
-  // States
-  success: '#10b981', // emerald-500
-  error: '#ef4444', // red-500
-  warning: '#f97316', // orange-500
+  // Food-Specific Standards & States
+  veg: '#10b981', // Crisp Emerald for Veg
+  nonVeg: '#ef4444', // Crisp Red for Non-Veg
+  success: '#10b981',
+  error: '#ef4444',
+  warning: '#f59e0b',
   
   // UI Elements
-  border: 'rgba(255, 255, 255, 0.05)',
-  surface: 'rgba(255, 255, 255, 0.03)',
+  border: 'rgba(255, 255, 255, 0.08)',
+  surface: 'rgba(255, 255, 255, 0.04)',
   surfaceHighlight: 'rgba(255, 255, 255, 0.08)',
 };
 
@@ -41,7 +80,7 @@ export const spacing = {
 
 export const typography = {
   fontFamily: {
-    regular: 'System', // Will use Inter/San Francisco/Roboto
+    regular: 'System',
     bold: 'System',
     black: 'System',
   },
@@ -58,12 +97,13 @@ export const typography = {
 };
 
 export const borderRadius = {
-  sm: 4,
-  md: 8,
-  lg: 12,
-  xl: 16,
+  sm: 6,
+  md: 10,
+  lg: 16,
+  xl: 20,
   '2xl': 24,
   '3xl': 32,
+  pill: 9999,
   full: 9999,
 };
 
@@ -89,12 +129,12 @@ export const shadows = {
     shadowRadius: 15,
     elevation: 10,
   },
-  glowPrimary: {
-    shadowColor: colors.primary[500],
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    elevation: 5,
+  pillButton: {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 4,
   }
 };
 

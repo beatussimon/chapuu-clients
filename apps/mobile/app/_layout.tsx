@@ -79,7 +79,7 @@ export default function RootLayout() {
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [canAskAgain, setCanAskAgain] = useState(true);
   const [hasLoggedIn, setHasLoggedIn] = useState(false);
-  const [theme, setTheme] = useState<'dark' | 'legacy'>('dark');
+  const [theme, setTheme] = useState<'dark' | 'light' | 'legacy'>('dark');
 
   const [showSplash, setShowSplash] = useState(true);
   const splashOpacity = useRef(new Animated.Value(1)).current;
@@ -457,7 +457,7 @@ export default function RootLayout() {
     setActiveOrderCount(count);
   };
 
-  const updateTheme = async (newTheme: 'dark' | 'legacy') => {
+  const updateTheme = async (newTheme: 'dark' | 'light' | 'legacy') => {
     setTheme(newTheme);
     try {
       await AsyncStorage.setItem('chapuu_theme', newTheme);
@@ -515,7 +515,7 @@ export default function RootLayout() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme === 'legacy' ? '#020617' : '#000000' }}>
+    <View style={{ flex: 1, backgroundColor: theme === 'light' ? '#ffffff' : theme === 'legacy' ? '#020617' : '#0a0a0a' }}>
     <KeyboardProvider>
       <UserContext.Provider value={{ 
         userRole, 
@@ -546,7 +546,7 @@ export default function RootLayout() {
         screenOptions={{
           headerShown: false,
           animation: 'none',
-          contentStyle: { backgroundColor: theme === 'legacy' ? '#020617' : '#000000' },
+          contentStyle: { backgroundColor: theme === 'light' ? '#ffffff' : theme === 'legacy' ? '#020617' : '#0a0a0a' },
         }}
       >
         {token ? <Stack.Screen name="(tabs)" /> : null}
@@ -565,7 +565,7 @@ export default function RootLayout() {
             StyleSheet.absoluteFill, 
             { 
               opacity: splashOpacity, 
-              backgroundColor: theme === 'legacy' ? '#020617' : '#000000', 
+              backgroundColor: theme === 'light' ? '#ffffff' : theme === 'legacy' ? '#020617' : '#0a0a0a', 
               justifyContent: 'center', 
               alignItems: 'center', 
               gap: 24,

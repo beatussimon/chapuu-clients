@@ -20,7 +20,7 @@ export interface UserContextType {
   activeOrderCount: number;
   pendingDeepLinkPath: string | null;
   activeReservation: number | null;
-  theme: 'dark' | 'legacy';
+  theme: 'dark' | 'light' | 'legacy';
   updateUser: (role: string | null, token: string | null, refreshToken?: string | null) => void;
   updateCart: (cart: CartItem[]) => void;
   updateUserLocation: (loc: UserLocation) => void;
@@ -30,7 +30,7 @@ export interface UserContextType {
   setActiveReservation: (reservationId: number | null) => void;
   requestLocationPermission: () => Promise<void>;
   fetchUserProfile: () => Promise<void>;
-  updateTheme: (theme: 'dark' | 'legacy') => void;
+  updateTheme: (theme: 'dark' | 'light' | 'legacy') => void;
 }
 
 export const UserContext = createContext<UserContextType>({
