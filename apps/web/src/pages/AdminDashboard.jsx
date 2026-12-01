@@ -712,29 +712,29 @@ export default function AdminDashboard() {
 
             {/* Mobile Scrollable top navigation tabs */}
             <div className="flex items-center gap-2 mb-8 sticky top-2 z-30">
-                <div className="flex bg-dark-900 border border-white/5 rounded-2xl p-1.5 overflow-x-auto w-full backdrop-blur-md bg-dark-900/90 gap-1.5 scrollbar-none no-scrollbar flex-1 min-w-0">
-                    <button onClick={() => setActiveTab('ANALYTICS')} className={`px-4 py-2 rounded-xl text-xs md:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all cursor-pointer ${activeTab === 'ANALYTICS' ? 'bg-primary-500 text-dark-950 shadow-lg shadow-primary-500/20' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
+                <div className="flex bg-dark-900 border border-white/5 rounded-full p-1.5 overflow-x-auto w-full backdrop-blur-md bg-dark-900/90 gap-1.5 scrollbar-none no-scrollbar flex-1 min-w-0">
+                    <button onClick={() => setActiveTab('ANALYTICS')} className={`px-4 py-2 rounded-full text-xs md:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all cursor-pointer ${activeTab === 'ANALYTICS' ? 'bg-[#EB4D2D] text-white shadow-md shadow-[#EB4D2D]/20' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
                         <BarChart3 size={16} /> Analytics
                     </button>
-                    <button onClick={() => setActiveTab('MANAGEMENT')} className={`px-4 py-2 rounded-xl text-xs md:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all cursor-pointer ${activeTab === 'MANAGEMENT' ? 'bg-primary-500 text-dark-950 shadow-lg shadow-primary-500/20' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
+                    <button onClick={() => setActiveTab('MANAGEMENT')} className={`px-4 py-2 rounded-full text-xs md:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all cursor-pointer ${activeTab === 'MANAGEMENT' ? 'bg-[#EB4D2D] text-white shadow-md shadow-[#EB4D2D]/20' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
                         <Store size={16} /> Stores Hub
                     </button>
-                    <button onClick={() => setActiveTab('PAYMENTS')} className={`px-4 py-2 rounded-xl text-xs md:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all cursor-pointer ${activeTab === 'PAYMENTS' ? 'bg-primary-500 text-dark-950 shadow-lg shadow-primary-500/20' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
+                    <button onClick={() => setActiveTab('PAYMENTS')} className={`px-4 py-2 rounded-full text-xs md:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all cursor-pointer ${activeTab === 'PAYMENTS' ? 'bg-[#EB4D2D] text-white shadow-md shadow-[#EB4D2D]/20' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
                         <DollarSign size={16} /> Payments
                     </button>
-                    <button onClick={() => setActiveTab('COMMISSIONS')} className={`px-4 py-2 rounded-xl text-xs md:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all cursor-pointer ${activeTab === 'COMMISSIONS' ? 'bg-primary-500 text-dark-950 shadow-lg shadow-primary-500/20' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
+                    <button onClick={() => setActiveTab('COMMISSIONS')} className={`px-4 py-2 rounded-full text-xs md:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all cursor-pointer ${activeTab === 'COMMISSIONS' ? 'bg-[#EB4D2D] text-white shadow-md shadow-[#EB4D2D]/20' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
                         <Coins size={16} /> Commissions
                     </button>
-                    <button onClick={() => setActiveTab('USERS')} className={`px-4 py-2 rounded-xl text-xs md:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all cursor-pointer ${activeTab === 'USERS' ? 'bg-primary-500 text-dark-950 shadow-lg shadow-primary-500/20' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
+                    <button onClick={() => setActiveTab('USERS')} className={`px-4 py-2 rounded-full text-xs md:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all cursor-pointer ${activeTab === 'USERS' ? 'bg-[#EB4D2D] text-white shadow-md shadow-[#EB4D2D]/20' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
                         <Users size={16} /> Roles
                     </button>
-                    <button onClick={() => setActiveTab('APPLICATIONS')} className={`px-4 py-2 rounded-xl text-xs md:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all cursor-pointer ${activeTab === 'APPLICATIONS' ? 'bg-primary-500 text-dark-950 shadow-lg shadow-primary-500/20' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
+                    <button onClick={() => setActiveTab('APPLICATIONS')} className={`px-4 py-2 rounded-full text-xs md:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all cursor-pointer ${activeTab === 'APPLICATIONS' ? 'bg-[#EB4D2D] text-white shadow-md shadow-[#EB4D2D]/20' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
                         <ClipboardList size={16} /> Applications
                     </button>
-                    <button onClick={() => setActiveTab('NOTICES')} className={`px-4 py-2 rounded-xl text-xs md:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all cursor-pointer ${activeTab === 'NOTICES' ? 'bg-primary-500 text-dark-950 shadow-lg shadow-primary-500/20' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
+                    <button onClick={() => setActiveTab('NOTICES')} className={`px-4 py-2 rounded-full text-xs md:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all cursor-pointer ${activeTab === 'NOTICES' ? 'bg-[#EB4D2D] text-white shadow-md shadow-[#EB4D2D]/20' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
                         <Bell size={16} /> Notices
                     </button>
-                    <button onClick={() => setActiveTab('SUPPORT_SETTINGS')} className={`px-4 py-2 rounded-xl text-xs md:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all cursor-pointer ${activeTab === 'SUPPORT_SETTINGS' ? 'bg-primary-500 text-dark-950 shadow-lg shadow-primary-500/20' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
+                    <button onClick={() => setActiveTab('SUPPORT_SETTINGS')} className={`px-4 py-2 rounded-full text-xs md:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all cursor-pointer ${activeTab === 'SUPPORT_SETTINGS' ? 'bg-[#EB4D2D] text-white shadow-md shadow-[#EB4D2D]/20' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
                         <Shield size={16} /> Support & Safety
                     </button>
                 </div>

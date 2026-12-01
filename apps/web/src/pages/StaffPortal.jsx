@@ -228,11 +228,11 @@ export default function StaffPortal() {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-4 mb-8 border-b border-white/10 pb-4">
-        <button onClick={() => setActiveTab('REGISTER')} className={`px-4 py-2 rounded-xl font-bold transition-all ${activeTab === 'REGISTER' ? 'bg-primary-500 text-dark-950' : 'bg-white/5 text-slate-400 hover:bg-white/10'}`}>
+      <div className="flex gap-3 mb-8 border-b border-white/10 pb-4">
+        <button onClick={() => setActiveTab('REGISTER')} className={`px-5 py-2.5 rounded-full font-bold transition-all cursor-pointer ${activeTab === 'REGISTER' ? 'bg-[#EB4D2D] text-white shadow-md' : 'bg-white/5 text-slate-400 hover:bg-white/10'}`}>
           {editAppId ? 'Edit Application' : 'Register New Seller'}
         </button>
-        <button onClick={() => setActiveTab('SUBMISSIONS')} className={`px-4 py-2 rounded-xl font-bold transition-all ${activeTab === 'SUBMISSIONS' ? 'bg-primary-500 text-dark-950' : 'bg-white/5 text-slate-400 hover:bg-white/10'}`}>
+        <button onClick={() => setActiveTab('SUBMISSIONS')} className={`px-5 py-2.5 rounded-full font-bold transition-all cursor-pointer ${activeTab === 'SUBMISSIONS' ? 'bg-[#EB4D2D] text-white shadow-md' : 'bg-white/5 text-slate-400 hover:bg-white/10'}`}>
           My Submissions
         </button>
       </div>
@@ -249,7 +249,7 @@ export default function StaffPortal() {
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
                     <input type="text" value={searchUsername} onChange={(e) => setSearchUsername(e.target.value)} placeholder="Username..." className="w-full bg-dark-950 border border-white/10 rounded-xl py-2 pl-10 pr-4 text-white focus:outline-none focus:border-primary-500 transition-colors" />
                   </div>
-                  <button type="submit" disabled={isSearching} className="bg-white/10 hover:bg-white/20 text-white px-4 rounded-xl font-bold transition-colors">
+                  <button type="submit" disabled={isSearching} className="bg-white/10 hover:bg-white/20 text-white px-5 rounded-full font-bold transition-colors cursor-pointer">
                     {isSearching ? '...' : 'Find'}
                   </button>
                 </form>
@@ -417,12 +417,12 @@ export default function StaffPortal() {
 
               <div className="pt-6 border-t border-white/10 flex justify-end gap-4">
                 {editAppId && (
-                  <button type="button" onClick={resetForm} className="px-6 py-3 rounded-xl font-bold text-slate-300 hover:bg-white/10 transition-colors">Cancel Edit</button>
+                  <button type="button" onClick={resetForm} className="px-6 py-3 rounded-full font-bold text-slate-300 hover:bg-white/10 transition-colors cursor-pointer">Cancel Edit</button>
                 )}
                 <button 
                   type="submit" 
                   disabled={isSubmitting || !foundUser || (venuePhotos.length === 0 && !editAppId)} 
-                  className="px-8 py-3 rounded-xl font-bold bg-primary-500 text-dark-950 hover:bg-primary-400 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+                  className="px-8 py-3.5 rounded-full font-bold bg-[#EB4D2D] hover:bg-[#d63f20] text-white disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-md flex items-center gap-2 cursor-pointer"
                 >
                   {isSubmitting ? 'Submitting...' : (editAppId ? 'Submit Corrections' : 'Send to Customer to Sign')}
                   {!isSubmitting && <ArrowRight size={18} />}
@@ -470,7 +470,7 @@ export default function StaffPortal() {
                       <td className="px-6 py-4">{getStatusBadge(app.status)}</td>
                       <td className="px-6 py-4 text-right">
                         {app.status === 'REJECTED' && (
-                          <button onClick={() => handleEditRejected(app.id)} className="text-xs font-bold text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1 ml-auto">
+                          <button onClick={() => handleEditRejected(app.id)} className="text-xs font-bold text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 px-3.5 py-1.5 rounded-full transition-colors flex items-center gap-1 ml-auto cursor-pointer">
                             <RefreshCcw size={12} /> Edit & Resubmit
                           </button>
                         )}

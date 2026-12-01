@@ -1,17 +1,24 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *, .dark, .dark *));
+
 @theme {
-  --color-primary-50: #fefce8;
-  --color-primary-100: #fef9c3;
-  --color-primary-200: #fef08a;
-  --color-primary-300: #fde047;
-  --color-primary-400: #facc15;
-  --color-primary-500: #eab308;
-  --color-primary-600: #ca8a04;
-  --color-primary-700: #a16207;
-  --color-primary-800: #854d0e;
-  --color-primary-900: #713f12;
-  --color-primary-950: #422006;
+  --color-primary-50: #fafafa;
+  --color-primary-100: #f4f4f5;
+  --color-primary-200: #e4e4e7;
+  --color-primary-300: #d4d4d8;
+  --color-primary-400: #a1a1aa;
+  --color-primary-500: #000000;
+  --color-primary-600: #18181b;
+  --color-primary-700: #27272a;
+  --color-primary-800: #3f3f46;
+  --color-primary-900: #52525b;
+  --color-primary-950: #09090b;
+
+  --color-champagne-300: #e8d5b5;
+  --color-champagne-400: #d4af37;
+  --color-champagne-500: #c5a880;
+  --color-champagne-600: #b08d57;
 
   --color-dark-50: #FFFFFF;
   --color-dark-800: #1C1C1E;
@@ -37,9 +44,24 @@
   border: 1px solid rgba(255, 255, 255, 0.16);
 }
 
+@utility pill-btn {
+  border-radius: 9999px;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 body {
-  @apply bg-dark-950 text-slate-100 antialiased font-sans flex flex-col min-h-screen selection:bg-primary-500 selection:text-dark-950;
-  background-color: #000000;
+  @apply antialiased font-sans flex flex-col min-h-screen;
+  background-color: #FAF8F5;
+  color: #09090b;
 }
 
 /* Hide scrollbars for slick UI but keep functionality */
@@ -60,14 +82,35 @@ body {
   @apply bg-slate-600;
 }
 
-/* Make date and time picker input controls readable in premium dark mode */
+/* Custom smooth scrollbar for sidebars and panels */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(156, 163, 175, 0.35);
+  border-radius: 9999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(156, 163, 175, 0.6);
+}
+.dark .custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+}
+.dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+/* Make date and time picker input controls readable */
 input[type="date"],
 input[type="time"],
 input[type="datetime-local"] {
   color-scheme: dark;
 }
 
-/* Explicit fallback filter and white SVG backgrounds to guarantee absolute visibility of the icons in all WebKit browsers */
 input[type="date"]::-webkit-calendar-picker-indicator,
 input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='4' width='18' height='18' rx='2' ry='2'></rect><line x1='16' y1='2' x2='16' y2='6'></line><line x1='8' y1='2' x2='8' y2='6'></line><line x1='3' y1='10' x2='21' y2='10'></line></svg>") !important;
@@ -143,112 +186,57 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   padding-bottom: 0 !important;
 }
 
-/* Monochrome Dark Mode theme overrides */
+/* Monochrome Dark Mode */
 [data-theme="dark"] {
-  /* Overrides for background and panel dark colors */
-  --color-dark-950: #000000 !important; /* Pure solid black background */
-  --color-dark-900: #121212 !important; /* Deep flat dark panel surface */
-  --color-dark-800: #1C1C1E !important; /* Hover surface */
-  --color-dark-50: #FFFFFF !important;  /* High contrast text */
+  --color-dark-950: #0a0a0a !important;
+  --color-dark-900: #141414 !important;
+  --color-dark-800: #202022 !important;
+  --color-dark-50: #FFFFFF !important;
 
-  /* Overrides for yellow primary colors (force solid yellow gold) */
-  --color-primary-50: rgba(234, 179, 8, 0.1) !important;
-  --color-primary-100: rgba(234, 179, 8, 0.1) !important;
-  --color-primary-200: #EAB308 !important;
-  --color-primary-300: #EAB308 !important;
-  --color-primary-400: #EAB308 !important;
-  --color-primary-500: #EAB308 !important;
-  --color-primary-600: #EAB308 !important;
-  --color-primary-700: #EAB308 !important;
-  --color-primary-800: #EAB308 !important;
-  --color-primary-900: #EAB308 !important;
-  --color-primary-950: #EAB308 !important;
-
-  /* Overrides for body backgrounds */
+  background-color: #0a0a0a !important;
   background-image: none !important;
 }
 
-/* Force pure black background on html, body, and root under dark mode */
 [data-theme="dark"],
 [data-theme="dark"] body,
 [data-theme="dark"] #root {
-  background-color: #000000 !important;
+  background-color: #0a0a0a !important;
   background-image: none !important;
 }
 
-/* Override glass-dark utility under dark mode to be solid and clean dark panel */
-[data-theme="dark"] .glass-dark,
-[data-theme="dark"] [class*="glass-dark"] {
-  background: #121212 !important;
-  border-color: rgba(255, 255, 255, 0.16) !important; /* Increased line opacity */
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-
-/* Update borders for clean visual line separation with increased opacity */
-[data-theme="dark"] nav {
-  border-color: rgba(255, 255, 255, 0.18) !important; /* Increased line opacity */
-}
-
-[data-theme="dark"] .border-white\/5 {
-  border-color: rgba(255, 255, 255, 0.12) !important;
-}
-[data-theme="dark"] .border-white\/10 {
-  border-color: rgba(255, 255, 255, 0.18) !important;
-}
-[data-theme="dark"] .border-white\/20 {
-  border-color: rgba(255, 255, 255, 0.25) !important;
-}
-
-/* Legacy theme (Slate Gray) overrides */
-[data-theme="legacy"] {
-  --color-dark-950: #020617 !important;
-  --color-dark-900: #0f172a !important;
-  --color-dark-800: #1e293b !important;
-  --color-dark-50: #f8fafc !important;
-
-  /* Restore original primary colors settings if customized in dark mode */
-  --color-primary-50: #fefce8 !important;
-  --color-primary-100: #fef9c3 !important;
-  --color-primary-200: #fef08a !important;
-  --color-primary-300: #fde047 !important;
-  --color-primary-400: #facc15 !important;
-  --color-primary-500: #eab308 !important;
-  --color-primary-600: #ca8a04 !important;
-  --color-primary-700: #a16207 !important;
-  --color-primary-800: #854d0e !important;
-  --color-primary-900: #713f12 !important;
-  --color-primary-950: #422006 !important;
-}
-
-[data-theme="legacy"],
-[data-theme="legacy"] body,
-[data-theme="legacy"] #root {
-  background-color: #020617 !important;
-  background-image:
-    radial-gradient(at 0% 0%, hsla(253, 16%, 7%, 1) 0, transparent 50%),
-    radial-gradient(at 50% 0%, hsla(225, 39%, 30%, 0.2) 0, transparent 50%),
-    radial-gradient(at 100% 0%, hsla(339, 49%, 30%, 0.2) 0, transparent 50%) !important;
-  background-attachment: fixed !important;
-}
-
-[data-theme="legacy"] .glass-dark,
-[data-theme="legacy"] [class*="glass-dark"] {
-  background: rgba(15, 23, 42, 0.6) !important;
-  border-color: rgba(255, 255, 255, 0.08) !important;
-  backdrop-filter: blur(12px) !important;
-  -webkit-backdrop-filter: blur(12px) !important;
-}
-
-[data-theme="legacy"] nav {
-  border-color: rgba(255, 255, 255, 0.05) !important;
-}
-[data-theme="legacy"] .border-white\/5 {
-  border-color: rgba(255, 255, 255, 0.05) !important;
-}
-[data-theme="legacy"] .border-white\/10 {
+[data-theme="dark"] .glass-dark {
+  background: #141414 !important;
   border-color: rgba(255, 255, 255, 0.1) !important;
 }
-[data-theme="legacy"] .border-white\/20 {
-  border-color: rgba(255, 255, 255, 0.2) !important;
+
+/* Clean Light Mode (Editorial Monochrome) */
+[data-theme="light"] {
+  --color-dark-950: #ffffff !important;
+  --color-dark-900: #fbf9f5 !important;
+  --color-dark-800: #f3f4f6 !important;
+  --color-dark-50: #09090b !important;
+
+  color: #09090b !important;
+  background-color: #ffffff !important;
+  background-image: none !important;
+}
+
+[data-theme="light"],
+[data-theme="light"] body,
+[data-theme="light"] #root {
+  background-color: #FAF8F5 !important;
+  color: #09090b !important;
+  background-image: none !important;
+}
+
+[data-theme="light"] input[type="date"],
+[data-theme="light"] input[type="time"],
+[data-theme="light"] input[type="datetime-local"] {
+  color-scheme: light;
+}
+
+[data-theme="light"] .glass-dark {
+  background: #ffffff !important;
+  border-color: rgba(0, 0, 0, 0.08) !important;
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05) !important;
 }

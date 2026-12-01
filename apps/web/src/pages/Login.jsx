@@ -59,16 +59,16 @@ export default function Login() {
             <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="w-full max-w-md glass-dark rounded-3xl p-6 sm:p-8 border border-white/10 shadow-2xl relative z-10"
+                className="w-full max-w-md bg-white dark:bg-neutral-900 rounded-3xl p-6 sm:p-8 border border-neutral-200/80 dark:border-white/10 shadow-xl relative z-10"
             >
                 <div className="flex flex-col items-center mb-6 sm:mb-8">
-                    <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white/90 mb-2 text-center">Welcome Back</h2>
-                    <p className="text-xs sm:text-sm text-slate-400 text-center">Sign in to multi-vendor Chapuu Operations.</p>
+                    <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-neutral-900 dark:text-white mb-2 text-center">Welcome Back</h2>
+                    <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 text-center">Sign in to multi-vendor Chapuu Operations.</p>
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
                     <div className="space-y-2">
-                        <label className="text-sm font-medium text-slate-300 ml-1">Username</label>
+                        <label className="text-sm font-medium text-neutral-700 dark:text-neutral-300 ml-1 text-xs font-bold uppercase tracking-wider">Username</label>
                         <div className="relative">
                             <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                                 <User size={18} className="text-slate-500" />
@@ -78,14 +78,14 @@ export default function Login() {
                                 required
                                 value={username}
                                 onChange={(e) => setUsername(e.target.value)}
-                                className="w-full bg-dark-900/50 border border-white/10 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 rounded-xl py-3 pl-11 pr-4 text-slate-100 placeholder-slate-600 transition-all outline-none text-base"
+                                className="w-full bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-white/10 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white rounded-xl py-3 pl-11 pr-4 text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 transition-all outline-none text-sm"
                                 placeholder="Username"
                             />
                         </div>
                     </div>
 
                     <div className="space-y-2">
-                        <label className="text-sm font-medium text-slate-300 ml-1">Password</label>
+                        <label className="text-sm font-medium text-neutral-700 dark:text-neutral-300 ml-1 text-xs font-bold uppercase tracking-wider">Password</label>
                         <div className="relative">
                             <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                                 <Lock size={18} className="text-slate-500" />
@@ -95,7 +95,7 @@ export default function Login() {
                                 required
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
-                                className="w-full bg-dark-900/50 border border-white/10 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 rounded-xl py-3 pl-11 pr-4 text-slate-100 placeholder-slate-600 transition-all outline-none text-base"
+                                className="w-full bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-white/10 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white rounded-xl py-3 pl-11 pr-4 text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 transition-all outline-none text-sm"
                                 placeholder="Password"
                             />
                         </div>
@@ -104,16 +104,16 @@ export default function Login() {
                     <button
                         type="submit"
                         disabled={loading}
-                        className="w-full mt-4 sm:mt-6 bg-gradient-to-r from-primary-500 to-primary-600 hover:from-primary-400 hover:to-primary-500 text-dark-950 font-bold py-3.5 rounded-xl transition-all shadow-lg shadow-primary-500/20 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transform hover:-translate-y-0.5 active:translate-y-0 text-base"
+                        className="w-full mt-4 sm:mt-6 bg-neutral-950 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-200 dark:text-neutral-950 font-bold py-3.5 rounded-xl transition-all shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm uppercase tracking-wider"
                     >
                         {loading ? <Loader2 className="animate-spin" size={20} /> : "Sign In securely"}
                     </button>
                 </form>
 
                 <div className="mt-6 sm:mt-8 text-center">
-                    <p className="text-slate-400 text-sm sm:text-base">
+                    <p className="text-neutral-500 dark:text-neutral-400 text-sm sm:text-base">
                         New to Chapuu?{' '}
-                        <Link to="/register" state={{ from: location.state?.from }} className="text-primary-400 hover:text-primary-300 font-semibold transition-colors">
+                        <Link to="/register" state={{ from: location.state?.from }} className="text-neutral-900 dark:text-white hover:underline font-bold transition-colors">
                             Create an account
                         </Link>
                     </p>

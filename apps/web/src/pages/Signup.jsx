@@ -168,11 +168,11 @@ export default function Signup() {
             <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="w-full max-w-xl glass-dark rounded-3xl p-6 sm:p-10 border border-white/10 shadow-2xl relative z-10 my-4"
+                className="w-full max-w-xl bg-white dark:bg-neutral-900 rounded-3xl p-6 sm:p-10 border border-neutral-200/80 dark:border-neutral-200 dark:border-white/10 shadow-xl relative z-10 my-4"
             >
                 <div className="flex flex-col items-center mb-6">
                     <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white/90 mb-1 text-center">Join Chapuu</h2>
-                    <p className="text-slate-400 text-center text-xs">
+                    <p className="text-neutral-500 dark:text-neutral-400 text-center text-xs">
                         Complete these 3 simple steps to create your account.
                     </p>
                 </div>
@@ -193,31 +193,31 @@ export default function Signup() {
                     {/* Step 1 Node */}
                     <div className="flex flex-col items-center z-10">
                         <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all border ${
-                            step >= 1 ? 'bg-primary-500 text-dark-950 border-primary-500 shadow-md shadow-primary-500/25' : 'bg-slate-900 text-slate-500 border-white/10'
+                            step >= 1 ? 'bg-primary-500 text-dark-950 border-primary-500 shadow-md shadow-primary-500/25' : 'bg-slate-900 text-slate-500 border-neutral-200 dark:border-white/10'
                         }`}>
                             {step > 1 ? <CheckCircle size={16} className="text-dark-950 fill-dark-950" /> : "1"}
                         </div>
-                        <span className="text-[10px] font-semibold text-slate-400 mt-1">Profile</span>
+                        <span className="text-[10px] font-semibold text-neutral-500 dark:text-neutral-400 mt-1">Profile</span>
                     </div>
 
                     {/* Step 2 Node */}
                     <div className="flex flex-col items-center z-10">
                         <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all border ${
-                            step >= 2 ? 'bg-primary-500 text-dark-950 border-primary-500 shadow-md shadow-primary-500/25' : 'bg-slate-900 text-slate-500 border-white/10'
+                            step >= 2 ? 'bg-primary-500 text-dark-950 border-primary-500 shadow-md shadow-primary-500/25' : 'bg-slate-900 text-slate-500 border-neutral-200 dark:border-white/10'
                         }`}>
                             {step > 2 ? <CheckCircle size={16} className="text-dark-950 fill-dark-950" /> : "2"}
                         </div>
-                        <span className="text-[10px] font-semibold text-slate-400 mt-1">Account</span>
+                        <span className="text-[10px] font-semibold text-neutral-500 dark:text-neutral-400 mt-1">Account</span>
                     </div>
 
                     {/* Step 3 Node */}
                     <div className="flex flex-col items-center z-10">
                         <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all border ${
-                            step === 3 ? 'bg-primary-500 text-dark-950 border-primary-500 shadow-md shadow-primary-500/25' : 'bg-slate-900 text-slate-500 border-white/10'
+                            step === 3 ? 'bg-primary-500 text-dark-950 border-primary-500 shadow-md shadow-primary-500/25' : 'bg-slate-900 text-slate-500 border-neutral-200 dark:border-white/10'
                         }`}>
                             3
                         </div>
-                        <span className="text-[10px] font-semibold text-slate-400 mt-1">Agreement</span>
+                        <span className="text-[10px] font-semibold text-neutral-500 dark:text-neutral-400 mt-1">Agreement</span>
                     </div>
                 </div>
 
@@ -236,7 +236,7 @@ export default function Signup() {
                             >
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div className="space-y-2">
-                                        <label className="text-xs font-medium text-slate-300 ml-1">First Name <span className="text-red-400">*</span></label>
+                                        <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300 ml-1 text-xs font-bold uppercase tracking-wider">First Name <span className="text-red-400">*</span></label>
                                         <div className="relative">
                                             <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                                                 <User size={16} className="text-slate-500" />
@@ -246,14 +246,14 @@ export default function Signup() {
                                                 required
                                                 value={firstName}
                                                 onChange={(e) => setFirstName(e.target.value)}
-                                                className="w-full bg-dark-900 border border-white/10 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 rounded-xl py-2.5 pl-10 pr-4 text-sm text-slate-100 placeholder-slate-600 transition-all outline-none"
+                                                className="w-full bg-dark-900 border border-neutral-200 dark:border-white/10 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 rounded-xl py-2.5 pl-10 pr-4 text-sm text-slate-100 placeholder-slate-600 transition-all outline-none"
                                                 placeholder="First name"
                                             />
                                         </div>
                                     </div>
 
                                     <div className="space-y-2">
-                                        <label className="text-xs font-medium text-slate-300 ml-1">Last Name <span className="text-red-400">*</span></label>
+                                        <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300 ml-1 text-xs font-bold uppercase tracking-wider">Last Name <span className="text-red-400">*</span></label>
                                         <div className="relative">
                                             <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                                                 <User size={16} className="text-slate-500" />
@@ -263,7 +263,7 @@ export default function Signup() {
                                                 required
                                                 value={lastName}
                                                 onChange={(e) => setLastName(e.target.value)}
-                                                className="w-full bg-dark-900 border border-white/10 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 rounded-xl py-2.5 pl-10 pr-4 text-sm text-slate-100 placeholder-slate-600 transition-all outline-none"
+                                                className="w-full bg-dark-900 border border-neutral-200 dark:border-white/10 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 rounded-xl py-2.5 pl-10 pr-4 text-sm text-slate-100 placeholder-slate-600 transition-all outline-none"
                                                 placeholder="Last name"
                                             />
                                         </div>
@@ -271,7 +271,7 @@ export default function Signup() {
                                 </div>
 
                                 <div className="space-y-2">
-                                    <label className="text-xs font-medium text-slate-300 ml-1">Email Address <span className="text-red-400">*</span></label>
+                                    <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300 ml-1 text-xs font-bold uppercase tracking-wider">Email Address <span className="text-red-400">*</span></label>
                                     <div className="relative">
                                         <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                                             <Mail size={16} className="text-slate-500" />
@@ -281,7 +281,7 @@ export default function Signup() {
                                             required
                                             value={email}
                                             onChange={(e) => setEmail(e.target.value)}
-                                            className="w-full bg-dark-900 border border-white/10 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 rounded-xl py-2.5 pl-10 pr-4 text-sm text-slate-100 placeholder-slate-600 transition-all outline-none"
+                                            className="w-full bg-dark-900 border border-neutral-200 dark:border-white/10 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 rounded-xl py-2.5 pl-10 pr-4 text-sm text-slate-100 placeholder-slate-600 transition-all outline-none"
                                             placeholder="Email address"
                                         />
                                     </div>
@@ -310,7 +310,7 @@ export default function Signup() {
                                 className="space-y-4"
                             >
                                 <div className="space-y-2">
-                                    <label className="text-xs font-medium text-slate-300 ml-1">Phone Number <span className="text-red-400">*</span></label>
+                                    <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300 ml-1 text-xs font-bold uppercase tracking-wider">Phone Number <span className="text-red-400">*</span></label>
                                     <div className="relative">
                                         <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                                             <Phone size={16} className="text-slate-500" />
@@ -320,14 +320,14 @@ export default function Signup() {
                                             required
                                             value={phone}
                                             onChange={(e) => setPhone(e.target.value)}
-                                            className="w-full bg-dark-900 border border-white/10 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 rounded-xl py-2.5 pl-10 pr-4 text-sm text-slate-100 placeholder-slate-600 transition-all outline-none"
+                                            className="w-full bg-dark-900 border border-neutral-200 dark:border-white/10 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 rounded-xl py-2.5 pl-10 pr-4 text-sm text-slate-100 placeholder-slate-600 transition-all outline-none"
                                             placeholder="Phone number"
                                         />
                                     </div>
                                 </div>
 
                                 <div className="space-y-2">
-                                    <label className="text-xs font-medium text-slate-300 ml-1">Username <span className="text-red-400">*</span></label>
+                                    <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300 ml-1 text-xs font-bold uppercase tracking-wider">Username <span className="text-red-400">*</span></label>
                                     <div className="relative">
                                         <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                                             <User size={16} className="text-slate-500" />
@@ -337,14 +337,14 @@ export default function Signup() {
                                             required
                                             value={username}
                                             onChange={(e) => setUsername(e.target.value)}
-                                            className="w-full bg-dark-900 border border-white/10 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 rounded-xl py-2.5 pl-10 pr-4 text-sm text-slate-100 placeholder-slate-600 transition-all outline-none"
+                                            className="w-full bg-dark-900 border border-neutral-200 dark:border-white/10 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 rounded-xl py-2.5 pl-10 pr-4 text-sm text-slate-100 placeholder-slate-600 transition-all outline-none"
                                             placeholder="Username"
                                         />
                                     </div>
                                 </div>
 
                                 <div className="space-y-2">
-                                    <label className="text-xs font-medium text-slate-300 ml-1">Password <span className="text-red-400">*</span></label>
+                                    <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300 ml-1 text-xs font-bold uppercase tracking-wider">Password <span className="text-red-400">*</span></label>
                                     <div className="relative">
                                         <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                                             <Lock size={16} className="text-slate-500" />
@@ -355,7 +355,7 @@ export default function Signup() {
                                             value={password}
                                             onChange={(e) => setPassword(e.target.value)}
                                             minLength={4}
-                                            className="w-full bg-dark-900 border border-white/10 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 rounded-xl py-2.5 pl-10 pr-4 text-sm text-slate-100 placeholder-slate-600 transition-all outline-none"
+                                            className="w-full bg-dark-900 border border-neutral-200 dark:border-white/10 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 rounded-xl py-2.5 pl-10 pr-4 text-sm text-slate-100 placeholder-slate-600 transition-all outline-none"
                                             placeholder="Password"
                                         />
                                     </div>
@@ -365,7 +365,7 @@ export default function Signup() {
                                     <button
                                         type="button"
                                         onClick={handleBack}
-                                        className="px-5 py-3 bg-white/5 hover:bg-white/10 border border-white/5 text-slate-300 font-bold rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer transform hover:-translate-y-0.5 active:translate-y-0 text-sm"
+                                        className="px-5 py-3 bg-white/5 hover:bg-white/10 border border-neutral-200/60 dark:border-white/5 text-neutral-600 dark:text-neutral-300 font-bold rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer transform hover:-translate-y-0.5 active:translate-y-0 text-sm"
                                     >
                                         <ChevronLeft size={16} /> Back
                                     </button>
@@ -390,7 +390,7 @@ export default function Signup() {
                                 transition={{ duration: 0.2 }}
                                 className="space-y-4"
                             >
-                                <div className="bg-slate-900/60 border border-white/5 rounded-2xl p-5 space-y-4">
+                                <div className="bg-slate-900/60 border border-neutral-200/60 dark:border-white/5 rounded-2xl p-5 space-y-4">
                                     <div className="flex items-center gap-3">
                                         <div className="w-10 h-10 bg-primary-500/10 border border-primary-500/20 text-primary-400 rounded-lg flex items-center justify-center">
                                             <Scale size={20} />
@@ -400,12 +400,12 @@ export default function Signup() {
                                             <span className="text-[10px] text-slate-500">Ensuring a fair ecosystem</span>
                                         </div>
                                     </div>
-                                    <p className="text-xs text-slate-400 leading-relaxed">
+                                    <p className="text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed">
                                         Both customers and shops are legally bound to hold full liability for their transactional decisions. Stores are liable for food safety, pricing accuracy, and receipt validation. Customers are liable for reservations, table scanning check-ins, and accurate payments.
                                     </p>
                                 </div>
 
-                                <div className="flex items-start gap-3 bg-white/5 border border-white/5 rounded-2xl p-4">
+                                <div className="flex items-start gap-3 bg-white/5 border border-neutral-200/60 dark:border-white/5 rounded-2xl p-4">
                                     <div className="flex items-center h-5">
                                         <input
                                             id="policy-checkbox"
@@ -413,10 +413,10 @@ export default function Signup() {
                                             required
                                             checked={acceptedPolicy}
                                             onChange={(e) => setAcceptedPolicy(e.target.checked)}
-                                            className="w-4 h-4 rounded text-primary-500 bg-dark-900 border-white/10 focus:ring-primary-500 focus:ring-offset-dark-950 accent-primary-500 cursor-pointer"
+                                            className="w-4 h-4 rounded text-primary-500 bg-dark-900 border-neutral-200 dark:border-white/10 focus:ring-primary-500 focus:ring-offset-dark-950 accent-primary-500 cursor-pointer"
                                         />
                                     </div>
-                                    <div className="text-xs leading-relaxed text-slate-400">
+                                    <div className="text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
                                         <label htmlFor="policy-checkbox" className="cursor-pointer">
                                             I declare that I accept the{' '}
                                         </label>
@@ -442,7 +442,7 @@ export default function Signup() {
                                         type="button"
                                         disabled={loading}
                                         onClick={handleBack}
-                                        className="px-5 py-3 bg-white/5 hover:bg-white/10 border border-white/5 text-slate-300 font-bold rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer transform hover:-translate-y-0.5 active:translate-y-0 text-sm disabled:opacity-40"
+                                        className="px-5 py-3 bg-white/5 hover:bg-white/10 border border-neutral-200/60 dark:border-white/5 text-neutral-600 dark:text-neutral-300 font-bold rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer transform hover:-translate-y-0.5 active:translate-y-0 text-sm disabled:opacity-40"
                                     >
                                         <ChevronLeft size={16} /> Back
                                     </button>
@@ -460,10 +460,10 @@ export default function Signup() {
                     </AnimatePresence>
                 </form>
 
-                <div className="mt-6 pt-5 border-t border-white/10 text-center">
-                    <p className="text-slate-400 text-xs">
+                <div className="mt-6 pt-5 border-t border-neutral-200 dark:border-white/10 text-center">
+                    <p className="text-neutral-500 dark:text-neutral-400 text-xs">
                         Already have an account?{' '}
-                        <Link to="/login" className="text-primary-400 hover:text-primary-300 font-semibold transition-colors">
+                        <Link to="/login" className="text-neutral-900 dark:text-white hover:underline font-bold transition-colors">
                             Sign In
                         </Link>
                     </p>
@@ -480,7 +480,7 @@ export default function Signup() {
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0 }}
                             onClick={() => setShowTermsModal(false)}
-                            className="fixed inset-0 bg-dark-950/80 backdrop-blur-md"
+                            className="fixed inset-0 bg-black/60 backdrop-blur-md"
                         ></motion.div>
 
                         {/* Modal Box */}
@@ -488,10 +488,10 @@ export default function Signup() {
                             initial={{ opacity: 0, scale: 0.9, y: 20 }}
                             animate={{ opacity: 1, scale: 1, y: 0 }}
                             exit={{ opacity: 0, scale: 0.9, y: 20 }}
-                            className="w-full max-w-2xl bg-dark-900 border border-white/10 rounded-3xl shadow-2xl overflow-hidden relative z-10 flex flex-col max-h-[85vh]"
+                            className="w-full max-w-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-200 dark:border-white/10 rounded-3xl shadow-2xl overflow-hidden relative z-10 flex flex-col max-h-[85vh]"
                         >
                             {/* Modal Header */}
-                            <div className="px-6 py-5 border-b border-white/5 flex items-center justify-between bg-dark-950">
+                            <div className="px-6 py-5 border-b border-neutral-200/60 dark:border-white/5 flex items-center justify-between bg-neutral-50 dark:bg-neutral-950">
                                 <div className="flex items-center gap-3">
                                     <Scale className="text-primary-500" size={24} />
                                     <div>
@@ -501,7 +501,7 @@ export default function Signup() {
                                 </div>
                                 <button
                                     onClick={() => setShowTermsModal(false)}
-                                    className="p-1.5 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 rounded-lg transition-all"
+                                    className="p-1.5 text-neutral-500 dark:text-neutral-400 hover:text-white bg-white/5 hover:bg-white/10 rounded-lg transition-all"
                                 >
                                     <X size={18} />
                                 </button>
@@ -511,11 +511,11 @@ export default function Signup() {
                             <div
                                 ref={scrollContainerRef}
                                 onScroll={handleTermsScroll}
-                                className="p-6 overflow-y-auto space-y-6 text-slate-300 text-sm leading-relaxed max-h-[50vh] scrollbar-thin scrollbar-thumb-white/10"
+                                className="p-6 overflow-y-auto space-y-6 text-neutral-600 dark:text-neutral-300 text-sm leading-relaxed max-h-[50vh] scrollbar-thin scrollbar-thumb-white/10"
                             >
                                 <div className="bg-primary-500/5 border border-primary-500/10 rounded-2xl p-4 flex gap-3 items-start">
                                     <ShieldAlert size={24} className="text-primary-400 shrink-0 mt-0.5" />
-                                    <p className="text-xs text-slate-400">
+                                    <p className="text-xs text-neutral-500 dark:text-neutral-400">
                                         <strong>Instruction:</strong> Please scroll to the bottom of the terms to activate the acceptance button. This ensures that you have reviewed the mutual liability parameters.
                                     </p>
                                 </div>
@@ -539,7 +539,7 @@ export default function Signup() {
                                     <p>
                                         By registering, customers assume exclusive liability for all transaction decisions, including:
                                     </p>
-                                    <ul className="list-disc list-inside pl-2 space-y-1 text-slate-400 text-xs">
+                                    <ul className="list-disc list-inside pl-2 space-y-1 text-neutral-500 dark:text-neutral-400 text-xs">
                                         <li>Ensuring order quantities, ingredient preferences, and selected stores are correct.</li>
                                         <li>Attending dine-in sessions or reservations. Unexcused No-Shows are logged and penalised.</li>
                                         <li>Proposing authentic payments and providing genuine transactional receipts.</li>
@@ -554,7 +554,7 @@ export default function Signup() {
                                     <p>
                                         Merchants hold exclusive, direct legal and product liability for:
                                     </p>
-                                    <ul className="list-disc list-inside pl-2 space-y-1 text-slate-400 text-xs">
+                                    <ul className="list-disc list-inside pl-2 space-y-1 text-neutral-500 dark:text-neutral-400 text-xs">
                                         <li>Providing and preparing fresh, sanitary, and accurately priced items.</li>
                                         <li>Listing allergen warnings and matching stock levels to inventory values.</li>
                                         <li>Validating customer payment proofs before processing orders.</li>
@@ -573,7 +573,7 @@ export default function Signup() {
                             </div>
 
                             {/* Modal Footer */}
-                            <div className="px-6 py-4 border-t border-white/5 bg-dark-950 flex flex-col sm:flex-row gap-3 items-center justify-between">
+                            <div className="px-6 py-4 border-t border-neutral-200/60 dark:border-white/5 bg-neutral-50 dark:bg-neutral-950 flex flex-col sm:flex-row gap-3 items-center justify-between">
                                 <div className="text-xs text-slate-500 flex items-center gap-1.5">
                                     {scrolledToBottom ? (
                                         <span className="text-green-500 flex items-center gap-1">
@@ -588,7 +588,7 @@ export default function Signup() {
                                     <button
                                         type="button"
                                         onClick={() => setShowTermsModal(false)}
-                                        className="flex-1 sm:flex-none px-4 py-2 bg-white/5 hover:bg-white/10 text-slate-300 font-semibold rounded-xl text-xs transition-all cursor-pointer"
+                                        className="flex-1 sm:flex-none px-4 py-2 bg-white/5 hover:bg-white/10 text-neutral-600 dark:text-neutral-300 font-semibold rounded-xl text-xs transition-all cursor-pointer"
                                     >
                                         Cancel
                                     </button>
