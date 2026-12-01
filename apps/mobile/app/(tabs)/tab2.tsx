@@ -3,7 +3,7 @@ import { View, StyleSheet } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import WebViewTab from '../../components/WebViewTab';
 import StoreMenuScreen from '../../components/StoreMenuScreen';
-import StoresListScreen from '../../components/StoresListScreen';
+import SearchScreen from '../search';
 import { useUser } from '../../context/UserContext';
 import { useWebViewStateUpdate } from '../../hooks/useWebViewStateUpdate';
 
@@ -13,7 +13,6 @@ export default function Tab2Screen() {
   const { store } = useLocalSearchParams();
   const [currentPath, setCurrentPath] = useState<string>('/stores?type=RESTAURANT');
 
-  // 1. Set default path when userRole changes
   useEffect(() => {
     let defaultPath = '/';
     switch (userRole) {
@@ -35,7 +34,6 @@ export default function Tab2Screen() {
     setCurrentPath(defaultPath);
   }, [userRole]);
 
-  // 2. Consume pending deep link reactively without resetting on null
   useEffect(() => {
     if (pendingDeepLinkPath && (pendingDeepLinkPath.startsWith('/stores') || pendingDeepLinkPath.startsWith('/menu'))) {
       setCurrentPath(pendingDeepLinkPath);
@@ -43,10 +41,12 @@ export default function Tab2Screen() {
     }
   }, [pendingDeepLinkPath, setPendingDeepLinkPath]);
 
+  const bgColor = theme === 'light' ? '#ffffff' : theme === 'legacy' ? '#020617' : '#0a0a0a';
+
   return (
-    <View style={[styles.container, { backgroundColor: theme === 'legacy' ? '#020617' : '#000000' }]}>
+    <View style={[styles.container, { backgroundColor: bgColor }]}>
       {userRole === 'CUSTOMER' ? (
-        store ? <StoreMenuScreen storeId={store as string} /> : <StoresListScreen />
+        store ? <StoreMenuScreen storeId={store as string} /> : <SearchScreen />
       ) : (
         <WebViewTab path={currentPath} onStateUpdate={handleStateUpdate} />
       )}
@@ -57,6 +57,6 @@ export default function Tab2Screen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#020617',
+    backgroundColor: '#0a0a0a',
   },
 });
