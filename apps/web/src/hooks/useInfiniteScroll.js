@@ -4,19 +4,21 @@ import apiClient from '../api/client';
 export default function useInfiniteScroll(endpoint, params = {}) {
     const [items, setItems] = useState([]);
     const [page, setPage] = useState(1);
-    const [hasMore, setHasMore] = useState(true);
+    const [hasMore, setHasMore] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [isLoadingMore, setIsLoadingMore] = useState(false);
     const [error, setError] = useState(null);
 
     const prevParamsStrRef = useRef('');
     const prevEndpointRef = useRef('');
+    const hasInitialFetchedRef = useRef(false);
 
     const reset = useCallback(() => {
         setItems([]);
         setPage(1);
-        setHasMore(true);
+        setHasMore(false);
         setError(null);
+        hasInitialFetchedRef.current = false;
     }, []);
 
     const paramsStr = JSON.stringify(params);
@@ -63,26 +65,34 @@ export default function useInfiniteScroll(endpoint, params = {}) {
             setHasMore(nextHasMore);
             setPage(pageToFetch);
         } catch (err) {
-            setError(err);
-            console.error(`Error fetching page ${pageToFetch} from ${endpoint}:`, err);
+            if (err.response && err.response.status === 404) {
+                // In DRF pagination, 404 indicates out-of-range page (end of list)
+                setHasMore(false);
+                setError(null);
+            } else {
+                setError(err);
+                setHasMore(false);
+                console.error('Error fetching page ' + pageToFetch + ' from ' + endpoint + ':', err);
+            }
         } finally {
             setIsLoading(false);
             setIsLoadingMore(false);
         }
     }, [endpoint, paramsStr, params]);
 
-    // Trigger initial load when reset clears items
+    // Trigger initial load when reset clears items or on mount
     useEffect(() => {
-        if (items.length === 0 && hasMore && !isLoading && !isLoadingMore && !error) {
+        if (!hasInitialFetchedRef.current && !isLoading && !isLoadingMore && !error) {
+            hasInitialFetchedRef.current = true;
             fetchPage(1, false);
         }
-    }, [items.length, hasMore, isLoading, isLoadingMore, error, fetchPage]);
+    }, [isLoading, isLoadingMore, error, fetchPage]);
 
     const loadMore = useCallback(() => {
-        if (hasMore && !isLoading && !isLoadingMore) {
+        if (hasMore && !isLoading && !isLoadingMore && !error) {
             fetchPage(page + 1, true);
         }
-    }, [hasMore, isLoading, isLoadingMore, page, fetchPage]);
+    }, [hasMore, isLoading, isLoadingMore, error, page, fetchPage]);
 
     const refresh = useCallback(() => {
         reset();
