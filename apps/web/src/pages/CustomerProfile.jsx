@@ -1,32 +1,48 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
-import apiClient from '../api/client';
-import { User, Mail, Phone, ArrowLeft, Save, Star, ShieldCheck, Camera, PenTool, X, CheckCircle, FileText } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { useNavigate, Link } from 'react-router-dom';
+import apiClient, { BACKEND_URL } from '../api/client';
+import {
+    User, Mail, Phone, ArrowLeft, Save, Star, ShieldCheck, Camera,
+    PenTool, X, CheckCircle, FileText, ShoppingBag, Award, Heart,
+    ChevronRight, MapPin, CreditCard, Bell, Leaf, Globe, Moon, Sun,
+    HelpCircle, Shield, LogOut, Sparkles, Edit3
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { triggerHaptic, hapticPatterns } from '../utils/haptics';
 import { parseLocalPhoneNumber } from '../utils/phone';
 import { resolveMediaUrl } from '../utils/imageUtils';
-import OptimizedImage from '../components/OptimizedImage';
+import { useAppStore } from '../store/useStore';
+import { useCurrency } from '../utils/useCurrency';
 
 export default function CustomerProfile() {
     const navigate = useNavigate();
+    const { clearAuth, token, savedStores } = useAppStore();
+    const safeSavedStores = Array.isArray(savedStores) ? savedStores : [];
+    const { formatPrice } = useCurrency();
+
+    const [user, setUser] = useState(null);
     const [firstName, setFirstName] = useState('');
     const [lastName, setLastName] = useState('');
     const [email, setEmail] = useState('');
     const [localPhone, setLocalPhone] = useState('');
     const [username, setUsername] = useState('');
     const [loyaltyPoints, setLoyaltyPoints] = useState(0);
-    const [userRole, setUserRole] = useState('');
+    const [orderCount, setOrderCount] = useState(0);
     const [profilePicture, setProfilePicture] = useState('');
     const [profilePictureFile, setProfilePictureFile] = useState(null);
     const [profilePicturePreview, setProfilePicturePreview] = useState('');
-    
+
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
-    const [cacheBuster, setCacheBuster] = useState(Date.now());
+    const [showEditModal, setShowEditModal] = useState(false);
 
-    // Application state
+    // Preferences & Theme state
+    const [vegMode, setVegMode] = useState(() => localStorage.getItem('chapuu_veg_mode') === 'true');
+    const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+    const [isDarkMode, setIsDarkMode] = useState(() => document.documentElement.classList.contains('dark'));
+
+    // Application state & Digital Signature
     const [myApplications, setMyApplications] = useState([]);
     const [showSignatureModal, setShowSignatureModal] = useState(false);
     const [activeApp, setActiveApp] = useState(null);
@@ -34,7 +50,6 @@ export default function CustomerProfile() {
     const canvasRef = useRef(null);
     const [isDrawing, setIsDrawing] = useState(false);
 
-    // Signature Canvas Handlers
     const startDrawing = (e) => {
         const canvas = canvasRef.current;
         if (!canvas) return;
@@ -49,22 +64,21 @@ export default function CustomerProfile() {
 
     const draw = (e) => {
         if (!isDrawing) return;
-        e.preventDefault(); // Prevent scrolling
+        if (e.cancelable && e.touches) e.preventDefault();
         const canvas = canvasRef.current;
         const rect = canvas.getBoundingClientRect();
         const clientX = e.touches ? e.touches[0].clientX : e.clientX;
         const clientY = e.touches ? e.touches[0].clientY : e.clientY;
         const context = canvas.getContext('2d');
         context.lineTo(clientX - rect.left, clientY - rect.top);
+        context.strokeStyle = '#0f172a';
+        context.lineWidth = 2.5;
+        context.lineCap = 'round';
         context.stroke();
     };
 
     const stopDrawing = () => {
-        if (isDrawing) {
-            setIsDrawing(false);
-            const context = canvasRef.current.getContext('2d');
-            context.closePath();
-        }
+        setIsDrawing(false);
     };
 
     const clearSignature = () => {
@@ -76,15 +90,13 @@ export default function CustomerProfile() {
 
     const submitSignature = async () => {
         const canvas = canvasRef.current;
-        if (!canvas) return;
-        
-        // Check if canvas is actually drawn on by checking pixel data
-        const context = canvas.getContext('2d');
-        const pixelData = context.getImageData(0, 0, canvas.width, canvas.height).data;
-        const isBlank = !pixelData.some(channel => channel !== 0);
-        
-        if (isBlank) {
-            toast.error("Please provide a signature before submitting.");
+        if (!canvas || !activeApp) return;
+
+        const blankCanvas = document.createElement('canvas');
+        blankCanvas.width = canvas.width;
+        blankCanvas.height = canvas.height;
+        if (canvas.toDataURL() === blankCanvas.toDataURL()) {
+            toast.error("Please provide your signature before submitting.");
             return;
         }
 
@@ -94,10 +106,12 @@ export default function CustomerProfile() {
             await apiClient.post(`/seller-applications/${activeApp.id}/sign/`, {
                 digital_signature: dataUrl
             });
+            triggerHaptic(hapticPatterns.success);
             toast.success("Contract signed successfully!");
             setShowSignatureModal(false);
-            fetchApplications(); // Refresh list
+            
         } catch (err) {
+            console.error("Failed to submit signature", err);
             toast.error("Failed to submit signature.");
         } finally {
             setIsSigning(false);
@@ -114,439 +128,754 @@ export default function CustomerProfile() {
         }
     };
 
-    const handleImageChange = (e) => {
-        const file = e.target.files[0];
-        if (file) {
-            if (!file.type.startsWith('image/')) {
-                toast.error("Please select a valid image file.");
-                return;
-            }
-            if (file.size > 5 * 1024 * 1024) {
-                toast.error("Image file size must be less than 5MB.");
-                return;
-            }
-            setProfilePictureFile(file);
-            setProfilePicturePreview(URL.createObjectURL(file));
-            triggerHaptic(hapticPatterns.light);
+    // Toggle Theme
+    const handleToggleTheme = () => {
+        triggerHaptic(hapticPatterns.light);
+        if (document.documentElement.classList.contains('dark')) {
+            document.documentElement.classList.remove('dark');
+            localStorage.setItem('theme', 'light');
+            setIsDarkMode(false);
+        } else {
+            document.documentElement.classList.add('dark');
+            localStorage.setItem('theme', 'dark');
+            setIsDarkMode(true);
         }
     };
 
+    // Toggle Veg Mode
+    const handleToggleVegMode = () => {
+        triggerHaptic(hapticPatterns.light);
+        const next = !vegMode;
+        setVegMode(next);
+        localStorage.setItem('chapuu_veg_mode', String(next));
+        toast.success(next ? "Veg-only mode enabled" : "Showing all menus");
+    };
+
+    // Fetch user data & orders count
     useEffect(() => {
-        apiClient.get('/auth/users/me/')
-            .then(res => {
-                const data = res.data;
-                setUsername(data.username || '');
-                setFirstName(data.first_name || '');
-                setLastName(data.last_name || '');
-                setEmail(data.email || '');
-                setLoyaltyPoints(data.loyalty_points || 0);
-                setUserRole(data.role || 'CUSTOMER');
-                setProfilePicture(data.profile_picture || '');
-                
-                const parsedLocal = parseLocalPhoneNumber(data.phone_number);
-                setLocalPhone(parsedLocal);
-                
-                fetchApplications();
-                setLoading(false);
-            })
-            .catch(err => {
-                console.error("Failed to fetch profile info:", err);
-                toast.error("Could not load profile info.");
-                setLoading(false);
-            });
+        setLoading(true);
+        fetchApplications();
+        Promise.all([
+            apiClient.get('/auth/users/me/'),
+            apiClient.get('/orders/').catch(() => ({ data: [] }))
+        ]).then(([userRes, ordersRes]) => {
+            const data = userRes.data || {};
+            setUser(data);
+            setFirstName(data.first_name || '');
+            setLastName(data.last_name || '');
+            setEmail(data.email || '');
+            setUsername(data.username || '');
+            setLoyaltyPoints(typeof data.loyalty_points === "number" ? data.loyalty_points : 0);
+            setProfilePicture(data.profile_picture || '');
+
+            if (data.phone_number) {
+                setLocalPhone(parseLocalPhoneNumber(data.phone_number));
+            }
+
+            const ordersList = Array.isArray(ordersRes.data?.results) ? ordersRes.data.results : (Array.isArray(ordersRes.data) ? ordersRes.data : []);
+            setOrderCount(ordersList.length);
+        }).catch(err => {
+            console.error("Failed to load profile:", err);
+            toast.error("Could not load profile details");
+        }).finally(() => {
+            setLoading(false);
+        });
     }, []);
 
-    const handlePhoneChange = (e) => {
-        const val = e.target.value.replace(/\D/g, ''); // Digits only
-        if (val.length <= 9) {
-            setLocalPhone(val);
-        }
-    };
-
-    const handleSave = (e) => {
-        e.preventDefault();
-        
-        if (!firstName.trim() || !lastName.trim()) {
-            toast.error("First name and Last name are required.");
-            return;
-        }
-
-        if (!email.trim() || !email.includes('@')) {
-            toast.error("Please enter a valid email address.");
-            return;
-        }
-
-        if (localPhone.length !== 9) {
-            toast.error("Phone number must be exactly 9 digits.");
-            return;
-        }
-
+    // Save profile changes
+    const handleSaveProfile = async (e) => {
+        if (e) e.preventDefault();
         setSaving(true);
-        const toastId = toast.loading("Saving changes...");
-        const fullPhone = `+255${localPhone}`;
-
         const formData = new FormData();
         formData.append('first_name', firstName.trim());
         formData.append('last_name', lastName.trim());
-        formData.append('email', email.trim());
-        formData.append('phone_number', fullPhone);
+        if (localPhone.trim()) {
+            formData.append('phone_number', '+255' + localPhone.replace(/^0+/, '').trim());
+        }
         if (profilePictureFile) {
             formData.append('profile_picture', profilePictureFile);
         }
 
-        apiClient.patch('/auth/users/me/', formData, {
-            headers: {
-                'Content-Type': 'multipart/form-data'
-            }
-        })
-            .then(res => {
-                const data = res.data;
-                toast.success("Profile updated successfully!", { id: toastId });
-                triggerHaptic(hapticPatterns.success);
-                setProfilePicture(data.profile_picture || '');
-                setProfilePictureFile(null);
-                setProfilePicturePreview('');
-                setCacheBuster(Date.now());
-                setSaving(false);
-            })
-            .catch(err => {
-                console.error("Profile update failed:", err);
-                const msg = err.response?.data?.detail || err.response?.data?.profile_picture?.[0] || "Failed to save profile changes.";
-                toast.error(msg, { id: toastId });
-                setSaving(false);
+        try {
+            const res = await apiClient.patch('/auth/users/me/', formData, {
+                headers: { 'Content-Type': 'multipart/form-data' }
             });
+            setUser(res.data);
+            if (res.data.profile_picture) {
+                setProfilePicture(res.data.profile_picture);
+            }
+            triggerHaptic(hapticPatterns.success);
+            toast.success("Profile updated successfully!");
+            setShowEditModal(false);
+        } catch (err) {
+            console.error(err);
+            toast.error("Failed to update profile");
+        } finally {
+            setSaving(false);
+        }
     };
 
-    if (loading) {
-        return (
-            <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 text-white">
-                <div className="w-10 h-10 border-3 border-primary-500/30 border-t-primary-500 rounded-full animate-spin" />
-                <p className="text-sm text-slate-400 animate-pulse font-bold">Loading your profile details...</p>
-            </div>
-        );
-    }
+    const handleLogout = () => {
+        if (window.confirm("Are you sure you want to log out of Chapuu?")) {
+            triggerHaptic(hapticPatterns.medium);
+            clearAuth();
+            toast.success("Logged out successfully");
+            navigate('/login');
+        }
+    };
 
     const activeApplication = Array.isArray(myApplications) ? myApplications.find(app => ['AWAITING_SIGNATURE', 'PENDING_REVIEW', 'UNDER_REVIEW'].includes(app.status)) : null;
     const isAwaitingSignature = activeApplication?.status === 'AWAITING_SIGNATURE';
 
+    const fullName = [firstName, lastName].filter(Boolean).join(' ') || username || 'Chapuu Customer';
+    const avatarUrl = profilePicturePreview || (profilePicture ? resolveMediaUrl(profilePicture) : null);
+    const pointsToNextReward = Math.max(0, 1000 - (loyaltyPoints % 1000));
+    const rewardProgress = Math.min(100, Math.round(((loyaltyPoints % 1000) / 1000) * 100));
+
+    if (loading) {
+        return (
+            <div className="w-full max-w-2xl mx-auto px-4 py-12 space-y-6">
+                <div className="flex items-center gap-4">
+                    <div className="w-20 h-20 rounded-full bg-neutral-200 dark:bg-neutral-800 animate-pulse" />
+                    <div className="space-y-2 flex-1">
+                        <div className="h-6 w-40 bg-neutral-200 dark:bg-neutral-800 rounded-md animate-pulse" />
+                        <div className="h-4 w-60 bg-neutral-200 dark:bg-neutral-800 rounded-md animate-pulse" />
+                    </div>
+                </div>
+                <div className="h-24 bg-neutral-200 dark:bg-neutral-800 rounded-3xl animate-pulse" />
+                <div className="space-y-2">
+                    {[1, 2, 3, 4].map(i => (
+                        <div key={i} className="h-14 bg-neutral-200 dark:bg-neutral-800 rounded-2xl animate-pulse" />
+                    ))}
+                </div>
+            </div>
+        );
+    }
+
     return (
-        <div className="w-full max-w-4xl mx-auto py-8 text-white pb-32">
-            <div className="flex items-center gap-4 mb-8">
+        <div className="w-full max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 text-neutral-900 dark:text-neutral-100 pb-24">
+            {/* Top Navigation */}
+            <div className="flex items-center justify-between">
                 <button
                     onClick={() => navigate(-1)}
-                    className="p-2 bg-white/5 hover:bg-white/10 rounded-xl transition-colors text-slate-400 hover:text-white"
+                    className="p-2.5 rounded-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600 text-neutral-800 dark:text-neutral-200 transition-colors cursor-pointer shadow-xs"
+                    title="Back"
                 >
-                    <ArrowLeft size={20} />
+                    <ArrowLeft size={18} />
                 </button>
-                <div>
-                    <h1 className="text-3xl font-bold">Account Profile</h1>
-                    <p className="text-slate-400 text-sm mt-1">Manage your account information and preferences</p>
+                <h1 className="text-base font-black uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                    Account & Profile
+                </h1>
+                <button
+                    onClick={() => setShowEditModal(true)}
+                    className="p-2.5 rounded-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600 text-neutral-800 dark:text-neutral-200 transition-colors cursor-pointer shadow-xs"
+                    title="Edit Profile"
+                >
+                    <Edit3 size={18} />
+                </button>
+            </div>
+
+            {/* Profile Header (Avatar, Name, Email, Gold Badge) */}
+            <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-5 sm:p-6 shadow-xs flex items-center gap-4 sm:gap-5">
+                <div className="relative shrink-0">
+                    <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-full overflow-hidden bg-gradient-to-tr from-amber-500 to-[#EB4D2D] p-0.5 shadow-md">
+                        {avatarUrl ? (
+                            <img src={avatarUrl} alt={fullName} className="w-full h-full object-cover rounded-full" />
+                        ) : (
+                            <div className="w-full h-full rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-xl sm:text-2xl font-black text-neutral-700 dark:text-neutral-200">
+                                {fullName.charAt(0).toUpperCase()}
+                            </div>
+                        )}
+                    </div>
+                    <button
+                        onClick={() => setShowEditModal(true)}
+                        className="absolute bottom-0 right-0 p-1.5 rounded-full bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 shadow-md cursor-pointer hover:scale-105 transition-transform"
+                        title="Change Photo"
+                    >
+                        <Camera size={12} />
+                    </button>
+                </div>
+
+                <div className="flex-1 min-w-0 space-y-1">
+                    <div className="flex items-center gap-2">
+                        <h2 className="text-lg sm:text-xl font-black text-neutral-900 dark:text-white truncate">
+                            {fullName}
+                        </h2>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 text-[10px] font-black uppercase shrink-0">
+                            <Sparkles size={10} />
+                            <span>Gold</span>
+                        </span>
+                    </div>
+
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">
+                        {email || 'No email provided'}
+                    </p>
+                    {localPhone && (
+                        <p className="text-[11px] text-neutral-400 font-mono">
+                            +255 {localPhone}
+                        </p>
+                    )}
                 </div>
             </div>
 
-            {/* Application Banner */}
+            {/* Seller Application Banner */}
             {activeApplication && (
-                <div className={`mb-8 p-6 rounded-3xl border shadow-xl relative overflow-hidden ${
-                    isAwaitingSignature 
-                        ? 'bg-primary-500/10 border-primary-500/30' 
-                        : 'bg-blue-500/10 border-blue-500/30'
+                <div className={`p-5 rounded-3xl border shadow-xs space-y-3 relative overflow-hidden transition-all ${
+                    isAwaitingSignature
+                        ? 'bg-amber-500/10 border-amber-500/30 text-amber-950 dark:text-amber-200'
+                        : 'bg-blue-500/10 border-blue-500/30 text-blue-950 dark:text-blue-200'
                 }`}>
-                    {/* Background decoration */}
-                    <div className={`absolute top-0 right-0 -mt-8 -mr-8 w-32 h-32 rounded-full blur-3xl opacity-20 ${
-                        isAwaitingSignature ? 'bg-primary-500' : 'bg-blue-500'
-                    }`}></div>
-
-                    <div className="relative z-10 flex flex-col md:flex-row items-center gap-6">
-                        <div className={`p-4 rounded-2xl flex-shrink-0 ${
-                            isAwaitingSignature ? 'bg-primary-500/20 text-primary-400' : 'bg-blue-500/20 text-blue-400'
+                    <div className="flex items-start gap-3.5">
+                        <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
+                            isAwaitingSignature
+                                ? 'bg-amber-500 text-white shadow-md'
+                                : 'bg-blue-500 text-white shadow-md'
                         }`}>
-                            {isAwaitingSignature ? <PenTool size={32} /> : <FileText size={32} />}
+                            {isAwaitingSignature ? <PenTool size={20} /> : <FileText size={20} />}
                         </div>
-                        
-                        <div className="flex-1 text-center md:text-left">
-                            <h3 className="text-xl font-bold mb-1">
-                                {isAwaitingSignature ? 'Action Required: Sign Your Contract' : 'Application Under Review'}
-                            </h3>
-                            <p className="text-sm text-slate-300">
-                                {isAwaitingSignature 
-                                    ? `Your application for ${activeApplication.store_name} is ready. Please review and sign the seller agreement to proceed.` 
-                                    : `Your application for ${activeApplication.store_name} is currently being reviewed by our team.`
-                                }
+                        <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                                <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/60 dark:bg-black/30">
+                                    Seller Application
+                                </span>
+                                <span className="text-[11px] font-bold opacity-80 truncate">
+                                    {activeApplication.store_name}
+                                </span>
+                            </div>
+                            <h4 className="text-sm font-black mt-1">
+                                {isAwaitingSignature ? 'Action Required: Sign Your Seller Contract' : 'Application Under Review'}
+                            </h4>
+                            <p className="text-xs opacity-80 mt-0.5 leading-relaxed">
+                                {isAwaitingSignature
+                                    ? `Your seller agreement for ${activeApplication.store_name} is ready. Sign electronically to proceed.`
+                                    : `Your application for ${activeApplication.store_name} is currently being reviewed by the Chapuu onboarding team.`}
                             </p>
                         </div>
+                    </div>
 
-                        {isAwaitingSignature && (
+                    {isAwaitingSignature && (
+                        <div className="pt-1 flex justify-end">
                             <button
                                 onClick={() => {
+                                    triggerHaptic(hapticPatterns.medium);
                                     setActiveApp(activeApplication);
                                     setShowSignatureModal(true);
                                 }}
-                                className="w-full md:w-auto px-6 py-3 bg-primary-500 text-dark-950 font-bold rounded-xl hover:bg-primary-400 transition-colors shadow-lg whitespace-nowrap"
+                                className="px-4 py-2 rounded-xl bg-neutral-950 text-white dark:bg-white dark:text-neutral-950 font-bold text-xs hover:opacity-90 transition-all flex items-center gap-2 shadow-xs cursor-pointer"
                             >
-                                Review & Sign
+                                <PenTool size={13} />
+                                <span>Review & Sign Agreement</span>
                             </button>
-                        )}
-                    </div>
+                        </div>
+                    )}
                 </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                {/* User Stats Card */}
-                <div className="md:col-span-1 space-y-6">
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className="glass-dark border border-white/10 rounded-3xl p-6 text-center shadow-xl"
-                    >
-                        <div className="relative w-24 h-24 mx-auto mb-4 group">
-                            {profilePicturePreview || profilePicture ? (
-                                <OptimizedImage 
-                                    src={profilePicturePreview || profilePicture} 
-                                    version={cacheBuster}
-                                    alt="Profile" 
-                                    className="w-full h-full rounded-full object-cover border-2 border-primary-500/30 group-hover:border-primary-500 transition-colors shadow-lg"
-                                    wrapperClassName="w-full h-full rounded-full"
-                                    placeholderType="avatar"
-                                    eager
-                                />
-                            ) : (
-                                <div className="w-full h-full bg-primary-500/10 border border-primary-500/20 rounded-full flex items-center justify-center text-primary-400 text-3xl font-black uppercase">
-                                    {firstName ? firstName[0] : username ? username[0] : 'U'}
-                                </div>
-                            )}
-                            
-                            <label className="absolute bottom-0 right-0 p-2 bg-primary-500 hover:bg-primary-400 text-dark-950 rounded-full cursor-pointer shadow-lg hover:scale-105 transition-all flex items-center justify-center border border-dark-950">
-                                <Camera size={14} />
-                                <input 
-                                    type="file" 
-                                    accept="image/*" 
-                                    onChange={handleImageChange} 
-                                    className="hidden" 
-                                />
-                            </label>
-                        </div>
-                        
-                        <h2 className="text-xl font-bold text-white mb-1 truncate">{firstName && lastName ? `${firstName} ${lastName}` : username}</h2>
-                        <p className="text-xs text-slate-400 font-mono mb-4">@{username}</p>
+            {/* 3-Stat Card (Orders, Points, Saved Spots) */}
+            <div className="grid grid-cols-3 gap-3">
+                {/* Orders */}
+                <button
+                    onClick={() => navigate('/orders')}
+                    className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600 rounded-2xl p-3.5 sm:p-4 text-center space-y-1 transition-all shadow-xs cursor-pointer group"
+                >
+                    <div className="w-8 h-8 rounded-full bg-rose-500/10 text-[#EB4D2D] flex items-center justify-center mx-auto group-hover:scale-110 transition-transform">
+                        <ShoppingBag size={16} />
+                    </div>
+                    <div className="text-base sm:text-lg font-black text-neutral-900 dark:text-white">
+                        {orderCount}
+                    </div>
+                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400 font-semibold">
+                        Orders
+                    </div>
+                </button>
 
-                        <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/5 border border-white/10 rounded-full text-[10px] font-black uppercase tracking-wider text-slate-300">
-                            <ShieldCheck size={12} className="text-primary-500" />
-                            {userRole}
-                        </div>
-
-                        <div className="mt-6 pt-6 border-t border-white/5">
-                            <div className="p-4 bg-gradient-to-br from-amber-500/10 to-orange-500/10 border border-amber-500/20 rounded-2xl">
-                                <span className="text-[10px] font-mono font-black uppercase text-amber-400 tracking-widest block mb-1">Loyalty Rewards</span>
-                                <div className="flex items-center justify-center gap-2">
-                                    <Star size={18} className="text-amber-400 fill-amber-400" />
-                                    <span className="text-2xl font-black text-white">{loyaltyPoints}</span>
-                                    <span className="text-xs text-slate-400 font-bold">pts</span>
-                                </div>
-                            </div>
-                        </div>
-                    </motion.div>
+                {/* Loyalty Points */}
+                <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-3.5 sm:p-4 text-center space-y-1 shadow-xs">
+                    <div className="w-8 h-8 rounded-full bg-amber-500/10 text-amber-500 flex items-center justify-center mx-auto">
+                        <Award size={16} />
+                    </div>
+                    <div className="text-base sm:text-lg font-black text-neutral-900 dark:text-white">
+                        {loyaltyPoints}
+                    </div>
+                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400 font-semibold">
+                        Points
+                    </div>
                 </div>
 
-                {/* Edit Form */}
-                <div className="md:col-span-2">
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.1 }}
-                        className="glass-dark border border-white/10 rounded-3xl p-6 md:p-8 shadow-xl"
-                    >
-                        <h3 className="text-lg font-bold text-white mb-6 border-b border-white/5 pb-4 uppercase tracking-wider">Edit Profile Details</h3>
-                        
-                        <form onSubmit={handleSave} className="space-y-6">
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                                <div>
-                                    <label className="text-xs text-slate-400 font-bold uppercase tracking-wider block mb-2">First Name</label>
-                                    <div className="relative">
-                                        <User size={16} className="absolute left-4 top-3.5 text-slate-500" />
-                                        <input
-                                            type="text"
-                                            value={firstName}
-                                            onChange={(e) => setFirstName(e.target.value)}
-                                            required
-                                            placeholder="Enter first name"
-                                            className="w-full bg-dark-950 border border-white/10 rounded-xl pl-12 pr-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-primary-500 transition-all font-semibold"
-                                        />
-                                    </div>
-                                </div>
+                {/* Saved Spots (Real data from savedStores) */}
+                <button
+                    onClick={() => navigate('/stores')}
+                    className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600 rounded-2xl p-3.5 sm:p-4 text-center space-y-1 transition-all shadow-xs cursor-pointer group"
+                >
+                    <div className="w-8 h-8 rounded-full bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto group-hover:scale-110 transition-transform">
+                        <Heart size={16} className="fill-rose-500" />
+                    </div>
+                    <div className="text-base sm:text-lg font-black text-neutral-900 dark:text-white">
+                        {safeSavedStores.length}
+                    </div>
+                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400 font-semibold">
+                        Saved
+                    </div>
+                </button>
+            </div>
 
-                                <div>
-                                    <label className="text-xs text-slate-400 font-bold uppercase tracking-wider block mb-2">Last Name</label>
-                                    <div className="relative">
-                                        <User size={16} className="absolute left-4 top-3.5 text-slate-500" />
-                                        <input
-                                            type="text"
-                                            value={lastName}
-                                            onChange={(e) => setLastName(e.target.value)}
-                                            required
-                                            placeholder="Enter last name"
-                                            className="w-full bg-dark-950 border border-white/10 rounded-xl pl-12 pr-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-primary-500 transition-all font-semibold"
-                                        />
-                                    </div>
-                                </div>
-                            </div>
+            {/* Loyalty Rewards Progress Bar Card */}
+            <div className="bg-gradient-to-br from-neutral-900 to-neutral-950 text-white rounded-3xl p-5 border border-neutral-800 shadow-md space-y-3 relative overflow-hidden">
+                <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                        <Award size={18} className="text-amber-400" />
+                        <span className="text-xs font-black uppercase tracking-wider text-amber-400">
+                            Chapuu Rewards
+                        </span>
+                    </div>
+                    <span className="text-xs font-bold text-neutral-300">
+                        {rewardProgress}% unlocked
+                    </span>
+                </div>
 
-                            <div>
-                                <label className="text-xs text-slate-400 font-bold uppercase tracking-wider block mb-2">Email Address</label>
-                                <div className="relative">
-                                    <Mail size={16} className="absolute left-4 top-3.5 text-slate-500" />
-                                    <input
-                                        type="email"
-                                        value={email}
-                                        onChange={(e) => setEmail(e.target.value)}
-                                        required
-                                        placeholder="Enter email address"
-                                        className="w-full bg-dark-950 border border-white/10 rounded-xl pl-12 pr-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-primary-500 transition-all font-semibold"
-                                    />
-                                </div>
-                            </div>
+                <div>
+                    <h3 className="text-sm sm:text-base font-bold text-white">
+                        {pointsToNextReward} pts to your next free treat!
+                    </h3>
+                    <p className="text-xs text-neutral-400 mt-0.5">
+                        Order your favorite dishes to earn 1 pt for every TSh 1,000 spent.
+                    </p>
+                </div>
 
-                            <div>
-                                <label className="text-xs text-slate-400 font-bold uppercase tracking-wider block mb-2">Phone Number</label>
-                                <div className="flex gap-2">
-                                    <div className="flex items-center gap-1.5 px-4 bg-dark-950 border border-white/10 rounded-xl text-sm font-bold text-slate-300">
-                                        <Phone size={14} className="text-slate-500" />
-                                        <span>+255</span>
-                                    </div>
-                                    <input
-                                        type="tel"
-                                        value={localPhone}
-                                        onChange={handlePhoneChange}
-                                        required
-                                        placeholder="e.g. 712345678"
-                                        className="flex-1 bg-dark-950 border border-white/10 rounded-xl px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-primary-500 transition-all font-semibold tracking-wider font-mono"
-                                    />
-                                </div>
-                                <p className="text-[10px] text-slate-500 mt-2 font-medium">
-                                    Enter your 9-digit local phone number. It will be saved in international format (+255).
-                                </p>
-                            </div>
-
-                            <div className="pt-4 border-t border-white/5 flex justify-end">
-                                <button
-                                    type="submit"
-                                    disabled={saving}
-                                    className="bg-primary-500 hover:bg-primary-400 disabled:opacity-50 text-dark-950 font-bold px-6 py-3 rounded-xl shadow-lg transition-all flex items-center gap-2 cursor-pointer text-sm"
-                                >
-                                    <Save size={18} />
-                                    {saving ? "Saving..." : "Save Profile"}
-                                </button>
-                            </div>
-                        </form>
-                    </motion.div>
+                {/* Visual Progress Bar */}
+                <div className="w-full h-2 rounded-full bg-neutral-800 overflow-hidden">
+                    <div
+                        className="h-full bg-gradient-to-r from-amber-400 to-[#EB4D2D] transition-all duration-700"
+                        style={{ width: `${rewardProgress}%` }}
+                    />
                 </div>
             </div>
 
-            {/* Signature Modal */}
-            {showSignatureModal && activeApp && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-dark-950/90 backdrop-blur-sm">
-                    <div className="bg-dark-900 border border-white/10 rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
-                        
-                        {/* Header */}
-                        <div className="flex items-center justify-between p-6 border-b border-white/10 bg-dark-950/50">
-                            <h2 className="text-xl font-black uppercase tracking-wider text-white flex items-center gap-2">
-                                <FileText className="text-primary-500" /> Digital Seller Agreement
-                            </h2>
-                            <button onClick={() => setShowSignatureModal(false)} className="text-slate-400 hover:text-white p-2 bg-white/5 hover:bg-white/10 rounded-xl transition-colors">
-                                <X size={20} />
+            {/* Grouped Settings Menus (ORDERING, PREFERENCES, APPEARANCE, SUPPORT) */}
+            <div className="space-y-6">
+                {/* 1. ORDERING SECTION */}
+                <div className="space-y-2">
+                    <h3 className="text-[11px] font-black uppercase tracking-wider text-neutral-400 dark:text-neutral-500 px-3">
+                        Ordering
+                    </h3>
+                    <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl divide-y divide-neutral-100 dark:divide-neutral-800 shadow-xs overflow-hidden">
+                        <button
+                            onClick={() => navigate('/orders')}
+                            className="w-full flex items-center justify-between p-4 hover:bg-neutral-50 dark:hover:bg-neutral-800/40 transition-colors cursor-pointer text-left"
+                        >
+                            <div className="flex items-center gap-3">
+                                <div className="w-9 h-9 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-700 dark:text-neutral-300">
+                                    <ShoppingBag size={17} />
+                                </div>
+                                <div>
+                                    <div className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-white">
+                                        Your Orders & Receipts
+                                    </div>
+                                    <div className="text-[11px] text-neutral-400">
+                                        Track active orders and review order history
+                                    </div>
+                                </div>
+                            </div>
+                            <ChevronRight size={16} className="text-neutral-400" />
+                        </button>
+
+                        <button
+                            onClick={() => navigate('/reserve')}
+                            className="w-full flex items-center justify-between p-4 hover:bg-neutral-50 dark:hover:bg-neutral-800/40 transition-colors cursor-pointer text-left"
+                        >
+                            <div className="flex items-center gap-3">
+                                <div className="w-9 h-9 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-700 dark:text-neutral-300">
+                                    <Award size={17} />
+                                </div>
+                                <div>
+                                    <div className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-white">
+                                        Table Reservations
+                                    </div>
+                                    <div className="text-[11px] text-neutral-400">
+                                        Book a table or view upcoming dining spots
+                                    </div>
+                                </div>
+                            </div>
+                            <ChevronRight size={16} className="text-neutral-400" />
+                        </button>
+                    </div>
+                </div>
+
+                {/* 2. PREFERENCES SECTION */}
+                <div className="space-y-2">
+                    <h3 className="text-[11px] font-black uppercase tracking-wider text-neutral-400 dark:text-neutral-500 px-3">
+                        Preferences
+                    </h3>
+                    <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl divide-y divide-neutral-100 dark:divide-neutral-800 shadow-xs overflow-hidden">
+                        {/* Veg Mode Switch */}
+                        <div className="flex items-center justify-between p-4">
+                            <div className="flex items-center gap-3">
+                                <div className="w-9 h-9 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+                                    <Leaf size={17} />
+                                </div>
+                                <div>
+                                    <div className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-white">
+                                        Vegetarian / Healthy Mode
+                                    </div>
+                                    <div className="text-[11px] text-neutral-400">
+                                        Prioritize vegetarian and healthy dishes in discovery
+                                    </div>
+                                </div>
+                            </div>
+                            <button
+                                onClick={handleToggleVegMode}
+                                className={`w-11 h-6 rounded-full transition-colors relative cursor-pointer ${
+                                    vegMode ? 'bg-emerald-600' : 'bg-neutral-300 dark:bg-neutral-700'
+                                }`}
+                            >
+                                <div className={`w-5 h-5 rounded-full bg-white transition-transform transform ${
+                                    vegMode ? 'translate-x-5.5' : 'translate-x-0.5'
+                                } shadow-xs`} />
                             </button>
                         </div>
 
-                        {/* Scrollable Body */}
-                        <div className="overflow-y-auto custom-scrollbar flex-1 bg-dark-900/50">
-                            
-                            {/* Contract Content */}
-                            <div className="p-6 md:p-8 text-sm text-slate-200 space-y-6">
-                            
-                            <div className="bg-primary-500/10 border border-primary-500/20 p-5 rounded-2xl">
-                                <p className="text-white leading-relaxed">
-                                    This agreement ("Agreement") is entered into between <strong className="text-primary-400">Chapuu</strong> ("Platform") and <strong className="text-white">{activeApp.applicant_name}</strong> ("Seller"), trading as <strong className="text-white">{activeApp.store_name}</strong>.
-                                </p>
-                            </div>
-                            
-                            <div className="space-y-6">
-                                <div className="border-l-2 border-slate-700 pl-4">
-                                    <h4 className="font-bold text-white mb-2 uppercase tracking-wide text-xs">Liability and Compliance</h4>
-                                    <p className="leading-relaxed">The Seller acknowledges and agrees that all liability for the quality, safety, and legality of the products sold through the Platform rests entirely with the Seller. The Platform acts solely as an intermediary matching service and assumes no liability for food poisoning, injury, or damages arising from the Seller's products.</p>
+                        {/* Notifications */}
+                        <div className="flex items-center justify-between p-4">
+                            <div className="flex items-center gap-3">
+                                <div className="w-9 h-9 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-700 dark:text-neutral-300">
+                                    <Bell size={17} />
                                 </div>
-                                
-                                {activeApp.trial_period_days > 0 && (
-                                    <div className="border-l-2 border-primary-500 pl-4 bg-primary-500/5 py-2 pr-2 rounded-r-xl">
-                                        <h4 className="font-bold text-primary-400 mb-2 uppercase tracking-wide text-xs flex items-center gap-2">
-                                            <Star size={14} /> Free Trial Period
-                                        </h4>
-                                        <p className="leading-relaxed">The Seller is granted a {activeApp.trial_period_days}-day free trial period starting from the date of account activation. During this period, the Platform will charge <strong className="text-white">0% commission</strong> on orders. Upon expiration of the trial, standard commission rates ({activeApp.store_type === 'SHOP' ? '2%' : '7%'}) will automatically apply.</p>
+                                <div>
+                                    <div className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-white">
+                                        Order Notifications & SMS
                                     </div>
-                                )}
-                                
-                                <div className="border-l-2 border-slate-700 pl-4">
-                                    <h4 className="font-bold text-white mb-2 uppercase tracking-wide text-xs">Customer Service Standards</h4>
-                                    <p className="leading-relaxed">The Seller commits to upholding the highest standards of customer service, ensuring timely preparation, accurate fulfillment, and professional handling of customer inquiries and complaints.</p>
+                                    <div className="text-[11px] text-neutral-400">
+                                        Real-time delivery milestones and kitchen updates
+                                    </div>
                                 </div>
-                                
-                                <div className="border-l-2 border-red-500/50 pl-4 bg-red-500/5 py-2 pr-2 rounded-r-xl">
-                                    <h4 className="font-bold text-red-400 mb-2 uppercase tracking-wide text-xs flex items-center gap-2">
-                                        Payment and Penalties
-                                    </h4>
-                                    <p className="leading-relaxed">The Seller agrees to pay all applicable platform fees and standard commissions ({activeApp.store_type === 'SHOP' ? '2%' : '7%'}) on time. Late payments may result in account suspension and a <strong className="text-white">penalty fee of up to 15%</strong> on the outstanding balance as per Tanzanian regulatory guidelines.</p>
+                            </div>
+                            <button
+                                onClick={() => {
+                                    triggerHaptic(hapticPatterns.light);
+                                    setNotificationsEnabled(!notificationsEnabled);
+                                    toast.success(!notificationsEnabled ? "Notifications enabled" : "Notifications muted");
+                                }}
+                                className={`w-11 h-6 rounded-full transition-colors relative cursor-pointer ${
+                                    notificationsEnabled ? 'bg-neutral-900 dark:bg-white' : 'bg-neutral-300 dark:bg-neutral-700'
+                                }`}
+                            >
+                                <div className={`w-5 h-5 rounded-full bg-white dark:bg-neutral-950 transition-transform transform ${
+                                    notificationsEnabled ? 'translate-x-5.5' : 'translate-x-0.5'
+                                } shadow-xs`} />
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                {/* 3. APPEARANCE SECTION */}
+                <div className="space-y-2">
+                    <h3 className="text-[11px] font-black uppercase tracking-wider text-neutral-400 dark:text-neutral-500 px-3">
+                        Appearance
+                    </h3>
+                    <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-4 flex items-center justify-between shadow-xs">
+                        <div className="flex items-center gap-3">
+                            <div className="w-9 h-9 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-700 dark:text-neutral-300">
+                                {isDarkMode ? <Moon size={17} /> : <Sun size={17} />}
+                            </div>
+                            <div>
+                                <div className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-white">
+                                    Dark Mode
                                 </div>
-                                
-                                <div className="border-l-2 border-slate-700 pl-4">
-                                    <h4 className="font-bold text-white mb-2 uppercase tracking-wide text-xs">Legally Binding Signature</h4>
-                                    <p className="leading-relaxed">By signing below, you acknowledge that you have read, understood, and agree to be bound by the terms of this Agreement. This digital signature is legally binding under the Electronic Transactions Act of Tanzania.</p>
+                                <div className="text-[11px] text-neutral-400">
+                                    {isDarkMode ? "Dark theme active" : "Light theme active"}
                                 </div>
+                            </div>
+                        </div>
+                        <button
+                            onClick={handleToggleTheme}
+                            className={`w-11 h-6 rounded-full transition-colors relative cursor-pointer ${
+                                isDarkMode ? 'bg-amber-500' : 'bg-neutral-300'
+                            }`}
+                        >
+                            <div className={`w-5 h-5 rounded-full bg-white transition-transform transform ${
+                                isDarkMode ? 'translate-x-5.5' : 'translate-x-0.5'
+                            } shadow-xs`} />
+                        </button>
+                    </div>
+                </div>
+
+                {/* 4. SUPPORT & LEGAL */}
+                <div className="space-y-2">
+                    <h3 className="text-[11px] font-black uppercase tracking-wider text-neutral-400 dark:text-neutral-500 px-3">
+                        Support & Info
+                    </h3>
+                    <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl divide-y divide-neutral-100 dark:divide-neutral-800 shadow-xs overflow-hidden">
+                        <Link
+                            to="/faq"
+                            className="flex items-center justify-between p-4 hover:bg-neutral-50 dark:hover:bg-neutral-800/40 transition-colors"
+                        >
+                            <div className="flex items-center gap-3">
+                                <div className="w-9 h-9 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-700 dark:text-neutral-300">
+                                    <HelpCircle size={17} />
                                 </div>
+                                <div>
+                                    <div className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-white">
+                                        Help Center & FAQs
+                                    </div>
+                                    <div className="text-[11px] text-neutral-400">
+                                        Ordering guides, payments, and delivery help
+                                    </div>
+                                </div>
+                            </div>
+                            <ChevronRight size={16} className="text-neutral-400" />
+                        </Link>
+
+                        <Link
+                            to="/terms"
+                            className="flex items-center justify-between p-4 hover:bg-neutral-50 dark:hover:bg-neutral-800/40 transition-colors"
+                        >
+                            <div className="flex items-center gap-3">
+                                <div className="w-9 h-9 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-700 dark:text-neutral-300">
+                                    <Shield size={17} />
+                                </div>
+                                <div>
+                                    <div className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-white">
+                                        Terms & Privacy Policy
+                                    </div>
+                                    <div className="text-[11px] text-neutral-400">
+                                        User agreement and data security
+                                    </div>
+                                </div>
+                            </div>
+                            <ChevronRight size={16} className="text-neutral-400" />
+                        </Link>
+                    </div>
+                </div>
+
+                {/* LOG OUT BUTTON */}
+                <div className="pt-2">
+                    <button
+                        onClick={handleLogout}
+                        className="w-full py-3.5 px-4 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98 shadow-xs"
+                    >
+                        <LogOut size={16} />
+                        <span>Log Out of Chapuu</span>
+                    </button>
+                </div>
+            </div>
+
+            {/* EDIT PROFILE MODAL */}
+            {showEditModal && (
+                <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+                    <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-6 max-w-md w-full space-y-5 shadow-2xl">
+                        <div className="flex items-center justify-between">
+                            <h3 className="text-base font-bold text-neutral-900 dark:text-white">
+                                Edit Profile
+                            </h3>
+                            <button
+                                onClick={() => setShowEditModal(false)}
+                                className="p-1.5 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-500"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleSaveProfile} className="space-y-4">
+                            {/* Avatar Picker */}
+                            <div className="flex items-center gap-4">
+                                <div className="w-16 h-16 rounded-full overflow-hidden bg-neutral-100 dark:bg-neutral-800 shrink-0 border border-neutral-200 dark:border-neutral-700">
+                                    {avatarUrl ? (
+                                        <img src={avatarUrl} alt="" className="w-full h-full object-cover" />
+                                    ) : (
+                                        <div className="w-full h-full flex items-center justify-center text-xl font-bold">
+                                            {fullName.charAt(0)}
+                                        </div>
+                                    )}
+                                </div>
+                                <label className="px-3.5 py-2 rounded-xl bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-800 dark:text-white text-xs font-bold transition-colors cursor-pointer">
+                                    <span>Upload New Photo</span>
+                                    <input
+                                        type="file"
+                                        accept="image/*"
+                                        className="hidden"
+                                        onChange={(e) => {
+                                            const file = e.target.files?.[0];
+                                            if (file) {
+                                                setProfilePictureFile(file);
+                                                setProfilePicturePreview(URL.createObjectURL(file));
+                                            }
+                                        }}
+                                    />
+                                </label>
                             </div>
 
-                            {/* Signature Area */}
-                            <div className="p-6 md:px-8 pb-8 border-t border-white/10 bg-dark-950/80">
-                                <div className="flex justify-between items-end mb-2">
-                                    <label className="text-sm font-bold text-white uppercase tracking-wider">Please Sign Below:</label>
-                                    <button onClick={clearSignature} className="text-xs text-slate-400 hover:text-white underline font-medium">Clear Signature</button>
+                            <div className="grid grid-cols-2 gap-3">
+                                <div className="space-y-1">
+                                    <label className="text-[11px] font-bold text-neutral-500 dark:text-neutral-400">First Name</label>
+                                    <input
+                                        type="text"
+                                        value={firstName}
+                                        onChange={(e) => setFirstName(e.target.value)}
+                                        className="w-full p-2.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-xs font-semibold text-neutral-900 dark:text-white"
+                                    />
                                 </div>
-                                <div className="bg-white rounded-xl overflow-hidden border-2 border-white/10 shadow-inner">
-                                    <canvas
-                                        ref={canvasRef}
-                                        width={600}
-                                        height={200}
-                                        className="w-full touch-none cursor-crosshair"
-                                        onMouseDown={startDrawing}
-                                        onMouseMove={draw}
-                                        onMouseUp={stopDrawing}
-                                        onMouseLeave={stopDrawing}
-                                        onTouchStart={startDrawing}
-                                        onTouchMove={draw}
-                                        onTouchEnd={stopDrawing}
+                                <div className="space-y-1">
+                                    <label className="text-[11px] font-bold text-neutral-500 dark:text-neutral-400">Last Name</label>
+                                    <input
+                                        type="text"
+                                        value={lastName}
+                                        onChange={(e) => setLastName(e.target.value)}
+                                        className="w-full p-2.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-xs font-semibold text-neutral-900 dark:text-white"
                                     />
                                 </div>
                             </div>
-                        </div>
 
-                        {/* Actions (Sticky Bottom) */}
-                        <div className="p-6 border-t border-white/10 bg-dark-950/50 flex justify-end gap-4 shrink-0">
-                            <button 
-                                onClick={() => setShowSignatureModal(false)}
-                                className="px-6 py-3 font-bold text-slate-400 hover:text-white transition-colors"
-                            >
-                                Cancel
-                            </button>
-                            <button 
-                                onClick={submitSignature}
-                                disabled={isSigning}
-                                className="px-8 py-3 bg-primary-500 text-dark-950 font-bold rounded-xl hover:bg-primary-400 disabled:opacity-50 transition-colors flex items-center gap-2 shadow-lg"
-                            >
-                                {isSigning ? "Submitting..." : "Sign & Agree"}
-                            </button>
-                        </div>
+                            <div className="space-y-1">
+                                <label className="text-[11px] font-bold text-neutral-500 dark:text-neutral-400">Phone Number</label>
+                                <div className="flex items-center rounded-xl bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 px-3 py-2">
+                                    <span className="text-xs font-bold text-neutral-400 mr-2">+255</span>
+                                    <input
+                                        type="tel"
+                                        value={localPhone}
+                                        onChange={(e) => setLocalPhone(e.target.value)}
+                                        placeholder="7XXXXXXXX"
+                                        className="w-full bg-transparent text-xs font-semibold text-neutral-900 dark:text-white focus:outline-hidden"
+                                    />
+                                </div>
+                            </div>
 
+                            <div className="flex gap-2 pt-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowEditModal(false)}
+                                    className="flex-1 py-2.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 text-xs font-bold hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors cursor-pointer"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={saving}
+                                    className="flex-1 py-2.5 rounded-xl bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 text-xs font-bold hover:opacity-90 transition-opacity shadow-xs cursor-pointer"
+                                >
+                                    {saving ? "Saving..." : "Save Changes"}
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             )}
+            {/* DIGITAL SIGNATURE MODAL */}
+            <AnimatePresence>
+                {showSignatureModal && activeApp && (
+                    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+                        <motion.div
+                            initial={{ scale: 0.95, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            exit={{ scale: 0.95, opacity: 0 }}
+                            className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden"
+                        >
+                            {/* Header */}
+                            <div className="flex items-center justify-between p-5 border-b border-neutral-100 dark:border-neutral-800">
+                                <div className="flex items-center gap-2">
+                                    <FileText className="text-amber-500" size={20} />
+                                    <h2 className="text-base sm:text-lg font-black uppercase tracking-wider text-neutral-900 dark:text-white">
+                                        Digital Seller Agreement
+                                    </h2>
+                                </div>
+                                <button
+                                    onClick={() => setShowSignatureModal(false)}
+                                    className="p-1.5 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-400 hover:text-neutral-700 dark:hover:text-white transition-colors cursor-pointer"
+                                >
+                                    <X size={18} />
+                                </button>
+                            </div>
 
+                            {/* Scrollable Body */}
+                            <div className="overflow-y-auto p-5 sm:p-6 space-y-5 text-xs sm:text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed">
+                                <div className="bg-amber-500/10 border border-amber-500/20 p-4 rounded-2xl">
+                                    <p className="font-medium text-neutral-900 dark:text-white">
+                                        This agreement is entered into between <strong className="text-amber-600 dark:text-amber-400">Chapuu</strong> (&quot;Platform&quot;) and <strong>{activeApp.applicant_name}</strong> (&quot;Seller&quot;), trading as <strong>{activeApp.store_name}</strong>.
+                                    </p>
+                                </div>
+
+                                <div className="space-y-4">
+                                    <div className="border-l-2 border-neutral-300 dark:border-neutral-700 pl-3.5">
+                                        <h4 className="font-bold text-neutral-900 dark:text-white uppercase tracking-wider text-[11px] mb-1">
+                                            Liability and Quality Compliance
+                                        </h4>
+                                        <p className="text-xs text-neutral-600 dark:text-neutral-400">
+                                            The Seller acknowledges that all liability for the preparation, food safety, hygienic handling, and legality of items sold rests exclusively with the Seller. The Platform operates solely as an ordering conduit and marketplace.
+                                        </p>
+                                    </div>
+
+                                    {activeApp.trial_period_days > 0 && (
+                                        <div className="border-l-2 border-emerald-500 pl-3.5 bg-emerald-500/5 py-2 pr-2 rounded-r-xl">
+                                            <h4 className="font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider text-[11px] mb-1 flex items-center gap-1.5">
+                                                <Star size={13} /> Free Trial Period
+                                            </h4>
+                                            <p className="text-xs text-neutral-600 dark:text-neutral-400">
+                                                The Seller is granted a {activeApp.trial_period_days}-day free trial period from account activation. During this period, Platform commission is 0%. Standard commissions ({activeApp.store_type === 'SHOP' ? '2%' : '7%'}) apply thereafter.
+                                            </p>
+                                        </div>
+                                    )}
+
+                                    <div className="border-l-2 border-neutral-300 dark:border-neutral-700 pl-3.5">
+                                        <h4 className="font-bold text-neutral-900 dark:text-white uppercase tracking-wider text-[11px] mb-1">
+                                            Electronic Binding Signature
+                                        </h4>
+                                        <p className="text-xs text-neutral-600 dark:text-neutral-400">
+                                            By signing below, you agree to all terms of this Agreement. This digital signature is legally binding under the Electronic Transactions Act of Tanzania.
+                                        </p>
+                                    </div>
+                                </div>
+
+                                {/* Signature Canvas */}
+                                <div className="space-y-2 pt-2">
+                                    <div className="flex items-center justify-between">
+                                        <label className="text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-white">
+                                            Draw Your Signature Below:
+                                        </label>
+                                        <button
+                                            type="button"
+                                            onClick={clearSignature}
+                                            className="text-xs text-neutral-500 hover:text-neutral-900 dark:hover:text-white underline font-semibold cursor-pointer"
+                                        >
+                                            Clear
+                                        </button>
+                                    </div>
+                                    <div className="bg-white rounded-2xl overflow-hidden border border-neutral-300 dark:border-neutral-700 shadow-inner">
+                                        <canvas
+                                            ref={canvasRef}
+                                            width={550}
+                                            height={160}
+                                            className="w-full touch-none cursor-crosshair bg-white"
+                                            onMouseDown={startDrawing}
+                                            onMouseMove={draw}
+                                            onMouseUp={stopDrawing}
+                                            onMouseLeave={stopDrawing}
+                                            onTouchStart={startDrawing}
+                                            onTouchMove={draw}
+                                            onTouchEnd={stopDrawing}
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Actions */}
+                            <div className="p-4 border-t border-neutral-100 dark:border-neutral-800 flex justify-end gap-3 bg-neutral-50 dark:bg-neutral-950">
+                                <button
+                                    onClick={() => setShowSignatureModal(false)}
+                                    className="px-4 py-2.5 rounded-xl text-xs font-bold text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    onClick={submitSignature}
+                                    disabled={isSigning}
+                                    className="px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-black text-xs transition-all disabled:opacity-50 shadow-md cursor-pointer flex items-center gap-2"
+                                >
+                                    {isSigning ? "Signing..." : "Sign & Agree"}
+                                </button>
+                            </div>
+                        </motion.div>
+                    </div>
+                )}
+            </AnimatePresence>
         </div>
     );
 }
