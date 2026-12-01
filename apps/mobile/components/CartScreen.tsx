@@ -103,7 +103,7 @@ export default function CartScreen() {
       savingsBannerBg: isLight ? 'rgba(16, 185, 129, 0.08)' : 'rgba(16, 185, 129, 0.12)',
       savingsBannerText: '#10B981',
       dashedBorder: isLight ? 'rgba(0, 0, 0, 0.15)' : 'rgba(255, 255, 255, 0.18)',
-        };
+    };
   }, [isLight]);
 
   // Primary store calculation
@@ -208,7 +208,7 @@ export default function CartScreen() {
           <View style={styles.headerTitles}>
             <Text style={[styles.headerMainTitle, { color: themeColors.textPrimary }]}>Your cart</Text>
             <Text style={[styles.headerSubtitle, { color: themeColors.textSecondary }]}>0 items</Text>
-        </View>
+          </View>
         </View>
 
         <View style={styles.emptyContainer}>
@@ -247,7 +247,7 @@ export default function CartScreen() {
           <Text style={[styles.clearBtnText, { color: themeColors.textSecondary }]}>Clear</Text>
         </TouchableOpacity>
       </View>
-      
+
       <ScrollView 
         contentContainerStyle={styles.scrollContent} 
         showsVerticalScrollIndicator={false}
@@ -281,7 +281,7 @@ export default function CartScreen() {
             const isVeg = (item.product as any)?.is_veg !== false;
             const originalPrice = Math.round((item.product?.price || 0) * 1.3);
 
-          return (
+            return (
               <View 
                 key={item.product?.id} 
                 style={[
@@ -307,14 +307,14 @@ export default function CartScreen() {
                     {/* Veg / Non-Veg Marker */}
                     <View style={[styles.vegIndicatorSquare, { borderColor: isVeg ? themeColors.vegColor : themeColors.nonVegColor }]}>
                       <View style={[styles.vegIndicatorDot, { backgroundColor: isVeg ? themeColors.vegColor : themeColors.nonVegColor }]} />
-                  </View>
+                    </View>
                     <Text style={[styles.itemName, { color: themeColors.textPrimary }]} numberOfLines={1}>
                       {item.product?.name}
                     </Text>
                     <ScalePressable onPress={() => handleRemoveItem(item.product?.id || 0)} style={styles.deleteIconBtn}>
                       <Trash2 size={16} color={themeColors.textMuted} />
                     </ScalePressable>
-                </View>
+                  </View>
 
                   <Text style={[styles.itemSubtext, { color: themeColors.textSecondary }]} numberOfLines={1}>
                     {primaryStoreName} · Serves 1
@@ -333,7 +333,7 @@ export default function CartScreen() {
                       <ScalePressable onPress={() => handleUpdateQty(item.product?.id || 0, 1)} style={styles.stepperBtn}>
                         <Plus size={14} color={themeColors.stepperBtnText} strokeWidth={2.5} />
                       </ScalePressable>
-              </View>
+                    </View>
 
                     {/* Price & Strikethrough */}
                     <View style={styles.priceContainer}>
@@ -344,26 +344,26 @@ export default function CartScreen() {
                         <Text style={[styles.priceOriginal, { color: themeColors.textMuted }]}>
                           ₹{originalPrice * item.quantity}
                         </Text>
-              )}
-                      </View>
-                      </View>
+                      )}
                     </View>
-            </View>
-          );
-        })}
+                  </View>
+                </View>
+              </View>
+            );
+          })}
         </View>
 
         {/* 4. Add More Items Button */}
-                        <ScalePressable 
-                          onPress={() => {
+        <ScalePressable 
+          onPress={() => {
             triggerSelectionHaptic();
             router.push('/');
-                          }} 
+          }}
           style={[styles.addMoreBtn, { borderColor: themeColors.dashedBorder }]}
-                        >
+        >
           <Plus size={16} color={themeColors.textPrimary} strokeWidth={2.2} />
           <Text style={[styles.addMoreText, { color: themeColors.textPrimary }]}>Add more items</Text>
-                        </ScalePressable>
+        </ScalePressable>
 
         {/* 5. Applied Coupon Strip */}
         <View style={[styles.couponCard, { backgroundColor: themeColors.cardBg, borderColor: themeColors.cardBorder }]}>
@@ -409,18 +409,18 @@ export default function CartScreen() {
                     <Text style={[styles.addonPrice, { color: themeColors.textPrimary }]}>
                       ₹{addon.price}
                     </Text>
-                        <ScalePressable 
+                    <ScalePressable 
                       onPress={() => handleAddAddon(addon)} 
                       style={[styles.addonAddBtn, { backgroundColor: themeColors.pillPrimaryBg }]}
-                        >
+                    >
                       <Text style={[styles.addonAddText, { color: themeColors.pillPrimaryText }]}>ADD</Text>
-                        </ScalePressable>
-                      </View>
-                    </View>
+                    </ScalePressable>
                   </View>
-                ))}
-      </ScrollView>
+                </View>
               </View>
+            ))}
+          </ScrollView>
+        </View>
 
         {/* 7. Bill Details Card */}
         <View style={[styles.billCard, { backgroundColor: themeColors.cardBg, borderColor: themeColors.cardBorder }]}>
@@ -474,17 +474,17 @@ export default function CartScreen() {
           <Text style={[styles.stickyDeliveryText, { color: themeColors.vegColor }]}>
             FREE delivery
           </Text>
-                </View>
-                <ScalePressable
+        </View>
+        <ScalePressable 
           onPress={handleCheckout} 
           style={[styles.checkoutMainBtn, { backgroundColor: themeColors.pillPrimaryBg }]}
-                >
+        >
           <Text style={[styles.checkoutMainText, { color: themeColors.pillPrimaryText }]}>
             Checkout
           </Text>
           <ArrowRight size={18} color={themeColors.pillPrimaryText} strokeWidth={2.4} />
-                </ScalePressable>
-              </View>
+        </ScalePressable>
+      </View>
     </SafeAreaView>
   );
 }
