@@ -155,10 +155,6 @@ export default function StoreSelection() {
             {/* Header section */}
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 pb-6 border-b border-neutral-200/80 dark:border-white/10">
                 <div>
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-neutral-100 dark:bg-white/5 text-neutral-600 dark:text-neutral-400 border border-neutral-200 dark:border-white/10 mb-3">
-                        <Sparkles size={13} className="text-amber-500" />
-                        Explore Chapuu Merchants
-                    </div>
                     <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-neutral-900 dark:text-white">
                         {filter === 'SHOP' ? 'Local Shops & Groceries' : filter === 'RESTAURANT' ? 'Popular Restaurants' : 'Restaurants & Shops'}
                     </h1>
