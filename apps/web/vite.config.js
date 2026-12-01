@@ -11,6 +11,7 @@ const __dirname = path.dirname(__filename)
 export default defineConfig({
   plugins: [tailwindcss(), react()],
   resolve: {
+    extensions: ['.js', '.jsx', '.ts', '.tsx', '.json', '.mjs'],
     alias: {
       'react': path.resolve(__dirname, 'node_modules/react'),
       'react-dom': path.resolve(__dirname, 'node_modules/react-dom'),
