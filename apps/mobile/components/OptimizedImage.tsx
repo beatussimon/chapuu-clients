@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   loaderOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...(StyleSheet.absoluteFill as any),
     backgroundColor: 'rgba(0, 0, 0, 0.35)',
     alignItems: 'center',
     justifyContent: 'center',

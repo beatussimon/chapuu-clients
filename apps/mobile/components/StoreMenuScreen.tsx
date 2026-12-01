@@ -788,7 +788,7 @@ export default function StoreMenuScreen({ storeId }: StoreMenuScreenProps) {
                 </View>
                 <View style={styles.modalCartRight}>
                   <PriceDisplay
-                    amount={cart.reduce((sum, item) => sum + (parseFloat(item.product.price) * item.quantity), 0)}
+                    amount={cart.reduce((sum, item) => sum + (parseFloat(String(item.product?.price || 0)) * item.quantity), 0)}
                     style={styles.modalCartTotalText}
                   />
                   <ArrowLeft size={16} color={colors.dark[950]} style={{ transform: [{ rotate: '180deg' }] }} />
