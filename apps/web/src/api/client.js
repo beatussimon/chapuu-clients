@@ -1,6 +1,10 @@
 import axios from 'axios';
 
-export const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000';
+// In development, always use the Vite proxy so local frontend and backend stay on one origin.
+const configuredBackendUrl = import.meta.env.DEV
+    ? window.location.origin
+    : (import.meta.env.VITE_BACKEND_URL || window.location.origin);
+export const BACKEND_URL = new URL(configuredBackendUrl, window.location.origin).toString().replace(/\/+$/, '');
 
 export const getWebSocketURL = (path) => {
     const url = new URL(BACKEND_URL);
