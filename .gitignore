@@ -51,3 +51,19 @@ build/
 .DS_Store
 Thumbs.db
 Zone.Identifier
+
+# Local secrets, certificates and machine-specific artifacts
+.env*
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.key
+*.ppk
+**/letsencrypt/
+**/acme.json
+*.original.jsx
+*Zone.Identifier
+*.tar.gz
+*.sql
+*.dump
