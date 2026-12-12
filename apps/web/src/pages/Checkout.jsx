@@ -319,7 +319,7 @@ export default function Checkout() {
             setIsCheckingOut(false);
             return;
         }
-        apiClient.post('/orders/', body, { headers: {
+        apiClient.post('/orders/?confirmation=id', body, { headers: {
             'Idempotency-Key': key,
             ...(body instanceof FormData ? { 'Content-Type': 'multipart/form-data' } : {})
         } })
