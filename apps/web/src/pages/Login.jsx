@@ -1,124 +1,79 @@
-import { useState, useEffect } from 'react';
-import { useNavigate, Link, useLocation } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, Navigate, useLocation } from 'react-router-dom';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useAppStore } from '../store/useStore';
-import { Lock, User, Loader2, Utensils } from 'lucide-react';
-import toast from 'react-hot-toast';
-import { motion } from 'framer-motion';
+
+export function SignedOut() {
+    const token = useAppStore(state => state.token);
+    if (token) return <Navigate to="/" replace />;
+    return <section className="auth-content text-center">
+        <h1>Signed out</h1>
+        <p className="mt-3 text-ui-muted">You can still browse stores and products.</p>
+        <Link to="/" className="auth-primary mt-7">Continue browsing</Link>
+        <Link to="/login" replace className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold hover:underline">Sign back in</Link>
+    </section>;
+}
 
 export default function Login() {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
+    const [visible, setVisible] = useState(false);
     const [loading, setLoading] = useState(false);
+    const [error, setError] = useState('');
+    const { login, token, userRole } = useAppStore();
+    const { state } = useLocation();
+    if (token) {
+    const destination = { ADMIN: '/admin', SUPERUSER: '/admin', CHAPUUSTAFF: '/staff-portal', DELIVERY: '/delivery' };
+    return <Navigate replace to={userRole === 'CUSTOMER' ? state?.from || '/' : destination[userRole] || '/seller'} />;
+  }
 
-    const login = useAppStore(state => state.login);
-    const token = useAppStore(state => state.token);
-    const userRole = useAppStore(state => state.userRole);
-    const navigate = useNavigate();
-    const location = useLocation();
-
-    useEffect(() => {
-        if (token) {
-            if (userRole === 'CUSTOMER') {
-                const destination = location.state?.from || '/';
-                navigate(destination, { replace: true });
-            } else {
-                navigate('/seller', { replace: true });
-            }
-        }
-    }, [token, userRole, navigate, location]);
-
-    const handleSubmit = async (e) => {
-        e.preventDefault();
+    async function handleSubmit(event) {
+        event.preventDefault();
+        if (loading) return;
+        setError('');
         setLoading(true);
-        const toastId = toast.loading('Authenticating...');
-
         try {
-            const role = await login(username, password);
-            toast.success(`Welcome back, ${username}!`, { id: toastId });
-
-            if (role === 'CUSTOMER') {
-                const destination = location.state?.from || '/';
-                navigate(destination);
-            } else {
-                navigate('/seller');
-            }
-        } catch (error) {
-            toast.error(error.message || 'Login failed', { id: toastId });
+            await login(username.trim(), password);
+        } catch (failure) {
+            setError(failure instanceof TypeError ? 'Could not connect. Check your connection and try again.'
+                : failure.message || 'Check your username and password and try again.');
         } finally {
             setLoading(false);
         }
-    };
+    }
 
-    return (
-        <div className="min-h-[75vh] md:min-h-[80vh] w-full flex items-center justify-center p-4 sm:p-6 lg:p-8 overflow-hidden relative">
-
-            {/* Background decorative elements */}
-            <div className="absolute top-1/4 left-1/4 w-64 h-64 sm:w-96 sm:h-96 bg-primary-500/20 rounded-full blur-[60px] sm:blur-[100px] pointer-events-none"></div>
-            <div className="absolute bottom-1/4 right-1/4 w-64 h-64 sm:w-96 sm:h-96 bg-red-500/10 rounded-full blur-[60px] sm:blur-[100px] pointer-events-none"></div>
-
-            <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="w-full max-w-md bg-white dark:bg-neutral-900 rounded-3xl p-6 sm:p-8 border border-neutral-200/80 dark:border-white/10 shadow-xl relative z-10"
-            >
-                <div className="flex flex-col items-center mb-6 sm:mb-8">
-                    <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-neutral-900 dark:text-white mb-2 text-center">Welcome Back</h2>
-                    <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 text-center">Sign in to multi-vendor Chapuu Operations.</p>
-                </div>
-
-                <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
-                    <div className="space-y-2">
-                        <label className="text-sm font-medium text-neutral-700 dark:text-neutral-300 ml-1 text-xs font-bold uppercase tracking-wider">Username</label>
-                        <div className="relative">
-                            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                                <User size={18} className="text-slate-500" />
-                            </div>
-                            <input
-                                type="text"
-                                required
-                                value={username}
-                                onChange={(e) => setUsername(e.target.value)}
-                                className="w-full bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-white/10 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white rounded-xl py-3 pl-11 pr-4 text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 transition-all outline-none text-sm"
-                                placeholder="Username"
-                            />
-                        </div>
-                    </div>
-
-                    <div className="space-y-2">
-                        <label className="text-sm font-medium text-neutral-700 dark:text-neutral-300 ml-1 text-xs font-bold uppercase tracking-wider">Password</label>
-                        <div className="relative">
-                            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                                <Lock size={18} className="text-slate-500" />
-                            </div>
-                            <input
-                                type="password"
-                                required
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                                className="w-full bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-white/10 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white rounded-xl py-3 pl-11 pr-4 text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 transition-all outline-none text-sm"
-                                placeholder="Password"
-                            />
-                        </div>
-                    </div>
-
-                    <button
-                        type="submit"
-                        disabled={loading}
-                        className="w-full mt-4 sm:mt-6 bg-neutral-950 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-200 dark:text-neutral-950 font-bold py-3.5 rounded-xl transition-all shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm uppercase tracking-wider"
-                    >
-                        {loading ? <Loader2 className="animate-spin" size={20} /> : "Sign In securely"}
+    const destination = state?.from?.pathname || state?.from;
+    return <section className="auth-content">
+        <h1>Welcome back</h1>
+        <p className="mt-2 text-ui-muted">{destination === '/favorites' ? 'Sign in to see your favorite places.'
+            : destination === '/cart' ? 'Sign in to continue with your cart.' : 'Sign in to your Chapuu account.'}</p>
+        <form onSubmit={handleSubmit} className="mt-7 space-y-5">
+            <div>
+                <label htmlFor="login-username" className="mb-2 block text-sm font-semibold">Username</label>
+                <input type="text" required id="login-username" name="username" autoComplete="username" autoCapitalize="none"
+                    spellCheck={false} value={username} onChange={e => setUsername(e.target.value)}
+                    className="w-full rounded-xl bg-ui-inset px-4 py-3 text-base" />
+            </div>
+            <div>
+                <label htmlFor="login-password" className="mb-2 block text-sm font-semibold">Password</label>
+                <div className="relative">
+                    <input type={visible ? 'text' : 'password'} required id="login-password" name="password"
+                        autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)}
+                        className="w-full rounded-xl bg-ui-inset py-3 pl-4 pr-12 text-base" />
+                    <button type="button" aria-label={visible ? 'Hide password' : 'Show password'}
+                        onClick={() => setVisible(!visible)} className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-xl text-ui-muted">
+                        {visible ? <EyeOff size={19} /> : <Eye size={19} />}
                     </button>
-                </form>
-
-                <div className="mt-6 sm:mt-8 text-center">
-                    <p className="text-neutral-500 dark:text-neutral-400 text-sm sm:text-base">
-                        New to Chapuu?{' '}
-                        <Link to="/register" state={{ from: location.state?.from }} className="text-neutral-900 dark:text-white hover:underline font-bold transition-colors">
-                            Create an account
-                        </Link>
-                    </p>
                 </div>
-            </motion.div>
-        </div>
-    );
+            </div>
+            {error && <p role="alert" className="text-sm font-medium text-ui-error-text">{error}</p>}
+            <button type="submit" className="auth-primary" disabled={loading}>
+                {loading && <Loader2 aria-hidden="true" size={18} className="animate-spin" />}
+                {loading ? 'Signing in…' : 'Sign in'}
+            </button>
+        </form>
+        <p className="mt-6 text-center text-sm text-ui-muted">New to Chapuu?{' '}
+            <Link to="/register" replace state={state} className="font-semibold text-ui-text underline underline-offset-4">Create an account</Link>
+        </p>
+    </section>;
 }

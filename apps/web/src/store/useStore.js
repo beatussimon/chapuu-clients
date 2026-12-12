@@ -1,33 +1,33 @@
+import { lineKey, mergeCart, validOptions } from '../utils/productOptions';
+import toast from 'react-hot-toast';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import apiClient, { BACKEND_URL } from '../api/client';
 
+let profileRevision = 0;
+
 export const useAppStore = create(
     persist(
-        (set) => ({
+        (set, get) => ({
             cart: [],
-            addToCart: (product, qty = 1) => set((state) => {
-                const safeCart = Array.isArray(state.cart) ? state.cart : [];
-                const existing = safeCart.find(item => item.product.id === product.id);
-                let newQty = existing ? existing.quantity + qty : qty;
-                
-                if (product.requires_inventory && product.stock_quantity !== null) {
-                    if (newQty > product.stock_quantity) {
-                        newQty = product.stock_quantity;
-                        import('react-hot-toast').then(({ default: toast }) => {
-                            toast.error(`Only ${product.stock_quantity} available in stock.`);
-                        });
+            addToCart: (product, quantity = 1, store = null, selected_options = {}, previous) => {
+                let added = false;
+                set(state => {
+                    const item = { product, quantity, store: store ?? state.selectedStore, selected_options };
+                    const cart = mergeCart(Array.isArray(state.cart) ? state.cart : [], item, previous);
+                    if (!cart) {
+                        toast.error(!validOptions(product, selected_options)
+                            ? 'Review the choices for ' + product.name
+                            : 'Check the available quantity for ' + product.name);
+                        return state;
                     }
-                }
-                
-                const storeObj = state.selectedStore;
-                if (existing) {
-                    return { cart: safeCart.map(i => i.product.id === product.id ? { ...i, quantity: newQty } : i) };
-                }
-                return { cart: [...safeCart, { product, quantity: newQty, store: storeObj }] };
-            }),
+                    added = true;
+                    return { cart };
+                });
+                return added;
+            },
             removeFromCart: (productId) => set((state) => ({
-                cart: (Array.isArray(state.cart) ? state.cart : []).filter(item => item.product.id !== productId)
+                cart: (Array.isArray(state.cart) ? state.cart : []).filter(item => lineKey(item) !== productId)
             })),
             clearCart: () => set({ cart: [] }),
             clearStoreCart: (storeId) => set((state) => ({
@@ -35,22 +35,12 @@ export const useAppStore = create(
             })),
             updateQuantity: (productId, qty) => set((state) => {
                 const safeCart = Array.isArray(state.cart) ? state.cart : [];
-                if (qty < 1) return { cart: safeCart.filter(item => item.product.id !== productId) };
-                
-                const item = safeCart.find(i => i.product.id === productId);
+                if (qty < 1) return { cart: safeCart.filter(item => lineKey(item) !== productId) };
+                const item = safeCart.find(i => lineKey(i) === productId);
                 if (!item) return state;
-                
-                let newQty = qty;
-                if (item.product.requires_inventory && item.product.stock_quantity !== null) {
-                    if (newQty > item.product.stock_quantity) {
-                        newQty = item.product.stock_quantity;
-                        import('react-hot-toast').then(({ default: toast }) => {
-                            toast.error(`Only ${item.product.stock_quantity} available in stock.`);
-                        });
-                    }
-                }
-                
-                return { cart: safeCart.map(i => i.product.id === productId ? { ...i, quantity: newQty } : i) };
+                const cart = mergeCart(safeCart, { ...item, quantity: qty }, item);
+                if (!cart) toast.error('Check the available quantity and options for ' + item.product.name);
+                return cart ? { cart } : state;
             }),
 
             // Auth
@@ -58,6 +48,7 @@ export const useAppStore = create(
             userRole: null,
 
             login: async (username, password) => {
+                ++profileRevision;
                 // 1. CLEAN SLATE
                 localStorage.removeItem('access_token');
                 localStorage.removeItem('refresh_token');
@@ -83,45 +74,58 @@ export const useAppStore = create(
                 localStorage.setItem('refresh_token', refresh);
 
                 // 3. Fetch role and profile (using main client is safe now)
-                let role = 'CUSTOMER';
+                let role;
                 let favorites = [];
                 let userData = null;
                 try {
                     const meRes = await apiClient.get('/auth/users/me/');
                     userData = meRes.data;
-                    role = userData.role || 'CUSTOMER';
+                    if (!userData.role) throw new Error('Missing account role');
+                    role = userData.role;
                     const rawFavorites = userData.favorite_stores || [];
                     favorites = rawFavorites.map(s => typeof s === 'object' ? s.id : s);
-                } catch (meErr) {
-                    console.error("Profile fetch failed, defaulting to CUSTOMER", meErr);
+                } catch {
+                    if (localStorage.getItem('access_token') === access) get().clearAuth();
+                    throw new Error('Could not load your workspace. Sign in again.');
                 }
 
-                set({ token: access, userRole: role, savedStores: favorites, currentUser: userData });
+                set({ signedOut: false, token: access, userRole: role, savedStores: favorites, currentUser: userData });
                 return role;
             },
 
-            clearAuth: () => {
+            clearAuth: (signedOut = false) => {
+                ++profileRevision;
                 localStorage.removeItem('access_token');
                 localStorage.removeItem('refresh_token');
-                set({ token: null, userRole: null, currentUser: null });
+                set({ signedOut, token: null, userRole: null, currentUser: null, savedStores: [], activeReservation: null, selectedStore: null });
             },
 
             currentUser: null,
             setCurrentUser: (user) => set({ currentUser: user }),
 
             refreshUserRole: async () => {
+                const request = ++profileRevision;
                 const token = localStorage.getItem('access_token');
                 if (!token) return;
                 try {
                     const res = await fetch(`${BACKEND_URL}/api/auth/users/me/`, {
                         headers: { Authorization: `Bearer ${token}` }
                     });
+                    const current = () => request === profileRevision && token === localStorage.getItem('access_token') && token === get().token;
+                    if (!current()) return;
+                    if (res.status === 401 || res.status === 403) {
+                        get().clearAuth(true);
+                        return;
+                    }
                     if (res.ok) {
                         const data = await res.json();
+                        if (!current() || !data.role) return;
+                        const changed = data.role !== get().userRole || data.employed_store !== get().currentUser?.employed_store;
                         const rawFavorites = data.favorite_stores || [];
                         const favorites = rawFavorites.map(s => typeof s === 'object' ? s.id : s);
                         set({ 
-                            userRole: data.role || 'CUSTOMER',
+                            ...(changed ? { activeReservation: null, selectedStore: null } : {}),
+                            userRole: data.role,
                             savedStores: favorites,
                             currentUser: data
                         });
@@ -133,14 +137,15 @@ export const useAppStore = create(
 
             // Multi-Vendor
             selectedStore: null,
-            setSelectedStore: (store) => set((state) => ({
-                selectedStore: store
-            })),
+            setSelectedStore: (store) => set({ selectedStore: store }),
 
             // Reservations
             activeReservation: null,
             setActiveReservation: (resId) => set({ activeReservation: resId }),
             clearActiveReservation: () => set({ activeReservation: null }),
+
+            currencyPreference: 'auto',
+            setCurrencyPreference: (currencyPreference) => set({ currencyPreference }),
 
             // Location Slice
             userLocation: { lat: null, lng: null, name: null, granted: false },
@@ -178,6 +183,7 @@ export const useAppStore = create(
                     syncPromise = apiClient.post('/auth/users/me/favorites/', { store_id: storeId });
                 }
                 syncPromise.catch(err => {
+                    if (token !== localStorage.getItem('access_token')) return;
                     console.error("Failed to sync favorite to backend", err);
                     // Revert optimistic update on failure
                     set((state) => {
@@ -204,6 +210,7 @@ export const useAppStore = create(
                 activeReservation: state.activeReservation,
                 userLocation: state.userLocation,
                 locationRadius: state.locationRadius,
+                currencyPreference: state.currencyPreference,
                 savedStores: state.savedStores,
                 currentUser: state.currentUser
             }),

@@ -40,11 +40,12 @@ async function reverseGeocode(lat, lng) {
             district,
             region,
             country,
+            countryCode: a.country_code || '',
             subtitle: subtitle || name,
             lat,
             lng
         };
-    } catch (err) {
+    } catch {
         clearTimeout(timeoutId);
         return {
             name: 'Your Area',
@@ -65,7 +66,7 @@ export async function searchLocations(query, userCoords = null) {
 
     // Prefer coordinates bias if available, otherwise general regional bias without bounding
     let viewboxParam = '';
-    if (userCoords && userCoords.lat && userCoords.lng) {
+    if (Number.isFinite(userCoords?.lat) && Number.isFinite(userCoords?.lng)) {
         viewboxParam = `&viewbox=${userCoords.lng - 0.5},${userCoords.lat + 0.5},${userCoords.lng + 0.5},${userCoords.lat - 0.5}`;
     } else {
         viewboxParam = '&viewbox=29.3,-0.9,40.5,-11.8';
@@ -106,6 +107,7 @@ export async function searchLocations(query, userCoords = null) {
                         district,
                         region,
                         country,
+                        countryCode: a.country_code || '',
                         subtitle: hierarchy.join('; '),
                         lat: parseFloat(item.lat),
                         lng: parseFloat(item.lon)
@@ -113,7 +115,7 @@ export async function searchLocations(query, userCoords = null) {
                 });
             }
         }
-    } catch (e) {
+    } catch {
         // Fallback to Photon
     }
 
@@ -147,6 +149,7 @@ export async function searchLocations(query, userCoords = null) {
                         district,
                         region,
                         country,
+                        countryCode: p.countrycode || '',
                         subtitle: hierarchy.join('; '),
                         lat: f.geometry.coordinates[1],
                         lng: f.geometry.coordinates[0]
@@ -154,7 +157,7 @@ export async function searchLocations(query, userCoords = null) {
                 });
             }
         }
-    } catch (e) {
+    } catch {
         // Network error handled
     }
 
@@ -180,7 +183,7 @@ export function useLocation() {
             if (!silent) toast.loading('Locating...', { id: 'locating-toast', duration: 1500 });
             navigator.geolocation.getCurrentPosition(
                 async (position) => {
-                    const { latitude, longitude } = position.coords;
+                    const { latitude, longitude, accuracy } = position.coords;
                     const locInfo = await reverseGeocode(latitude, longitude);
                     
                     const loc = {
@@ -192,17 +195,22 @@ export function useLocation() {
                         district: locInfo.district || '',
                         region: locInfo.region || '',
                         country: locInfo.country || '',
+                        countryCode: locInfo.countryCode || '',
                         subtitle: locInfo.subtitle || locInfo.name,
                         granted: true,
                         isManual: false
                     };
-                    setUserLocation(loc);
+                    // A manual selection made while GPS/geocoding was pending wins.
+                    if (silent && useAppStore.getState().userLocation?.isManual) {
+                        resolve(useAppStore.getState().userLocation);
+                        return;
+                    }
+                    setUserLocation({ ...loc, accuracy, updatedAt: Date.now() });
                     
                     if (!silent) toast.success(`Located at ${locInfo.name}`, { id: 'locating-toast' });
                     resolve(loc);
                 },
                 (error) => {
-                    console.error("Geolocation error:", error);
                     if (!silent) {
                         toast.error('Location permission was denied or unavailable. You can search your area manually.', { id: 'locating-toast' });
                     }
@@ -223,8 +231,10 @@ export function useLocation() {
             district: item.district || '',
             region: item.region || '',
             country: item.country || '',
+            countryCode: item.countryCode || '',
             subtitle: item.subtitle || item.name,
             granted: true,
+            accuracy: null,
             isManual: true
         };
         setUserLocation(loc);
@@ -242,7 +252,8 @@ export function useLocation() {
         setManualLocation,
         searchLocations: boundSearchLocations,
         darNeighborhoods: DAR_NEIGHBORHOODS,
-        hasLocation: Boolean(userLocation?.lat && userLocation?.lng),
+        hasLocation: Number.isFinite(userLocation?.lat) && Math.abs(userLocation.lat) <= 90 &&
+            Number.isFinite(userLocation?.lng) && Math.abs(userLocation.lng) <= 180,
         clearLocation: clearUserLocation
     };
 }

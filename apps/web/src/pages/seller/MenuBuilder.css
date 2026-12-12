@@ -1,0 +1,157 @@
+.menu-builder {
+    width: min(100%, 72rem);
+    margin-inline: auto;
+}
+
+.menu-builder-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--ui-border);
+}
+
+.menu-builder-header p {
+    margin-top: 0.25rem;
+    color: var(--ui-muted);
+    font-size: 0.875rem;
+}
+
+.menu-builder-button,
+.menu-builder-icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 999px;
+    font-size: 0.875rem;
+    font-weight: 650;
+}
+
+.menu-builder-button { padding: 0.5rem 1rem; }
+.menu-builder-button:disabled { opacity: 0.55; }
+.menu-builder-secondary { background: var(--ui-inset); }
+.menu-builder-back { color: var(--ui-muted); margin-bottom: 0.75rem; margin-left: -0.75rem; }
+.menu-builder-back:hover, .menu-builder-icon-button:hover { background: var(--ui-inset); color: var(--ui-text); }
+.menu-builder-secondary:hover { background: var(--ui-border); }
+.menu-builder-delete:hover { background: var(--ui-error-bg); color: var(--ui-error-text); }
+
+.menu-builder-icon-button {
+    width: 2.75rem;
+    color: var(--ui-muted);
+}
+
+.menu-builder-product {
+    display: grid;
+    grid-template-columns: 3.25rem minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 0.8fr) auto;
+    grid-template-areas: 'photo name details status actions';
+    align-items: center;
+    gap: 0.5rem 1rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--ui-border);
+}
+
+.menu-builder-thumbnail {
+    display: grid;
+    grid-area: photo;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: 0.625rem;
+    background: var(--ui-inset);
+    color: var(--ui-muted);
+}
+
+.menu-builder-product-name { grid-area: name; min-width: 0; }
+.menu-builder-product-name h2 { font-size: 0.9375rem; font-weight: 700; }
+.menu-builder-product-name p { color: var(--ui-muted); font-size: 0.8125rem; }
+
+.menu-builder-product-meta {
+    display: flex;
+    grid-area: details;
+    flex-direction: column;
+    min-width: 0;
+    color: var(--ui-muted);
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+}
+
+.menu-builder-price { color: var(--ui-text); font-variant-numeric: tabular-nums; font-weight: 650; }
+
+.menu-builder-product-status {
+    display: flex;
+    grid-area: status;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    color: var(--ui-muted);
+    font-size: 0.75rem;
+}
+
+.menu-builder-status {
+    padding: 0.125rem 0.5rem;
+    border-radius: 999px;
+    background: var(--ui-inset);
+    font-weight: 650;
+}
+
+.menu-builder-status[data-active='true'] { background: var(--ui-success-bg); color: var(--ui-success-text); }
+.menu-builder-actions { display: flex; grid-area: actions; }
+.menu-builder-empty { padding-block: 2rem; color: var(--ui-muted); }
+
+.menu-builder-edit {
+    width: min(100%, 52rem);
+    margin-inline: 0 auto;
+}
+
+.menu-builder-edit h1 { scroll-margin-top: 1rem; }
+.menu-builder-form { margin-top: 1.125rem; min-width: 0; }
+.menu-builder-fields { display: grid; gap: 0.875rem 1rem; }
+
+.menu-builder-label {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: 0.8125rem;
+    font-weight: 650;
+}
+
+.menu-builder-input {
+    display: block;
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--ui-outline);
+    border-radius: 0.625rem;
+    background: var(--ui-panel);
+    color: var(--ui-text);
+}
+
+.menu-builder-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--ui-border);
+}
+
+@media (min-width: 40rem) {
+    .menu-builder-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+
+@media (max-width: 44rem) {
+    .menu-builder-product {
+        grid-template-columns: clamp(4.5rem, 22vw, 6rem) minmax(0, 1fr) auto;
+        grid-template-areas: 'photo name actions' 'photo details actions' 'photo status actions';
+        gap: 0.125rem 0.625rem;
+    }
+
+    .menu-builder-thumbnail { align-self: stretch; aspect-ratio: auto; min-height: 100%; position: relative; }
+    .menu-builder-thumbnail > :not(svg) { position: absolute; inset: 0; }
+    .menu-builder-product-name { overflow-wrap: anywhere; }
+    .menu-builder-actions { flex-direction: column; }
+    .menu-builder-product { min-height: 6.5rem; }
+    .menu-builder-product-meta { flex-flow: row wrap; gap: 0.125rem 0.5rem; }
+}

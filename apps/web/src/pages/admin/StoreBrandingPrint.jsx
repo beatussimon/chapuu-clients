@@ -1,3 +1,4 @@
+import BrandMark from '../../components/BrandMark';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import apiClient from '../../api/client';
@@ -172,6 +173,7 @@ export default function StoreBrandingPrint() {
                     >
                         <ArrowLeft size={16} />
                     </button>
+                    <BrandMark light className="size-6" />
                     <div>
                         <h2 className="font-bold text-lg leading-tight">Branding Hub</h2>
                         <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Packaging Designer</span>

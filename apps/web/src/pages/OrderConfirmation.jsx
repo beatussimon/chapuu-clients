@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, Navigate } from 'react-router-dom';
 import apiClient from '../api/client';
-import { CheckCircle2, Copy, MessageSquare, ArrowRight, Store, Send } from 'lucide-react';
+import { Check, Copy, ArrowRight, Send } from 'lucide-react';
 import { useCurrency } from '../utils/useCurrency';
+import { orderItemName, orderOptionLines } from '../utils/orderItems';
 import toast from 'react-hot-toast';
 import { triggerHaptic, hapticPatterns } from '../utils/haptics';
 
@@ -10,34 +11,53 @@ export default function OrderConfirmation() {
     const { id } = useParams();
     const [order, setOrder] = useState(null);
     const [loading, setLoading] = useState(true);
-    const { formatPrice } = useCurrency();
+    const { formatPrice } = useCurrency('base');
 
     useEffect(() => {
-        apiClient.get(`/orders/${id}/`)
-            .then(res => {
-                setOrder(res.data);
-                setLoading(false);
-            })
-            .catch(err => {
-                console.error("Could not fetch order", err);
-                toast.error("Failed to load order details");
-                setLoading(false);
-            });
+        let request;
+        function load() {
+            request?.abort();
+            const controller = request = new AbortController();
+            apiClient.get('/orders/' + id + '/', { signal: controller.signal })
+                .then(res => {
+                    if (!controller.signal.aborted) setOrder(res.data);
+                })
+                .catch(() => {
+                    if (!controller.signal.aborted) toast.error('Failed to refresh order details');
+                })
+                .finally(() => {
+                    if (!controller.signal.aborted) setLoading(false);
+                });
+        }
+        load();
+        window.addEventListener('chapuu:orders', load);
+        return () => {
+            request.abort();
+            window.removeEventListener('chapuu:orders', load);
+        };
     }, [id]);
 
     if (loading) {
         return (
             <div className="flex justify-center items-center h-[calc(100vh-200px)]">
-                <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary-500"></div>
+                <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-ui-text"></div>
             </div>
         );
     }
 
     if (!order) {
-        return <div className="text-center py-20 text-white">Order not found.</div>;
+        return <div className="text-center py-20 text-ui-text">Order not found.</div>;
     }
 
-    const itemsText = (Array.isArray(order.items) ? order.items : []).map(i => `${i.quantity}x ${i.product.name || 'Item'}`).join(', ');
+    if (['COMPLETED', 'CANCELLED', 'EXPIRED', 'REFUNDED'].includes(order.state)) {
+        return <Navigate replace to={'/order/details/' + order.id} />;
+    }
+    const pending = !order.is_instant_payment && ['CREATED', 'AWAITING_PAYMENT'].includes(order.state);
+    const itemsText = (Array.isArray(order.items) ? order.items : []).map(item => {
+        const options = orderOptionLines(item.option_summary);
+        const name = `${item.quantity}× ${orderItemName(item)}`;
+        return options.length ? `${name} (${options.join(' / ')})` : name;
+    }).join(', ');
 
     const getConfirmationMessage = () => {
         let msg = `Hello, I just placed Order #${order.id} on Chapuu for ${formatPrice(order.total_amount)}.\n\nItems: ${itemsText}\n`;
@@ -54,9 +74,9 @@ export default function OrderConfirmation() {
             msg += `Fulfillment: STANDARD ${order.fulfillment_mode}\n`;
         }
         if (order.payment_message) {
-            msg += `\nHere is my payment confirmation transaction code/receipt to begin preparation: ${order.payment_message}`;
+            msg += `\nPayment reference: ${order.payment_message}`;
         } else {
-            msg += `\nHere is my payment confirmation transaction code/receipt to begin preparation.`;
+            msg += `\nMy receipt is attached to the order.`;
         }
         return msg;
     };
@@ -64,9 +84,13 @@ export default function OrderConfirmation() {
     const confirmationMessage = getConfirmationMessage();
 
 
-    const handleCopy = () => {
-        navigator.clipboard.writeText(confirmationMessage);
-        toast.success("Message copied to clipboard!");
+    const handleCopy = async () => {
+        try {
+            await navigator.clipboard.writeText(confirmationMessage);
+            toast.success('Message copied');
+        } catch {
+            toast.error('Select the message to copy it manually.');
+        }
     };
 
     const handleSendSMS = () => {
@@ -93,61 +117,35 @@ export default function OrderConfirmation() {
     };
 
     return (
-        <>
-            <div className="w-full max-w-2xl mx-auto py-12 px-4 flex flex-col items-center no-print">
-                <div className="w-20 h-20 bg-green-500/20 text-green-500 rounded-full flex items-center justify-center mb-6 shadow-[0_0_30px_rgba(34,197,94,0.3)]">
-                    <CheckCircle2 size={40} />
-                </div>
-
-                <h1 className="text-4xl font-black text-white mb-2 text-center">Order Received!</h1>
-                <p className="text-slate-400 text-lg mb-8 text-center max-w-md">
-                    Your order `<span className="text-primary-400 font-bold">#{order.id}</span>` has been sent, but needs payment confirmation.
-                </p>
-
-                <div className="w-full glass-dark border border-white/10 rounded-3xl p-6 md:p-8 mb-8 shadow-2xl relative overflow-hidden group">
-                    <div className="absolute top-0 right-0 w-32 h-32 bg-primary-500/5 rounded-bl-[100px] pointer-events-none"></div>
-
-                    <div className="flex items-center gap-3 mb-4 line-clamp-1 pb-4 border-b border-white/5">
-                        <Store className="text-primary-500" size={24} />
-                        <span className="font-semibold text-lg text-white">Action Required: Send Payment Confirmation</span>
-                    </div>
-
-                    <p className="text-slate-300 text-sm mb-4 leading-relaxed">
-                        To finalize and send your order to the kitchen, please make your payment and then send the following message to the restaurant to confirm.
-                    </p>
-
-                    <div className="bg-dark-950 p-4 rounded-xl border border-white/10 relative mt-4 shadow-inner">
-                        <p className="text-slate-400 text-sm whitespace-pre-wrap font-mono relative z-10">{confirmationMessage}</p>
-
-                        <button
-                            onClick={handleCopy}
-                            className="absolute right-4 bottom-4 p-3 bg-white/5 hover:bg-primary-500 hover:text-dark-900 border border-white/10 text-white rounded-lg transition-all shadow-lg z-20 flex items-center gap-2"
-                            title="Copy to clipboard"
-                        >
-                            <Copy size={16} /> <span className="text-xs font-bold uppercase tracking-wider hidden sm:inline">Copy Message</span>
-                        </button>
-                    </div>
-                </div>
-
-                <div className="flex flex-col sm:flex-row flex-wrap justify-center w-full gap-4">
-                    <button
-                        onClick={handleSendSMS}
-                        className="bg-primary-500 hover:bg-primary-400 text-dark-900 font-bold py-3 px-8 rounded-xl flex items-center justify-center gap-2 transition-all shadow-lg shadow-primary-500/20 transform hover:-translate-y-1 active:translate-y-0"
-                    >
-                        <Send size={18} /> Send SMS Confirmation
+        <section className="no-print mx-auto flex w-full max-w-md flex-col items-center py-8 text-center text-ui-text sm:py-14">
+            <span className="grid size-16 place-items-center rounded-full bg-emerald-700 text-white dark:bg-emerald-400 dark:text-emerald-950">
+                <Check size={36} strokeWidth={3} aria-hidden="true" />
+            </span>
+            <h1 className="mt-5 text-2xl font-bold tracking-tight sm:text-3xl">Order received</h1>
+            <p className="mt-2 text-ui-muted">
+                Order <strong className="text-ui-text">#{order.id}</strong> · {formatPrice(order.total_amount)}
+            </p>
+            <p className="mt-3 max-w-sm text-sm leading-relaxed text-ui-muted">
+                {order.is_instant_payment ? 'Paid in person.' : pending
+                    ? 'Your receipt was sent to the store. Payment confirmation is pending.'
+                    : 'The store has confirmed your payment.'}
+            </p>
+            <Link to={'/order/track/' + order.id} className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-ui-primary font-semibold text-ui-on-primary">
+                Track order <ArrowRight size={18} />
+            </Link>
+            {pending && <>
+                {order.store_phone && <button onClick={handleSendSMS} className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-ui-inset font-semibold">
+                    <Send size={17} /> Send SMS confirmation
+                </button>}
+                <details className="mt-2 w-full text-sm">
+                    <summary className="cursor-pointer py-3 font-medium text-ui-muted">View payment message</summary>
+                    <p className="whitespace-pre-wrap text-left leading-relaxed [overflow-wrap:anywhere]">{confirmationMessage}</p>
+                    <button onClick={handleCopy} className="mx-auto mt-2 flex min-h-11 items-center gap-2 rounded-full px-4 font-semibold hover:bg-ui-inset">
+                        <Copy size={16} /> Copy message
                     </button>
-
-                    {order.id && (
-                        <Link to={`/order/track/${order.id}`} className="bg-white/10 hover:bg-white/20 text-white font-medium py-3 px-6 rounded-xl flex items-center justify-center gap-2 transition-all border border-white/10">
-                            Track Order <ArrowRight size={18} />
-                        </Link>
-                    )}
-
-                    <Link to="/menu" className="bg-white/10 hover:bg-white/20 text-white font-medium py-3 px-6 rounded-xl flex items-center justify-center gap-2 transition-all border border-white/10">
-                        Keep Browsing <ArrowRight size={18} />
-                    </Link>
-                </div>
-            </div>
-        </>
+                </details>
+            </>}
+            <Link to="/" className="mt-2 rounded-full px-5 py-3 text-sm font-semibold hover:bg-ui-inset">Keep browsing</Link>
+        </section>
     );
 }

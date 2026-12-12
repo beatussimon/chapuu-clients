@@ -34,7 +34,7 @@ export const resolveMediaUrl = (url, version = null) => {
                 return `${url}${sep}v=${version}`;
             }
         }
-    } catch (e) {
+    } catch {
         // Fallback for invalid absolute URLs
         if (isAbsolute) return url;
     }

@@ -1,251 +1,272 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import apiClient from '../api/client';
+import { useOpenProduct } from '../hooks/useOpenProduct';
+import { createPortal } from 'react-dom';
+import { useRef, useState } from 'react';
+import { useLocation as useRoute, useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, ArrowUpLeft, Check, Clock, MapPin, Search, SlidersHorizontal, TrendingUp, X } from 'lucide-react';
 import { useLocation } from '../hooks/useLocation';
+import { useCatalogSearch, useSearchSuggestions, type SearchChoice, type SearchProduct } from '../hooks/useCatalogSearch';
+import { readSearches, rememberSearch, clearSearches } from '../utils/searchHistory';
 import { useCurrency } from '../utils/useCurrency';
+import { useAppStore } from '../store/useStore';
+import apiClient from '../api/client';
 import SearchResults from '../components/SearchResults';
-import {
-    Search, ArrowLeft, X, Clock, Sparkles, Flame,
-    TrendingUp, MapPin, Store as StoreIcon, Utensils
-} from 'lucide-react';
-import { triggerHaptic, hapticPatterns } from '../utils/haptics';
+import type { Category, Store } from '../types';
+import './SearchPage.css';
 
-export default function SearchPage() {
+const filters = ['store_type', 'is_open', 'max_price', 'max_prep', 'min_rating', 'sort'] as const;
+const kinds = { product: 'Product', store: 'Place', category: 'Category' };
+
+function recordChoice({ id, kind }: SearchChoice) {
+    // Send only the selected catalog reference. Typed text stays out of the trend counters.
+    apiClient.post('/search/trending/', { id: Number(id), kind }).catch(() => undefined);
+}
+
+export default function SearchPage({ onChooseLocation, searchHost }: { onChooseLocation: () => void; searchHost: HTMLElement | null }) {
+    const [params, setParams] = useSearchParams();
+    const { location, radius, hasLocation, setRadius } = useLocation();
     const navigate = useNavigate();
-    const [searchParams, setSearchParams] = useSearchParams();
-    const urlQuery = searchParams.get('q') || '';
-
-    const [searchInput, setSearchInput] = useState<string>(urlQuery);
-    const [debouncedQuery, setDebouncedQuery] = useState<string>(urlQuery);
-    const [loading, setLoading] = useState<boolean>(false);
-    const [results, setResults] = useState<{ products: any[]; stores: any[]; categories: any[] }>({
-        products: [],
-        stores: [],
-        categories: []
-    });
-
-    const { location } = useLocation();
-    const inputRef = useRef<HTMLInputElement>(null);
-
-    // Recent Searches from localStorage
-    const [recentSearches, setRecentSearches] = useState<string[]>(() => {
-        try {
-            const saved = localStorage.getItem('chapuu_recent_searches');
-            return saved ? JSON.parse(saved) : ['Biryani', 'Pizza', 'Burgers', 'Milkshake'];
-        } catch {
-            return ['Biryani', 'Pizza', 'Burgers', 'Milkshake'];
-        }
-    });
-
-    const addRecentSearch = (term: string) => {
-        const trimmed = term.trim();
-        if (!trimmed) return;
-        setRecentSearches(prev => {
-            const updated = [trimmed, ...prev.filter(t => t.toLowerCase() !== trimmed.toLowerCase())].slice(0, 8);
-            try {
-                localStorage.setItem('chapuu_recent_searches', JSON.stringify(updated));
-            } catch {}
-            return updated;
-        });
+    const { setSelectedStore } = useAppStore();
+    const { formatPrice } = useCurrency();
+    const input = useRef<HTMLInputElement>(null);
+    const [recent, setRecent] = useState(readSearches);
+    const [editing, setEditing] = useState(!params.get('q'));
+    const route = useRoute();
+    const [open, setOpen] = useState(Boolean(route.state?.showFilters));
+    const [active, setActive] = useState(-1);
+    const openProduct = useOpenProduct();
+    const suggestions = useSearchSuggestions();
+    const text = params.get('q') || '';
+    const query = text.trim();
+    const count = filters.filter(key => params.has(key)).length + Number(Boolean(hasLocation && radius));
+    const type = params.get('type') || 'all';
+    const exploring = Boolean(query || count || type !== 'all');
+    const request = {
+        q: query, type,
+        ...Object.fromEntries(filters.filter(key => params.has(key)).map(key => [key, params.get(key)])),
+        ...(hasLocation ? { lat: location?.lat, lng: location?.lng, radius: radius ?? 0 } : {}),
     };
+    const { matches, pending, error, retry, hasMore, loadMore, resetPage } = useCatalogSearch(exploring ? JSON.stringify(request) : '');
+    const { products, stores, categories } = matches;
+    const empty = !products.length && !stores.length && !categories.length;
+    const choices: SearchChoice[] = [
+        ...products.slice(0, 4).map(product => ({ ...product, kind: 'product' as const })),
+        ...stores.slice(0, 3).map(store => ({ ...store, kind: 'store' as const })),
+        ...categories.slice(0, 2).map(category => ({ ...category, kind: 'category' as const })),
+    ].sort((a, b) => Number(b.name.toLowerCase().startsWith(query.toLowerCase())) - Number(a.name.toLowerCase().startsWith(query.toLowerCase()))).slice(0, 5);
+    const showChoices = editing && query && !open && choices.length > 0;
+    const popular = suggestions?.trends.length ? suggestions.trends : suggestions?.popular ?? [];
+    const back = () => window.history.state?.idx ? navigate(-1) : navigate('/');
 
-    const clearRecentSearches = () => {
-        setRecentSearches([]);
-        try {
-            localStorage.removeItem('chapuu_recent_searches');
-        } catch {}
-    };
-
-    // Auto-focus input on mount
-    useEffect(() => {
-        if (inputRef.current) {
-            inputRef.current.focus();
+    function change(values: Record<string, string>) {
+        const next = new URLSearchParams(params);
+        for (const [key, value] of Object.entries(values)) {
+            if (value) next.set(key, value);
+            else next.delete(key);
         }
-    }, []);
+        if (next.has('max_price') || next.has('max_prep')) next.set('type', 'products');
+        resetPage();
+        setActive(-1);
+        setParams(next, { replace: true });
+    }
+    function reset() {
+        if (hasLocation && radius) setRadius(null);
+        change({ sort: '', type: '', store_type: '', is_open: '', min_rating: '', max_price: '', max_prep: '' });
+    }
+    function search(term: string) {
+        const value = term.trim();
+        if (value) setRecent(rememberSearch(value));
+        if (!value && !exploring) return;
+        const next = new URLSearchParams(params);
+        next.set('q', value);
+        navigate('/?' + next, { replace: true });
+    }
+    function picked(choice: SearchChoice) {
+        recordChoice(choice);
+        setRecent(rememberSearch(choice.name));
+    }
+    function selectStore(store: Store) {
+        picked({ ...store, kind: 'store' });
+        setSelectedStore(store);
+        navigate('/menu?store=' + store.id);
+    }
+    function selectProduct(product: SearchProduct) {
+        picked({ ...product, kind: 'product' });
+        openProduct(product);
+    }
+    function selectCategory(category: Category) {
+        picked({ ...category, kind: 'category' });
+        navigate('/?category=' + encodeURIComponent(category.name), { replace: true });
+    }
+    function complete(choice: SearchChoice) {
+        if (choice.kind === 'store') return selectStore(stores.find(s => s.id === choice.id)!);
+        if (choice.kind === 'product') return selectProduct(products.find(p => p.id === choice.id)!);
+        selectCategory(categories.find(c => c.id === choice.id)!);
+    }
+    function toggle(key: typeof filters[number], value: string, label: string) {
+        const selected = params.get(key) === value;
+        return <button key={key + value} className="search-chip" aria-pressed={selected}
+            onClick={() => change({ [key]: selected ? '' : value })}>{selected && <Check size={15} />}{label}</button>;
+    }
 
-    // Sync URL param
-    useEffect(() => {
-        if (urlQuery !== searchInput) {
-            setSearchInput(urlQuery);
-            setDebouncedQuery(urlQuery);
-        }
-    }, [urlQuery]);
-
-    // Debounce typing input
-    useEffect(() => {
-        const handler = setTimeout(() => {
-            setDebouncedQuery(searchInput.trim());
-            const newParams = new URLSearchParams(searchParams);
-            if (searchInput.trim()) {
-                newParams.set('q', searchInput.trim());
-                addRecentSearch(searchInput.trim());
-            } else {
-                newParams.delete('q');
-            }
-            setSearchParams(newParams, { replace: true });
-        }, 350);
-        return () => clearTimeout(handler);
-    }, [searchInput]);
-
-    // Fetch search results when debounced query changes
-    useEffect(() => {
-        if (!debouncedQuery) {
-            setResults({ products: [], stores: [], categories: [] });
-            setLoading(false);
-            return;
-        }
-
-        setLoading(true);
-
-        const storeParams: any = { search: debouncedQuery };
-        if (location?.lat && location?.lng) {
-            storeParams.lat = location.lat;
-            storeParams.lng = location.lng;
-        }
-
-        Promise.all([
-            apiClient.get('/products/', { params: { search: debouncedQuery } }).catch(() => ({ data: [] })),
-            apiClient.get('/stores/', { params: storeParams }).catch(() => ({ data: [] })),
-            apiClient.get('/categories/').catch(() => ({ data: [] }))
-        ]).then(([prodRes, storeRes, catRes]) => {
-            const rawProds = Array.isArray(prodRes.data?.results) ? prodRes.data.results : (Array.isArray(prodRes.data) ? prodRes.data : []);
-            const rawStores = Array.isArray(storeRes.data?.results) ? storeRes.data.results : (Array.isArray(storeRes.data) ? storeRes.data : []);
-            const rawCats = Array.isArray(catRes.data) ? catRes.data : [];
-
-            // Filter matching categories
-            const matchingCats = rawCats.filter((c: any) =>
-                c.name.toLowerCase().includes(debouncedQuery.toLowerCase())
-            );
-
-            setResults({
-                products: rawProds,
-                stores: rawStores,
-                categories: matchingCats
-            });
-        }).finally(() => {
-            setLoading(false);
-        });
-    }, [debouncedQuery, location?.lat, location?.lng]);
-
-    // Popular trending chips
-    const trendingChips = ['Biryani', 'Chicken Supreme Pizza', 'Double Cheese Burger', 'Sushi Roll', 'Milkshake', 'Avocado Salad', 'Karanga'];
-
-    return (
-        <div className="w-full min-h-screen pb-24 text-neutral-900 dark:text-neutral-100 bg-neutral-50/50 dark:bg-neutral-950">
-            {/* Top Sticky Search Bar */}
-            <div className="sticky top-0 z-40 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-md border-b border-neutral-200 dark:border-neutral-800 shadow-xs">
-                <div className="max-w-4xl mx-auto px-4 py-3 flex items-center gap-3">
-                    <button
-                        onClick={() => navigate(-1)}
-                        className="p-2 -ml-1 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200 transition-colors cursor-pointer"
-                        title="Go back"
-                    >
-                        <ArrowLeft size={20} />
-                    </button>
-
-                    <div className="relative flex-1">
-                        <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
-                        <input
-                            ref={inputRef}
-                            type="text"
-                            value={searchInput}
-                            onChange={(e) => setSearchInput(e.target.value)}
-                            placeholder="Search dishes, groceries, or restaurants..."
-                            className="w-full pl-10 pr-10 py-2.5 rounded-full bg-neutral-100 dark:bg-neutral-800/80 border border-transparent focus:border-neutral-300 dark:focus:border-neutral-700 text-sm font-medium text-neutral-900 dark:text-white placeholder-neutral-400 focus:outline-hidden transition-all shadow-inner"
-                        />
-                        {searchInput && (
-                            <button
-                                onClick={() => setSearchInput('')}
-                                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 cursor-pointer p-0.5"
-                                title="Clear search"
-                            >
-                                <X size={16} />
-                            </button>
-                        )}
-                    </div>
-                </div>
-            </div>
-
-            {/* Main Content */}
-            <div className="max-w-4xl mx-auto px-4 sm:px-6 py-4">
-                {debouncedQuery ? (
-                    <SearchResults
-                        results={results}
-                        loading={loading}
-                        query={debouncedQuery}
-                        onSelectStore={(store) => navigate(`/menu?store=${store.id}`)}
-                        onSelectProduct={(prod) => navigate(`/menu?store=${prod.store_id || prod.store}`)}
-                        onSelectCategory={(catId) => navigate(`/?category=${encodeURIComponent(catId)}`)}
-                        onIncreaseRadius={() => {}}
-                    />
-                ) : (
-                    /* Initial / Empty State: Recent searches & Trending */
-                    <div className="space-y-6 pt-2">
-                        {/* Recent Searches */}
-                        {recentSearches.length > 0 && (
-                            <div className="space-y-3">
-                                <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-                                        <Clock size={13} />
-                                        <span>Recent Searches</span>
-                                    </div>
-                                    <button
-                                        onClick={clearRecentSearches}
-                                        className="text-xs font-bold text-[#EB4D2D] hover:underline cursor-pointer"
-                                    >
-                                        Clear all
-                                    </button>
-                                </div>
-
-                                <div className="flex flex-wrap gap-2">
-                                    {recentSearches.map((term, i) => (
-                                        <button
-                                            key={i}
-                                            onClick={() => setSearchInput(term)}
-                                            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600 text-xs font-semibold text-neutral-800 dark:text-neutral-200 transition-all cursor-pointer shadow-2xs"
-                                        >
-                                            <Clock size={11} className="text-neutral-400" />
-                                            <span>{term}</span>
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-
-                        {/* Trending Near You */}
-                        <div className="space-y-3">
-                            <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-                                <TrendingUp size={13} className="text-[#EB4D2D]" />
-                                <span>Trending Searches</span>
-                            </div>
-
-                            <div className="flex flex-wrap gap-2">
-                                {trendingChips.map((chip, i) => (
-                                    <button
-                                        key={i}
-                                        onClick={() => setSearchInput(chip)}
-                                        className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600 text-xs font-semibold text-neutral-800 dark:text-neutral-200 transition-all cursor-pointer shadow-2xs group"
-                                    >
-                                        <Flame size={12} className="text-[#EB4D2D] group-hover:scale-110 transition-transform" />
-                                        <span>{chip}</span>
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-
-                        {/* Quick category cues */}
-                        <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 space-y-2 shadow-xs">
-                            <h4 className="text-xs font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
-                                <Sparkles size={14} className="text-amber-500" />
-                                Looking for something specific?
-                            </h4>
-                            <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                                You can search by dish name, ingredient, dietary type (e.g. "vegan", "gluten-free"), or restaurant name.
-                            </p>
-                        </div>
-                    </div>
-                )}
-            </div>
+    const controls = (
+        <div className="flex items-center gap-1">
+            <button className="search-icon" aria-label="Close search" onClick={back}><ArrowLeft size={21} /></button>
+            <form role="search" className="search-field" onSubmit={e => {
+                e.preventDefault();
+                if (showChoices && choices[active]) complete(choices[active]);
+                else search(text);
+            }}>
+                <Search className="shrink-0 text-ui-muted" size={18} />
+                <input ref={input} type="text" role="combobox" enterKeyHint="search" maxLength={255}
+                    autoComplete="off" autoFocus={!query && !open} aria-autocomplete="list" aria-label="Search meals and places"
+                    aria-expanded={Boolean(showChoices)} aria-controls={showChoices ? 'suggestions' : undefined}
+                    aria-activedescendant={showChoices && choices[active] ? 'suggestion-' + active : undefined}
+                    className="min-w-0 flex-1 h-11 bg-transparent text-base focus-visible:outline-none"
+                    placeholder="Search meals or places" value={text}
+                    onFocus={() => { setEditing(true); setOpen(false); }}
+                    onChange={e => { change({ q: e.target.value }); setEditing(true); }}
+                    onKeyDown={e => {
+                        if (e.nativeEvent.isComposing) return;
+                        if (e.key === 'Escape') {
+                            if (showChoices) setEditing(false);
+                            else back();
+                        }
+                        if (showChoices && ['ArrowUp', 'ArrowDown'].includes(e.key)) {
+                            e.preventDefault();
+                            const step = e.key === 'ArrowDown' ? 1 : -1;
+                            setActive(i => i < 0 && step === -1 ? choices.length - 1 : (i + step + choices.length) % choices.length);
+                        }
+                    }} />
+                {text && <button type="button" className="search-icon" aria-label="Clear search"
+                    onClick={() => { change({ q: '' }); input.current?.focus(); }}><X size={18} /></button>}
+                <button type="button" aria-controls="search-filters" aria-expanded={open} className="search-icon search-filter-toggle text-ui-text" aria-label="Search filters"
+                onClick={() => { setEditing(false); setOpen(!open); }}>
+                    <SlidersHorizontal size={19} />
+                    {count > 0 && <span className="text-xs font-semibold tabular-nums">{count}</span>}
+                </button>
+            </form>
         </div>
     );
+
+    return <div className="catalog-search">
+        <div className="search-toolbar">
+            {searchHost ? createPortal(controls, searchHost) : controls}
+            <div className="search-types">
+                {['all', 'products', 'stores'].map((key, i) => <button key={key} aria-pressed={type === key}
+                    onClick={() => {
+                        setEditing(false);
+                        change({ type: key === 'all' ? '' : key, ...(key !== 'products' ? { max_price: '', max_prep: '' } : {}) });
+                    }}>{['All', 'Products', 'Places'][i]}</button>)}
+                {count > 0 && !open && <button className="ml-auto" onClick={reset}>Reset</button>}
+            </div>
+        </div>
+        <section id="search-filters" hidden={!open} aria-label="Search filters" className="pb-4 pt-2">
+            <div className="flex items-center justify-between gap-2">
+                <h2>Filters</h2>
+                <button className="min-h-11 text-sm font-semibold disabled:text-ui-muted" disabled={!count && type === 'all'} onClick={reset}>Clear filters</button>
+            </div>
+            <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+                <label className="flex min-w-0 flex-col gap-1.5 text-sm font-semibold">Sort by
+                    <select className="min-h-11 rounded-full bg-ui-panel px-3 font-medium" value={params.get('sort') || ''}
+                        onChange={e => change({ sort: e.target.value })}>
+                        <option value="">Most relevant</option>
+                        {hasLocation && <option value="distance">Nearest first</option>}
+                        <option value="rating">Top rated</option>
+                        <option value="popular">Most reviewed</option>
+                        <option value="name">Name (A–Z)</option>
+                    </select>
+                </label>
+                <fieldset className="min-w-0">
+                    <legend>Location</legend>
+                    <div className="search-chips">
+                        <button type="button" className="search-chip" aria-pressed={Boolean(hasLocation && radius)}
+                            onClick={() => {
+                                if (!hasLocation) onChooseLocation();
+                                else setRadius(radius ? null : 5);
+                                resetPage();
+                            }}>{hasLocation && radius && <Check size={15} />}Nearby</button>
+                        <button onClick={onChooseLocation} className="inline-flex min-h-11 min-w-0 flex-1 items-center gap-1 text-left text-sm font-medium">
+                            <MapPin size={16} className="shrink-0" /><span className="truncate">{hasLocation ? location?.name + (radius ? ' · ' + radius + ' km' : '') : 'Set location'}</span>
+                        </button>
+                    </div>
+                </fieldset>
+                <fieldset>
+                    <legend>Place type</legend>
+                    <div className="search-chips">
+                        {toggle('store_type', 'RESTAURANT', 'Restaurants')}
+                        {toggle('store_type', 'SHOP', 'Shops')}
+                    </div>
+                </fieldset>
+                <fieldset>
+                    <legend>Availability and rating</legend>
+                    <div className="search-chips">
+                        {toggle('is_open', 'true', 'Open now')}
+                        {toggle('min_rating', '4.5', 'Rated 4.5+')}
+                    </div>
+                </fieldset>
+                {type !== 'stores' && <>
+                    <label className="flex min-w-0 flex-col gap-1.5 text-sm font-semibold">Maximum product price
+                        <select className="min-h-11 rounded-full bg-ui-panel px-3 font-medium" value={params.get('max_price') || ''}
+                            onChange={e => change({ max_price: e.target.value })}>
+                            <option value="">Any price</option>
+                            {[5000,10000,20000].map(amount => <option key={amount} value={amount}>{formatPrice(amount)}</option>)}
+                        </select>
+                    </label>
+                    <fieldset>
+                        <legend>Preparation time</legend>
+                        <div className="search-chips">
+                            {toggle('max_prep', '15', '≤ 15 min')}
+                            {toggle('max_prep', '30', '≤ 30 min')}
+                        </div>
+                    </fieldset>
+                </>}
+            </div>
+        </section>
+        {!exploring ? <div className="space-y-6 pt-4">
+            {recent.length > 0 && <section>
+                <div className="flex justify-between items-center">
+                    <h2>Recent searches</h2>
+                    <button className="min-h-11 text-sm font-medium text-ui-muted" onClick={() => { clearSearches(); setRecent([]); }}>Clear all</button>
+                </div>
+                {recent.map(term => <button key={term} className="search-row" onClick={() => search(term)}>
+                    <Clock size={17} /><span className="flex-1">{term}</span><ArrowUpLeft size={18} />
+                </button>)}
+            </section>}
+            {popular.length > 0 && <section>
+                <h2 className="flex items-center gap-2 mb-3"><TrendingUp size={20} />{suggestions?.trends.length ? 'Trending searches' : 'Popular dishes'}</h2>
+                <div className="search-chips">{popular.map(choice => <button key={choice.kind + choice.id} className="search-chip"
+                    onClick={() => search(choice.name)}>{choice.name}</button>)}</div>
+            </section>}
+            {Boolean(suggestions?.categories.length) && <section>
+                <h2 className="mb-3">Browse categories</h2>
+                <div className="search-chips">{suggestions?.categories.map(c => <button className="search-chip" key={c.id} onClick={() => search(c.name)}>{c.name}</button>)}</div>
+            </section>}
+            {!suggestions && <p role="status" className="text-ui-muted">Loading suggestions…</p>}
+            {suggestions && !popular.length && !suggestions.categories.length && <p className="text-ui-muted">Search by product, category or store name, or open filters to browse.</p>}
+        </div> : <div className="pt-4">
+            {showChoices && <div role="listbox" id="suggestions" aria-label="Suggestions" className="mb-5">
+                {choices.map((choice, index) => <button role="option" aria-selected={active === index}
+                    key={choice.kind + choice.id} id={'suggestion-' + index} className="search-row"
+                    onClick={() => complete(choice)}>
+                    <Search size={16} /><span className="flex-1 font-medium">{choice.name}</span>
+                    <span className="text-sm text-ui-muted">{choice.kind === 'product' ? products.find(p => p.id === choice.id)?.store_name : kinds[choice.kind]}</span>
+                    <ArrowUpLeft size={17} />
+                </button>)}
+            </div>}
+            {query && !empty && !pending && <button type="button" onClick={() => search(query)}
+                className="mb-3 flex min-h-11 w-full items-center gap-2 rounded-xl bg-ui-inset px-3 text-left text-sm font-semibold text-ui-text">
+                <Search size={16} className="shrink-0" /><span className="truncate">See all results for “{query}”</span>
+            </button>}
+            {error && <p role="alert" className="text-ui-error-text">Could not load results. <button onClick={retry} className="min-h-11 px-2 underline">Retry</button></p>}
+            {empty && !pending && !error && <div className="py-5">
+                <h2>No matches found</h2>
+                <p className="text-ui-muted mt-2">Try another search or change your filters.</p>
+                <button className="search-chip mt-3" onClick={count ? reset : onChooseLocation}>{count ? 'Clear filters' : 'Change location or radius'}</button>
+            </div>}
+            <SearchResults results={matches} onSelectStore={selectStore} onSelectProduct={selectProduct}
+                onSelectCategory={selectCategory} onAdded={p => picked({ ...p, kind: 'product' })} />
+            {pending && <p role="status" className="text-ui-muted py-4">Searching…</p>}
+            {hasMore && !pending && <button onClick={loadMore} className="search-chip mx-auto mt-5">Load more</button>}
+        </div>}
+    </div>;
 }

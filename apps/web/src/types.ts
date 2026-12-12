@@ -1,8 +1,10 @@
 export interface Store {
     id: number;
     owner?: number;
+    owner_username?: string;
     name: string;
     store_type: string;
+    accepts_reservations?: boolean;
     location?: string;
     latitude?: string | number | null;
     longitude?: string | number | null;
@@ -68,9 +70,11 @@ export interface TrendingItem {
     times_ordered: number;
     distance_km?: number | null;
     image_url?: string | null;
+    thumbnail_url?: string | null;
 }
 
 export interface FoodItemStat {
+    thumbnail_url?: string | null;
     id: number;
     name: string;
     store_id: number;
@@ -114,6 +118,9 @@ export interface ProductOptionChoice {
 export interface ProductOptionGroup {
     id: string;
     title: string;
+    kind?: 'variation' | 'preparation' | 'seasoning' | 'side' | 'extra';
+    min_selection?: number;
+    max_selection?: number;
     required?: boolean;
     type: 'single' | 'multiple';
     choices: ProductOptionChoice[];
@@ -151,12 +158,17 @@ export interface UserLocation {
 }
 
 export interface Product {
+    avg_rating?: number | null;
+    review_count?: number;
+    rating?: number | null;
+    distance_km?: number | null;
     id: number;
     name: string;
     description?: string | null;
     price: number | string;
     image?: string | null;
     image_url?: string | null;
+    thumbnail_url?: string | null;
     image2_url?: string | null;
     category?: number | null;
     category_name?: string | null;
@@ -166,6 +178,7 @@ export interface Product {
     computed_is_available?: boolean;
     store?: number;
     store_name?: string;
+    prep_time_minutes?: number;
     estimated_prep_time_minutes?: number;
     options?: ProductOptionGroup[];
 }
@@ -191,15 +204,22 @@ export interface OrderItem {
     product_price?: string | number;
     quantity: number;
     product?: CartProduct;
+    selected_options?: CartItem['selected_options'];
+    option_summary?: { title: string; choices: { name: string; price_delta: number }[] }[];
+    unit_price?: string | number;
 }
 
 export interface Order {
+    state?: string;
+    has_review?: boolean;
+    store?: number | Store;
+    store_phone?: string | null;
     id: number;
     store_id?: number;
     store_name?: string;
     store_image?: string | null;
     order_type?: string;
-    status: string;
+    status?: string;
     total_amount: number | string;
     created_at: string;
     items?: OrderItem[];

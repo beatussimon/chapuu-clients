@@ -1,147 +1,158 @@
-import React from 'react';
+import { createPortal } from 'react-dom';
+import { useEffect, useRef } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
+import OrderOptions from './OrderOptions';
 import { useCurrency } from '../utils/useCurrency';
+import { orderItemName, orderItemPrice } from '../utils/orderItems';
+import './ThermalReceipt.css';
 
-export default function PackagingSlip({ order }) {
-    const { formatPrice } = useCurrency();
-    if (!order) return null;
+const fulfillmentLabels = {
+    DELIVERY: 'Delivery',
+    DINE_IN: 'Dine-in',
+    PICKUP: 'Pickup',
+    RESERVATION: 'Reservation',
+    TAKEAWAY: 'Takeaway',
+};
 
-    const formattedDate = new Date(order.created_at).toLocaleString();
-    const storeAppUrl = window.location.origin;
-    const verificationUrl = `${storeAppUrl}/verify/order/${order.id}`;
+function ReceiptRow({ label, value, className = '' }) {
+    return <div className={`thermal-row ${className}`}><span>{label}</span><span>{value}</span></div>;
+}
+
+export function ThermalReceipt({ order, receipt = false }) {
+    const { formatPrice } = useCurrency('base');
+    const deliveryFee = Number(order.delivery_fee) || 0;
+    const discount = Number(order.discount_amount) || 0;
+    const settlement = order.settlement;
+    const total = Number(settlement?.bill ?? order.total_amount) || 0;
+    const items = Array.isArray(order.items) ? order.items : [];
+    const customItems = Array.isArray(order.pos_custom_items) ? order.pos_custom_items : [];
+    const date = new Date(order.created_at);
+    const customerName = order.customer_display_name || order.customer_name;
+    const customerPhone = order.customer_phone || order.customer_contact;
+    const deliveryLocation = order.delivery_location || order.delivery_address;
 
     return (
-        <div className="bg-white text-black p-6 font-sans w-full max-w-[400px] border border-slate-300 rounded-lg shadow-sm mx-auto print:border-0 print:shadow-none print:max-w-full print:p-0">
-            {/* Header branding */}
-            <div className="flex justify-between items-start border-b border-dashed border-slate-400 pb-3">
-                <div>
-                    <h2 className="text-xl font-black tracking-wider text-black font-mono">CHAPUU</h2>
-                    <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest font-mono">Digital Food Label</p>
-                </div>
-                <div className="text-right">
-                    <span className="text-xs bg-slate-100 border border-slate-200 px-2 py-0.5 rounded font-black uppercase text-slate-700 tracking-wider">
-                        {order.fulfillment_mode}
-                    </span>
-                </div>
-            </div>
+        <article className="thermal-receipt">
+            <header className="thermal-header">
+                <h1>{order.store_name || `Store #${order.store}`}</h1>
+                {order.store_location && <p>{order.store_location}</p>}
+                {order.store_phone && <p>{order.store_phone}</p>}
+            </header>
 
-            {/* Merchant info */}
-            <div className="py-3 text-xs border-b border-dashed border-slate-400">
-                <div className="font-bold text-sm text-black">{order.store_name || `Store #${order.store}`}</div>
-                {order.store_location && <div className="text-slate-600 mt-0.5">Location: {order.store_location}</div>}
-                {order.store_phone && <div className="text-slate-600">Tel: {order.store_phone}</div>}
-            </div>
+            <section className="thermal-section">
+                {receipt && <h2>Sales receipt</h2>}
+                <ReceiptRow label="Order" value={`#${order.id}`} className="thermal-order-number" />
+                {!Number.isNaN(date.getTime()) && <ReceiptRow label="Date" value={date.toLocaleString([], {
+                    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+                })} />}
+                {order.fulfillment_mode && <ReceiptRow label="Fulfillment" value={fulfillmentLabels[order.fulfillment_mode] ?? order.fulfillment_mode} />}
+                {order.table_number && <ReceiptRow label="Table" value={order.table_number} />}
+                {customerName && <ReceiptRow label="Customer" value={customerName} />}
+                {customerPhone && <ReceiptRow label="Phone" value={customerPhone} />}
+            </section>
 
-            {/* Order Ref & Dates */}
-            <div className="py-3 text-xs border-b border-dashed border-slate-400 space-y-1">
-                <div className="flex justify-between">
-                    <span className="font-bold text-sm">ORDER ID:</span>
-                    <span className="font-bold font-mono text-sm">#{order.id}</span>
-                </div>
-                <div className="flex justify-between text-slate-600">
-                    <span>Date:</span>
-                    <span className="font-mono">{formattedDate}</span>
-                </div>
-                <div className="flex justify-between text-slate-600">
-                    <span>Customer:</span>
-                    <span className="font-bold text-black">{order.customer_name || 'Anonymous / Walk-in'}</span>
-                </div>
-                {order.customer_phone && (
-                    <div className="flex justify-between text-slate-600">
-                        <span>Phone:</span>
-                        <span className="font-mono">{order.customer_phone}</span>
-                    </div>
-                )}
-            </div>
-
-            {/* Itemized List */}
-            <div className="py-3 border-b border-dashed border-slate-400">
-                <h4 className="text-[10px] font-black uppercase text-slate-500 tracking-wider mb-2 font-mono">Order Items</h4>
-                <div className="space-y-1.5 text-xs">
-                    {order.items && order.items.map((item, idx) => (
-                        <div key={idx} className="flex justify-between font-medium">
-                            <span>{item.quantity}x {item.product_name || item.product?.name || 'Item'}</span>
-                            <span className="font-mono">{formatPrice((item.unit_price || 0) * item.quantity)}</span>
+            {settlement?.preorder && <section className="thermal-section thermal-items">
+                <h2>Pre-order #{settlement.preorder}</h2>
+                {settlement.meals.map((item,index)=><div key={index} className="thermal-item">
+                    <ReceiptRow label={item.quantity+' × '+item.name} value={formatPrice(item.amount)}/>
+                    {item.options && <p>{item.options}</p>}
+                </div>)}
+            </section>}
+            {(items.length > 0 || customItems.length > 0) && (
+                <section className="thermal-section thermal-items">
+                    <ReceiptRow label="Qty / Item" value="Amount" className="thermal-column-heading" />
+                    {items.map((item, index) => {
+                        const price = orderItemPrice(item) ?? 0;
+                        return (
+                            <div className="thermal-item" key={item.id ?? index}>
+                                <ReceiptRow label={`${item.quantity} × ${orderItemName(item)}`} value={formatPrice(price * item.quantity)} />
+                                {receipt && <p className="thermal-unit-price">{formatPrice(price)} each</p>}
+                                <OrderOptions summary={item.option_summary} className="thermal-options" />
+                            </div>
+                        );
+                    })}
+                    {customItems.map((item, index) => (
+                        <div className="thermal-item" key={`custom-${index}`}>
+                            <ReceiptRow label={`${item.quantity} × ${item.name}`} value={formatPrice(Number(item.price) * item.quantity)} />
+                            {receipt && <p className="thermal-unit-price">{formatPrice(item.price)} each</p>}
                         </div>
                     ))}
-                </div>
-            </div>
-
-            {/* Order Totals */}
-            <div className="py-3 border-b border-dashed border-slate-400 text-xs space-y-1">
-                {order.delivery_fee && parseFloat(order.delivery_fee) > 0 && (
-                    <div className="flex justify-between text-slate-600">
-                        <span>Delivery Fee:</span>
-                        <span className="font-mono">{formatPrice(order.delivery_fee)}</span>
-                    </div>
-                )}
-                <div className="flex justify-between font-black text-sm pt-1 border-t border-slate-100">
-                    <span>TOTAL AMOUNT:</span>
-                    <span className="font-mono">{formatPrice(order.total_amount || 0)}</span>
-                </div>
-            </div>
-
-            {/* Delivery address & directions (only for DELIVERY mode) */}
-            {order.fulfillment_mode === 'DELIVERY' && (order.delivery_address || order.delivery_directions) && (
-                <div className="py-3 border-b border-dashed border-slate-400 text-xs space-y-1">
-                    <h4 className="text-[10px] font-black uppercase text-slate-500 tracking-wider font-mono">Delivery Details</h4>
-                    {order.delivery_address && <div className="text-black font-medium">{order.delivery_address}</div>}
-                    {order.delivery_directions && <div className="text-slate-600 italic">Directions: {order.delivery_directions}</div>}
-                </div>
+                </section>
             )}
 
-            {/* Dine-in Table number */}
-            {order.fulfillment_mode === 'DINE_IN' && order.table_number && (
-                <div className="py-3 border-b border-dashed border-slate-400 text-xs text-center">
-                    <span className="text-[10px] font-black uppercase text-slate-500 tracking-wider block font-mono">Dine-in Table</span>
-                    <span className="text-xl font-black text-black mt-1 block">TABLE {order.table_number}</span>
-                </div>
+            <section className="thermal-section">
+                {((receipt && !settlement) || deliveryFee > 0 || discount > 0) && <ReceiptRow label="Subtotal" value={formatPrice(total + discount - deliveryFee)} />}
+                {discount > 0 && <ReceiptRow label="Discount" value={`−${formatPrice(discount)}`} />}
+                {deliveryFee > 0 && <ReceiptRow label="Delivery fee" value={formatPrice(deliveryFee)} />}
+                <ReceiptRow label={settlement?'Full bill':'Total'} value={formatPrice(total)} className="thermal-total" />
+                {settlement && <>
+                    <ReceiptRow label="Reservation" value={'#'+settlement.reservation}/>
+                    {settlement.preorder && <ReceiptRow label="Pre-order paid" value={'−'+formatPrice(settlement.prepaid)}/>}
+                    <ReceiptRow label="Table deposit" value={'−'+formatPrice(settlement.deposit)}/>
+                    <ReceiptRow label="Paid at POS" value={formatPrice(settlement.collected)} className="thermal-total"/>
+                    {Number(settlement.returned)>0 && <ReceiptRow label="Returned to guest" value={formatPrice(settlement.returned)}/>}
+                    <ReceiptRow label="Balance due" value={formatPrice(0)}/>
+                </>}
+            </section>
+
+            {!receipt && order.fulfillment_mode === 'DELIVERY' && (deliveryLocation || order.delivery_directions) && (
+                <section className="thermal-section">
+                    <h2>Delivery details</h2>
+                    {deliveryLocation && <p>{deliveryLocation}</p>}
+                    {order.delivery_directions && <p>{order.delivery_directions}</p>}
+                </section>
             )}
 
-            {/* Verification code PIN & QR */}
-            <div className="py-4 flex flex-col items-center justify-center gap-3">
-                {order.delivery_code && (
-                    <div className="text-center">
-                        <span className="text-[9px] font-black uppercase text-slate-500 tracking-wider block font-mono">Delivery PIN Code</span>
-                        <span className="text-lg font-black text-black font-mono tracking-widest bg-slate-100 border border-slate-200 px-3 py-1 rounded mt-1 inline-block">
-                            {order.delivery_code}
-                        </span>
-                    </div>
-                )}
-                
-                <div className="bg-white p-2 border border-slate-200 rounded-xl shadow-sm">
-                    <QRCodeSVG
-                        value={verificationUrl}
-                        size={110}
-                        bgColor="#ffffff"
-                        fgColor="#000000"
-                        level="M"
-                    />
-                </div>
-                <span className="text-[8px] font-black uppercase tracking-widest text-slate-400 font-mono">Scan to Verify Pickup</span>
-            </div>
+            {order.store && (
+                <section className="thermal-section thermal-verification">
+                    <QRCodeSVG value={`${window.location.origin}/menu?store=${order.store.id ?? order.store}`} size={96} marginSize={4} />
+                    <p>Scan to visit the store</p>
+                </section>
+            )}
 
-            {/* Footer branding */}
-            <div className="border-t border-slate-200 pt-3 text-center">
-                <p className="text-[8px] text-slate-400 uppercase tracking-widest font-black font-mono">Thank you for dining with us! Powered by Chapuu</p>
+            <div className="thermal-brand">
+                <img src="/logo.png" width="18" height="18" alt="" />
+                <span>Powered by Chapuu</span>
             </div>
+        </article>
+    );
+}
 
-            {/* Media print style overrides specifically for print previews */}
-            <style>
-                {`
-                    @media print {
-                        body { background: white !important; color: black !important; }
-                        nav, button, footer, .no-print { display: none !important; }
-                        .print-slip-container {
-                            width: 100% !important;
-                            max-width: 100% !important;
-                            padding: 0 !important;
-                            border: 0 !important;
-                            box-shadow: none !important;
-                        }
-                    }
-                `}
-            </style>
-        </div>
+export default function PrintOrderSlip({ order, receipt, onDone }) {
+    const printRef = useRef(null);
+
+    useEffect(() => {
+        const paper = printRef.current;
+        let timer;
+        let canceled = false;
+
+        const print = () => {
+            if (canceled) return;
+            clearTimeout(timer);
+            timer = undefined;
+            canceled = true;
+            window.print();
+        };
+
+        const logo = paper.querySelector('img');
+        const frame = requestAnimationFrame(() => {
+            timer = setTimeout(print, 750);
+            logo.decode().then(print, print);
+        });
+        window.addEventListener('afterprint', onDone);
+
+        return () => {
+            canceled = true;
+            cancelAnimationFrame(frame);
+            clearTimeout(timer);
+            window.removeEventListener('afterprint', onDone);
+        };
+    }, [order, onDone]);
+
+    return createPortal(
+        <div className="thermal-print-paper" ref={printRef}>
+            <ThermalReceipt order={order} receipt={receipt} />
+        </div>,
+        document.body,
     );
 }

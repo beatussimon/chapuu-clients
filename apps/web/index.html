@@ -4,6 +4,25 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      (() => {
+        let saved;
+        try {
+          saved = window.localStorage.getItem('theme');
+        } catch {
+          // The device preference still applies when storage is unavailable.
+        }
+        const preference = saved === 'light' || saved === 'dark' ? saved : 'system';
+        const appearance = preference === 'system'
+          ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+          : preference;
+        const root = document.documentElement;
+        root.dataset.themePreference = preference;
+        root.dataset.theme = appearance;
+        root.classList.toggle('dark', appearance === 'dark');
+        root.style.colorScheme = appearance;
+      })();
+    </script>
     <title>Chapuu | Premium Dine-In, Reservations & Smart Ordering</title>
   </head>
   <body>

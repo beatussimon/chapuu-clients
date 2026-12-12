@@ -1,43 +1,34 @@
+import PrivateReceipt from '../components/PrivateReceipt';
+import { useLocation } from 'react-router-dom';
+import ProviderMark from '../components/ProviderMark';
+import SellerBilling, { BillingReminder, PaymentProof } from '../components/SellerBilling';
+import CurrencySetting from '../components/CurrencySetting';
+import loadDashboardList from '../api/loadDashboardList';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import apiClient, { getWebSocketURL } from '../api/client';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { 
-    ChefHat, CheckCircle2, Clock, ListOrdered, Utensils, CreditCard, Play, 
+    CheckCircle2, Clock, ListOrdered, Utensils, CreditCard, Play,
     SquareTerminal, Star, MessageSquare, Truck, Bell, QrCode, Calendar, 
     Store, Plus, Edit2, Trash2, X, ShoppingBag, ShoppingCart, Users, 
-    UserPlus, Key, Power, Search, BarChart3, Settings, Save, Phone, Mail, 
-    TerminalSquare, Shield, RefreshCw, AlertTriangle, Image, Upload, LayoutGrid, Printer,
-    MapPin, Package
+    UserPlus, Key, Search, BarChart3, Settings, Save, Phone, Mail, 
+    TerminalSquare, Shield, RefreshCw, AlertTriangle, Image, Upload, Printer,
+    MapPin, Package, ZoomIn, ZoomOut
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAppStore } from '../store/useStore';
 import { useCurrency, formatPriceStatic } from '../utils/useCurrency';
-import { resolveMediaUrl } from '../utils/imageUtils';
+
 import { QRCodeSVG } from 'qrcode.react';
 import OptimizedImage from '../components/OptimizedImage';
 import PaginationControls from '../components/PaginationControls';
-import PackagingSlip from '../components/PackagingSlip';
-
-const softChime = new Audio('/media/sounds/chapuunotification.mp3');
-softChime.preload = 'auto';
-softChime.volume = 0.2; // Set volume to 20% for a premium, gentle background notification level
-
-let lastChimePlayed = 0;
-const playCachedChime = () => {
-    try {
-        const now = Date.now();
-        // Rate-limit chimes to once every 1.5 seconds to prevent harsh overlapping spikes
-        if (now - lastChimePlayed < 1500) return;
-        lastChimePlayed = now;
-
-        softChime.currentTime = 0; // Reset playhead
-        softChime.play().catch(err => {
-            console.log("Audio playback deferred until user interaction", err);
-        });
-    } catch (e) {
-        console.error("Audio trigger failed", e);
-    }
-};
+import RecordCell from '../components/RecordCell';
+import PrintOrderSlip from '../components/PackagingSlip';
+import OrderOptions from '../components/OrderOptions';
+import { orderItemName, orderItemPrice } from '../utils/orderItems';
+import SellerKitchen, { CountdownTimer, KitchenOrderCard, OrderPrintCustomer } from './SellerKitchen';
+import SellerNavigation from '../components/SellerNavigation';
+import './SellerDashboard.css';
 
 const calculateExactDueDate = (storeCreatedAt, invYear, invMonth) => {
     if (!storeCreatedAt) return null;
@@ -83,32 +74,37 @@ const parseTime12h = (time12hStr) => {
 
 export default function SellerDashboard() {
     const [orders, setOrders] = useState([]);
-    const [ordersPage, setOrdersPage] = useState(1);
-    const [ordersPagination, setOrdersPagination] = useState({ count: 0, totalPages: 1 });
+    const [orderSyncFailed, setOrderSyncFailed] = useState(false);
     const [printingOrder, setPrintingOrder] = useState(null);
 
-    const handlePrintOrder = (order) => {
-        setPrintingOrder(order);
-        setTimeout(() => {
-            window.print();
-        }, 150);
-    };
+    const handlePrintOrder = (order) => setPrintingOrder({ ...order });
+    const clearPrintingOrder = useCallback(() => setPrintingOrder(null), []);
 
-    const [queueSize, setQueueSize] = useState(0);
     const [loading, setLoading] = useState(true);
-    const [storeType, setStoreType] = useState('RESTAURANT'); // 'RESTAURANT' or 'SHOP'
-    const { userRole, clearAuth } = useAppStore();
-    const { formatPrice } = useCurrency();
+    const [storeLookupAttempt, setStoreLookupAttempt] = useState(0);
+    const [storeLookupFailure, setStoreLookupFailure] = useState(null);
+    const { userRole } = useAppStore();
+    const { formatPrice } = useCurrency('base');
 
-    // Determine default view based on role
-    const defaultView = userRole === 'CHEF' ? 'KITCHEN' : 
-                        userRole === 'DELIVERY' ? 'DELIVERY' : 
-                        userRole === 'ACCOUNTANT' ? 'ACCOUNTING' : 'KITCHEN';
-
-    const [activeView, setActiveView] = useState(defaultView); 
-    const [showGridModal, setShowGridModal] = useState(false);
-    const [reviews, setReviews] = useState([]);
+    const restrictedView = {
+        CHEF: 'KITCHEN',
+        DELIVERY: 'DELIVERY',
+        ACCOUNTANT: 'ACCOUNTING',
+    }[userRole];
+    const location = useLocation();
+    const section = new URLSearchParams(location.search).get('section');
+    const initialView = userRole === 'SELLER' && ['ACCOUNTING', 'KITCHEN', 'DELIVERY'].includes(section) ? section : 'KITCHEN';
+    const [activeView, setActiveView] = useState(restrictedView ?? initialView);
+    const [viewKey, setViewKey] = useState(location.key);
+    if (location.key !== viewKey) {
+        setViewKey(location.key);
+        setActiveView(restrictedView ?? initialView);
+    }
+    if (restrictedView && activeView !== restrictedView) {
+        setActiveView(restrictedView);
+    }
     const [notices, setNotices] = useState([]);
+    const [noticeRefresh, setNoticeRefresh] = useState(0);
     const [wsConnected, setWsConnected] = useState(false);
     const [selectedOrders, setSelectedOrders] = useState([]);
     
@@ -122,15 +118,17 @@ export default function SellerDashboard() {
     const [ledgerPage, setLedgerPage] = useState(1);
     const [ledgerPagination, setLedgerPagination] = useState({ count: 0, totalPages: 1 });
     const [ledgerLoading, setLedgerLoading] = useState(false);
-    const [platformPaymentMethods, setPlatformPaymentMethods] = useState([]);
     const [globalPaymentMethods, setGlobalPaymentMethods] = useState([]);
     const [showPaymentModal, setShowPaymentModal] = useState({ open: false, invoice: null });
-    const [paymentForm, setPaymentForm] = useState({ amount: '', transactionId: '', receiptScreenshot: null });
 
     // Handoff Verification PIN State
     const [handoffPinModal, setHandoffPinModal] = useState({ open: false, orderId: null, pin: '', loading: false });
     
     // Team Management State
+    const [settingsTab, setSettingsTab] = useState('Profile');
+    const [staffState, setStaffState] = useState('loading');
+    const [teamAction, setTeamAction] = useState(null);
+    const [teamBusy, setTeamBusy] = useState(false);
     const [staffList, setStaffList] = useState([]);
     const [showHireModal, setShowHireModal] = useState(false);
     const [hireForm, setHireForm] = useState({ username: '', password: '', role: 'CHEF', first_name: '', last_name: '', email: '', phone_number: '' });
@@ -150,25 +148,24 @@ export default function SellerDashboard() {
             .catch(err => console.error("Failed to fetch support config in SellerDashboard", err));
     }, []);
 
-    // Role-Based "Tunnel Vision" Redirects
-    useEffect(() => {
-        if (userRole === 'CHEF' && activeView !== 'KITCHEN') setActiveView('KITCHEN');
-        if (userRole === 'ACCOUNTANT' && activeView !== 'ACCOUNTING') setActiveView('ACCOUNTING');
-        if (userRole === 'DELIVERY' && activeView !== 'DELIVERY') setActiveView('DELIVERY');
-    }, [userRole, activeView]);
-
-    const fetchStaff = () => {
+    const staffRequest = useRef(0);
+    const fetchStaff = useCallback(() => {
         if (userRole === 'SELLER' || userRole === 'ADMIN' || userRole === 'SUPERUSER') {
-            apiClient.get('/staff/')
-                .then(res => setStaffList(Array.isArray(res.data) ? res.data : []))
-                .catch(e => console.error("Staff fetch failed"));
+            const request = ++staffRequest.current;
+            loadDashboardList('/staff/', { page_size: 100 })
+                .then(rows => { if (request === staffRequest.current) { setStaffList(rows); setStaffState('ready'); } })
+                .catch(() => { if (request === staffRequest.current) setStaffState('error'); });
         }
-    };
+    }, [userRole]);
 
+    const [storeDetails, setStoreDetails] = useState(null);
+    const storeId = storeDetails?.id;
     const handleHire = (e) => {
         e.preventDefault();
+        if (teamBusy || !storeId) return;
+        setTeamBusy(true);
         const toastId = toast.loading("Adding team member...");
-        apiClient.post('/staff/', hireForm)
+        apiClient.post('/staff/', { ...hireForm, employed_store: storeId })
             .then(() => {
                 toast.success("Staff added successfully!", { id: toastId });
                 setShowHireModal(false);
@@ -176,43 +173,30 @@ export default function SellerDashboard() {
                 fetchStaff();
             })
             .catch(err => {
-                toast.error("Hiring failed: " + (err.response?.data?.username || "Invalid data"), { id: toastId });
-            });
+                const reason = Object.values(err.response?.data || {}).flat()[0];
+                toast.error(typeof reason === 'string' ? reason : 'Could not add team member.', { id: toastId });
+            }).finally(() => setTeamBusy(false));
     };
 
-    const handleDeactivateStaff = (id) => {
-        if (!confirm("Are you sure? This will instantly terminate all active sessions for this worker.")) return;
-        const toastId = toast.loading("Deactivating...");
-        apiClient.post(`/staff/${id}/deactivate/`)
-            .then(() => {
-                toast.success("Worker deactivated.", { id: toastId });
-                fetchStaff();
-            })
-            .catch(() => toast.error("Action failed.", { id: toastId }));
-    };
-
-    const handleReactivateStaff = (id) => {
-        if (!confirm("Are you sure you want to re-hire this person? This will restore their system access.")) return;
-        const toastId = toast.loading("Re-hiring worker...");
-        apiClient.post(`/staff/${id}/reactivate/`)
-            .then(() => {
-                toast.success("Worker rehired successfully!", { id: toastId });
-                fetchStaff();
-            })
-            .catch(() => toast.error("Action failed.", { id: toastId }));
-    };
-
-    const handleResetStaffPassword = (id) => {
-        const newPass = prompt("Enter new temporary password:");
-        if (!newPass) return;
-        const toastId = toast.loading("Resetting password...");
-        apiClient.post(`/staff/${id}/reset_password/`, { password: newPass })
-            .then(() => toast.success("Password reset!", { id: toastId }))
-            .catch(() => toast.error("Reset failed.", { id: toastId }));
+    const handleTeamAction = async event => {
+        event.preventDefault();
+        if (teamBusy) return;
+        const { staff, action } = teamAction;
+        const data = action === 'reset_password' ? { password: event.currentTarget.elements.password.value } : {};
+        setTeamBusy(true);
+        try {
+            await apiClient.post('/staff/' + staff.id + '/' + action + '/', data);
+            toast.success(action === 'reset_password' ? 'Password reset' : action === 'deactivate' ? 'Access disabled' : 'Access restored');
+            setTeamAction(null);
+            fetchStaff();
+        } catch (err) {
+            toast.error(err.response?.data?.error || 'Could not update team member.');
+        } finally {
+            setTeamBusy(false);
+        }
     };
 
     // Notification Badge Calculations
-    const kitchenCount = orders.filter(o => ['QUEUED', 'PAID', 'PREPARING'].includes(o.state)).length;
     const accountingCount = orders.filter(o => o.state === 'AWAITING_PAYMENT' || o.state === 'CREATED').length;
     const deliveryCount = orders.filter(o => o.fulfillment_mode === 'DELIVERY' && ['READY', 'OUT_FOR_DELIVERY'].includes(o.state)).length;
     const unreadNoticesCount = notices.filter(n => !n.is_read).length;
@@ -220,6 +204,7 @@ export default function SellerDashboard() {
     const handleMarkAsRead = (noticeId) => {
         apiClient.post(`/notices/${noticeId}/mark_as_read/`)
             .then(() => {
+                window.dispatchEvent(new Event('chapuu:inbox'));
                 setNotices(prev => prev.map(n => n.id === noticeId ? { ...n, is_read: true } : n));
             })
             .catch(e => console.error("Failed to mark notice as read", e));
@@ -230,6 +215,7 @@ export default function SellerDashboard() {
         const toastId = toast.loading("Deleting notice...");
         apiClient.delete(`/notices/${noticeId}/`)
             .then(() => {
+                window.dispatchEvent(new Event('chapuu:inbox'));
                 setNotices(prev => prev.filter(n => n.id !== noticeId));
                 toast.success("Notice deleted", { id: toastId });
             })
@@ -253,7 +239,7 @@ export default function SellerDashboard() {
             .then(() => {
                 toast.success("Delivery fee updated!", { id: toastId });
                 setUpdateFeeModal({ open: false, order: null, fee: '' });
-                fetchDashboard();
+                fetchDashboard(true);
             })
             .catch(err => {
                 const msg = err.response?.data?.error || "Failed to update delivery fee.";
@@ -269,10 +255,10 @@ export default function SellerDashboard() {
             order_ids: selectedOrders,
             state: newState
         })
-        .then(res => {
+        .then(() => {
             toast.success('Bulk update complete!', { id: toastId });
             setSelectedOrders([]);
-            fetchDashboard();
+            fetchDashboard(true);
         })
         .catch(err => {
             toast.error('Bulk update failed: ' + (err.response?.data?.error || err.message), { id: toastId });
@@ -280,20 +266,20 @@ export default function SellerDashboard() {
     };
 
     // Profile State
-    const [storeDetails, setStoreDetails] = useState(null);
     const [userProfile, setUserProfile] = useState(null);
-    const [isSavingProfile, setIsSavingProfile] = useState(false);
     const [requiresTableForDineIn, setRequiresTableForDineIn] = useState(true);
     
     // Geolocation / Location states
     const [editLocation, setEditLocation] = useState('');
     const [editLatitude, setEditLatitude] = useState('');
     const [editLongitude, setEditLongitude] = useState('');
-    const [currentMonthPreview, setCurrentMonthPreview] = useState(null);
+    const [storeLocationError, setStoreLocationError] = useState('');
+    const [storeSaveError, setStoreSaveError] = useState(false);
 
     const handleGetEditStoreLocation = () => {
+        setStoreLocationError('');
         if (!navigator.geolocation) {
-            toast.error("Geolocation is not supported by this browser.");
+            setStoreLocationError("This browser does not support location lookup.");
             return;
         }
         const tid = toast.loading("Getting current device coordinates...");
@@ -316,12 +302,13 @@ export default function SellerDashboard() {
                     } else {
                         toast.success(`Located: ${latitude.toFixed(4)}, ${longitude.toFixed(4)}`, { id: tid });
                     }
-                } catch (err) {
+                } catch {
                     toast.success(`Coordinates fetched successfully!`, { id: tid });
                 }
             },
-            (err) => {
-                toast.error("Location lookup denied or unavailable.", { id: tid });
+            () => {
+                toast.dismiss(tid);
+                setStoreLocationError("Location lookup failed. Check your location permissions and try again.");
             }
         );
     };
@@ -334,7 +321,6 @@ export default function SellerDashboard() {
     const [posCustomerName, setPosCustomerName] = useState('');
     const [posSkipKitchen, setPosSkipKitchen] = useState(false);
 
-    const [verifyModal, setVerifyModal] = useState({ open: false, order: null, fee: '' });
     const [editingPaymentMethod, setEditingPaymentMethod] = useState(null);
 
     const addToPosCart = (product) => {
@@ -395,7 +381,7 @@ export default function SellerDashboard() {
                 setPosCart([]);
                 setPosCustomerName('');
                 setPosSkipKitchen(false);
-                fetchDashboard();
+                fetchDashboard(true);
             })
             .catch(err => {
                 console.error(err);
@@ -403,61 +389,53 @@ export default function SellerDashboard() {
             });
     };
 
-    // Use refs for stable access to state within async callbacks and intervals
-    const isFetchingRef = useRef(false);
-    const storeIdRef = useRef(storeDetails?.id);
-    
-    useEffect(() => {
-        storeIdRef.current = storeDetails?.id;
-    }, [storeDetails?.id]);
+    const orderRequest = useRef(null);
+    const orderScope = useRef(null);
 
     const fetchDashboard = useCallback(async (force = false) => {
-        if (isFetchingRef.current && !force) return;
-        
-        const storeId = storeIdRef.current;
-        if (!storeId) return; // Wait until store is identified
+        if (!storeId || orderScope.current !== storeId || (orderRequest.current && !force)) return;
 
-        isFetchingRef.current = true;
-        
+        orderRequest.current?.abort();
+        const controller = new AbortController();
+        orderRequest.current = controller;
+        const { signal } = controller;
+
         try {
-            // DYNAMIC DATA: Fetch every sync cycle
-            let ordersUrl = '/orders/?no_pagination=true&exclude_inactive=true';
-            
-            // Secure Scoping: The command centre MUST be strictly scoped to the selected store
-            ordersUrl += `&store=${storeId}`;
-            
-            const ordersRes = await apiClient.get(ordersUrl);
-            const data = ordersRes.data;
-            if (data && typeof data === 'object' && 'results' in data) {
-                setOrders(Array.isArray(data.results) ? data.results : []);
-                setOrdersPagination({
-                    count: data.count || 0,
-                    totalPages: Math.ceil((data.count || 0) / 20)
-                });
-            } else {
-                setOrders(Array.isArray(data) ? data : []);
-                setOrdersPagination({ count: data.length || 0, totalPages: 1 });
-            }
-
-            const noticesRes = await apiClient.get('/notices/');
-            setNotices(noticesRes.data?.results || (Array.isArray(noticesRes.data) ? noticesRes.data : []));
-
-            // Role-scoped dynamic data
-            if (storeIdRef.current) {
-                if (['SELLER', 'ADMIN', 'CHEF'].includes(userRole)) {
-                    apiClient.get(`/stores/${storeIdRef.current}/kitchen_queue/`)
-                        .then(r => setQueueSize(r.data.queue_size))
-                        .catch(() => {});
-                }
-            }
-
+            const nextOrders = await loadDashboardList('/orders/', {
+                store: storeId,
+                no_pagination: true,
+                exclude_inactive: true,
+            }, signal);
+            if (signal.aborted) return;
+            setOrders(nextOrders);
+            setOrderSyncFailed(false);
         } catch (error) {
-            console.error("Dashboard dynamic sync failed", error);
+            if (signal.aborted) return;
+            setOrderSyncFailed(true);
+            console.error('Dashboard order sync failed', error);
         } finally {
-            setLoading(false);
-            isFetchingRef.current = false;
+            if (!signal.aborted) {
+                setLoading(false);
+                orderRequest.current = null;
+            }
         }
-    }, [userRole, ordersPage]);
+    }, [storeId]);
+
+    const refreshDashboard = () => {
+        retryDashboard();
+        setNoticeRefresh(refresh => refresh + 1);
+    };
+
+    const retryDashboard = () => {
+        if (storeId) {
+            fetchDashboard();
+        } else {
+            setLoading(true);
+            setStoreLookupAttempt(attempt => attempt + 1);
+        }
+    };
+
+    const [verifyModal, setVerifyModal] = useState({ open: false, order: null, fee: '' });
 
     const advanceOrderState = useCallback((orderId, newState, payload = {}) => {
         const toastId = toast.loading(`Updating order to ${newState}...`);
@@ -497,14 +475,13 @@ export default function SellerDashboard() {
                 fetchDashboard(true);
             })
             .catch(err => {
-                console.error("Handoff pin verification failed", err);
                 const msg = err.response?.data?.error || "Failed to verify handoff code.";
-                toast.error(msg);
-                setHandoffPinModal(prev => ({ ...prev, loading: false }));
+                setHandoffPinModal(prev => prev.orderId === handoffPinModal.orderId ? { ...prev, error: msg, loading: false } : prev);
             });
     };
 
-    const handleStaffManualVerify = (orderId) => {
+    const handleStaffManualVerify = () => {
+        const { orderId } = handoffPinModal;
         const toastId = toast.loading("Performing manual handoff override...");
         setHandoffPinModal(prev => ({ ...prev, loading: true }));
         apiClient.post(`/orders/${orderId}/staff_manual_verify/`)
@@ -544,9 +521,12 @@ export default function SellerDashboard() {
             });
     };
 
+    const [currentMonthPreview, setCurrentMonthPreview] = useState(null);
+
     const fetchBillingData = useCallback(() => {
         if (userRole !== 'SELLER' && userRole !== 'ADMIN' && userRole !== 'SUPERUSER') return;
         
+        if (userRole !== 'SELLER') {
         setInvoicesLoading(true);
         apiClient.get(`/billing/invoices/?page=${invoicesPage}`)
             .then(res => {
@@ -564,6 +544,7 @@ export default function SellerDashboard() {
             })
             .catch(e => console.error("Failed to fetch invoices", e))
             .finally(() => setInvoicesLoading(false));
+        }
 
         setLedgerLoading(true);
         apiClient.get(`/billing/ledger/?page=${ledgerPage}`)
@@ -583,102 +564,95 @@ export default function SellerDashboard() {
             .catch(e => console.error("Failed to fetch ledger", e))
             .finally(() => setLedgerLoading(false));
 
-        apiClient.get('/billing/payment-methods/')
-            .then(res => setPlatformPaymentMethods(Array.isArray(res.data) ? res.data : []))
-            .catch(e => console.error("Failed to fetch platform payment methods", e));
-
+        if (userRole === 'SELLER') return;
         apiClient.get('/billing/invoices/current_month_preview/')
             .then(res => setCurrentMonthPreview(res.data))
             .catch(e => console.error("Failed to fetch current month billing preview", e));
     }, [userRole, invoicesPage, ledgerPage]);
 
-    const handleSubmitPaymentProof = (e) => {
-        e.preventDefault();
-        const invoiceId = showPaymentModal.invoice.id;
-        if (!paymentForm.transactionId || !paymentForm.amount || !paymentForm.receiptScreenshot) {
-            toast.error("Please fill in all payment details and upload a screenshot.");
-            return;
-        }
-
-        const toastId = toast.loading("Submitting payment proof...");
-        const formData = new FormData();
-        formData.append('invoice', invoiceId);
-        formData.append('amount', paymentForm.amount);
-        formData.append('transaction_id', paymentForm.transactionId);
-        formData.append('receipt_screenshot', paymentForm.receiptScreenshot);
-
-        apiClient.post('/billing/payments/', formData, {
-            headers: {
-                'Content-Type': 'multipart/form-data'
-            }
-        })
-        .then(() => {
-            toast.success("Payment proof submitted successfully! Pending admin review.", { id: toastId });
-            setShowPaymentModal({ open: false, invoice: null });
-            setPaymentForm({ amount: '', transactionId: '', receiptScreenshot: null });
-            fetchBillingData();
-        })
-        .catch(err => {
-            console.error("Payment proof submission failed", err);
-            const msg = err.response?.data?.error || err.response?.data?.detail || "Failed to submit proof.";
-            toast.error(msg, { id: toastId });
-        });
-    };
-
     useEffect(() => {
-        if (activeView === 'BILLING') {
-            fetchBillingData();
-        }
+        if (activeView !== 'BILLING') return;
+        const request = setTimeout(fetchBillingData, 0);
+        return () => clearTimeout(request);
     }, [activeView, fetchBillingData]);
 
-    // STATIC DATA: Fetch only once on mount or when userRole changes
     useEffect(() => {
-        const fetchStaticData = async () => {
-            try {
-                const meRes = await apiClient.get('/auth/users/me/');
-                setUserProfile(meRes.data);
+        const controller = new AbortController();
+        const { signal } = controller;
+        const lookup = setTimeout(() => {
+            setLoading(true);
+            setOrderSyncFailed(false);
+            setStoreDetails(null);
+            setOrders([]);
+            setSelectedOrders([]);
 
-                const storeRes = await apiClient.get('/stores/my_store/');
-                if (storeRes.data && storeRes.data.id) {
-                    const store = storeRes.data;
+            apiClient.get('/auth/users/me/', { signal })
+                .then(({ data }) => { if (!signal.aborted) setUserProfile(data); })
+                .catch(error => { if (!signal.aborted) console.error('Profile sync failed', error); });
+
+            apiClient.get('/stores/my_store/', { signal })
+                .then(({ data: store }) => {
+                    if (signal.aborted) return;
+                    if (!store?.id) throw new Error('Missing dashboard store');
+                    setStoreLookupFailure(null);
                     setStoreDetails(store);
-                    setStoreType(store.store_type || 'RESTAURANT');
                     setEditLocation(store.location || '');
                     setEditLatitude(store.latitude || '');
                     setEditLongitude(store.longitude || '');
                     setRequiresTableForDineIn(store.requires_table_for_dine_in !== false);
-                    
+
                     if (['SELLER', 'ADMIN', 'SUPERUSER'].includes(userRole)) {
-                        apiClient.get(`/stores/${store.id}/reviews/`)
-                            .then(r => {
-                                const data = r.data || {};
-                                setReviews(data.results || (Array.isArray(data) ? data : []));
-                            })
-                            .catch(() => {});
+                        loadDashboardList('/products/', { store: store.id }, signal)
+                            .then(products => { if (!signal.aborted) setPosProducts(products); })
+                            .catch(error => { if (!signal.aborted) console.error('POS product sync failed', error); });
                     }
-                }
+                })
+                .catch(error => {
+                    if (signal.aborted) return;
+                    const unassigned = error.response?.status === 404;
+                    setStoreLookupFailure(unassigned ? 'unassigned' : 'unavailable');
+                    setLoading(false);
+                    if (!unassigned) console.error('Store sync failed', error);
+                });
 
-                if (['SELLER', 'ADMIN', 'SUPERUSER'].includes(userRole)) {
-                    apiClient.get('/products/')
-                        .then(res => {
-                            const data = res.data;
-                            setPosProducts(data && data.results ? data.results : (Array.isArray(data) ? data : []));
-                        })
-                        .catch(() => {});
+            if (['SELLER', 'ADMIN', 'SUPERUSER'].includes(userRole)) {
+                apiClient.get('/global-payment-methods/', { signal })
+                    .then(({ data }) => {
+                        if (!signal.aborted) setGlobalPaymentMethods(Array.isArray(data) ? data.filter(pm => pm.is_active) : []);
+                    })
+                    .catch(error => { if (!signal.aborted) console.error('Global payment method sync failed', error); });
+            }
+        }, 0);
 
-                    apiClient.get('/global-payment-methods/')
-                        .then(res => {
-                            setGlobalPaymentMethods(Array.isArray(res.data) ? res.data.filter(pm => pm.is_active) : []);
-                        })
-                        .catch(err => console.error("Failed to fetch global payment methods", err));
-                }
-            } catch (e) {
-                console.error("Static data fetch failed", e);
+        return () => {
+            clearTimeout(lookup);
+            controller.abort();
+        };
+    }, [userRole, storeLookupAttempt]);
+
+    useEffect(() => {
+        if (!['SELLER', 'ADMIN', 'SUPERUSER'].includes(userRole)) return;
+        const controller = new AbortController();
+        const { signal } = controller;
+        const fetchNotices = async () => {
+            try {
+                const nextNotices = await loadDashboardList('/notices/', { page_size: 100 }, signal);
+                if (!signal.aborted) setNotices(nextNotices);
+            } catch (error) {
+                if (!signal.aborted) console.error('Notice sync failed', error);
             }
         };
 
-        fetchStaticData();
-    }, [userRole]);
+        fetchNotices();
+        const reload = () => setNoticeRefresh(n => n + 1);
+        window.addEventListener('chapuu:notices', reload);
+        const interval = setInterval(fetchNotices, 60000);
+        return () => {
+            controller.abort();
+            window.removeEventListener('chapuu:notices', reload);
+            clearInterval(interval);
+        };
+    }, [userRole, noticeRefresh]);
 
     // WebSocket Logic
     useEffect(() => {
@@ -706,15 +680,16 @@ export default function SellerDashboard() {
             const wsUrl = getWebSocketURL(wsPath);
             socket = new WebSocket(wsUrl);
 
-            socket.onopen = () => setWsConnected(true);
+            socket.onopen = () => { setWsConnected(true); fetchDashboard(true); };
             socket.onmessage = (event) => {
                 try {
                     const data = JSON.parse(event.data);
                     if (data.type === 'order_update') {
-                        playCachedChime(); // Play the cached soft chime
                         fetchDashboard(true); // Force fetch on WS trigger
                     }
-                } catch (e) {}
+                } catch (error) {
+                    console.warn('Ignored invalid order update message', error);
+                }
             };
 
             socket.onclose = () => {
@@ -735,17 +710,24 @@ export default function SellerDashboard() {
             }
             if (reconnectTimeout) clearTimeout(reconnectTimeout);
         };
-    }, [userRole, storeDetails?.id]);
+    }, [userRole, storeDetails?.id, fetchDashboard]);
 
     // Polling & Initial Fetch
     useEffect(() => {
-        if (!storeDetails?.id) return;
+        if (!storeId) return;
+        orderScope.current = storeId;
         fetchDashboard();
         fetchStaff();
-        // Increase polling interval to 60s to reduce server load
-        const interval = setInterval(fetchDashboard, 60000); 
-        return () => clearInterval(interval);
-    }, [userRole, fetchDashboard, storeDetails?.id]);
+        window.addEventListener('chapuu:team', fetchStaff);
+        const interval = setInterval(fetchDashboard, 60000);
+        return () => {
+            clearInterval(interval);
+            window.removeEventListener('chapuu:team', fetchStaff);
+            orderScope.current = null;
+            orderRequest.current?.abort();
+            orderRequest.current = null;
+        };
+    }, [fetchDashboard, fetchStaff, storeId]);
 
     // Sync active queue order count back to native shell
     useEffect(() => {
@@ -864,7 +846,7 @@ export default function SellerDashboard() {
                 
                 fetchDashboard();
             })
-            .catch(err => toast.error('Failed to delete', { id: toastId }));
+            .catch(() => toast.error('Failed to delete', { id: toastId }));
     };
 
     const handleUploadGalleryImage = (e) => {
@@ -896,385 +878,182 @@ export default function SellerDashboard() {
                 toast.success('Image deleted from gallery!', { id: toastId });
                 fetchDashboard();
             })
-            .catch(err => {
+            .catch(() => {
                 toast.error('Failed to delete image', { id: toastId });
             });
     };
 
-    const getViewOptions = () => {
-        const options = [];
-        if (canSeeKitchen) {
-            options.push({
-                id: 'KITCHEN',
-                label: 'Kitchen View',
-                icon: <Utensils size={20} className="text-amber-400" />,
-                badge: kitchenCount,
-                description: 'Live prep queues & kitchen orders'
-            });
-        }
-        if (canSeeAccounting) {
-            options.push({
-                id: 'ACCOUNTING',
-                label: 'Accounting View',
-                icon: <CreditCard size={20} className="text-emerald-400" />,
-                badge: accountingCount,
-                description: 'Payment verification & invoices'
-            });
-        }
-        if (canSeeDelivery) {
-            options.push({
-                id: 'DELIVERY',
-                label: 'Delivery View',
-                icon: <Truck size={20} className="text-purple-400" />,
-                badge: deliveryCount,
-                description: 'Dispatch feeds & order deliveries'
-            });
-        }
-        if (canSeeAdminStuff) {
-            options.push({
-                id: 'TEAM',
-                label: 'Team Management',
-                icon: <Users size={20} className="text-blue-400" />,
-                description: 'Manage staff, roles & credentials'
-            });
-            options.push({
-                id: 'BILLING',
-                label: 'Platform Billing',
-                icon: <CreditCard size={20} className="text-rose-400" />,
-                description: 'Store invoices & subscription ledger'
-            });
-        }
-        options.push({
-            id: 'NOTICES',
-            label: 'Staff Notices',
-            icon: <Bell size={20} className="text-teal-400" />,
-            badge: unreadNoticesCount,
-            description: 'Important announcements & broadcasts'
-        });
-        if (canSeeAdminStuff) {
-            options.push({
-                id: 'SETTINGS',
-                label: 'Store Settings',
-                icon: <Store size={20} className="text-indigo-400" />,
-                description: 'Business hours, details & parameters'
-            });
-        }
-        return options;
-    };
+    if (storeLookupFailure) {
+        const unassigned = storeLookupFailure === 'unassigned';
+        return (
+            <section className="seller-section seller-panel mx-auto w-full max-w-2xl" aria-labelledby="seller-store-status">
+                <div className="seller-section-heading">
+                    <Store size={22} aria-hidden="true" />
+                    <h1 id="seller-store-status" className="text-2xl font-semibold">
+                        {unassigned ? 'No store assigned' : 'Could not load your store'}
+                    </h1>
+                </div>
+                <p className="mb-4 max-w-[58ch] text-ui-muted">
+                    {unassigned
+                        ? 'Your account is not linked to an active store. Contact an administrator, then check again once your store has been assigned.'
+                        : 'We could not check your store assignment. Try again to load your dashboard.'}
+                </p>
+                <button type="button" onClick={retryDashboard} disabled={loading} className="seller-action disabled:opacity-65">
+                    <RefreshCw size={16} aria-hidden="true" className={loading ? 'motion-safe:animate-spin' : ''} />
+                    {loading ? 'Checking…' : 'Check again'}
+                </button>
+            </section>
+        );
+    }
+
+    const isShop = storeDetails?.store_type === 'SHOP';
+    const kitchenCount = reservationOrders.length + queuedOrders.length + preparingOrders.length
+        + readyForKitchen.length + upcomingScheduledOrders.length;
+    const viewOptions = [
+        { id: 'KITCHEN', label: isShop ? 'Preparing orders' : 'Kitchen', icon: isShop ? Package : Utensils, badge: kitchenCount, badgeLabel: 'orders', visible: canSeeKitchen },
+        { id: 'ACCOUNTING', label: 'Accounting', icon: CreditCard, badge: accountingCount, badgeLabel: 'orders', visible: canSeeAccounting },
+        { id: 'DELIVERY', label: 'Delivery', icon: Truck, badge: deliveryCount, badgeLabel: 'orders', visible: canSeeDelivery },
+        { id: 'TEAM', label: 'Team', icon: Users, visible: canSeeAdminStuff },
+        { id: 'BILLING', label: 'Billing', icon: CreditCard, visible: canSeeAdminStuff },
+        { id: 'NOTICES', label: 'Notices', icon: Bell, badge: unreadNoticesCount, badgeLabel: 'unread', visible: canSeeAdminStuff },
+        { id: 'SETTINGS', label: 'Settings', icon: Settings, visible: canSeeAdminStuff },
+    ].filter(view => view.visible);
 
     return (
         <>
-            <div className="w-full min-h-screen flex flex-col pt-2 pb-8 px-2 md:px-4 overflow-y-auto no-print">
-            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-6">
-                <div className="flex flex-col gap-1">
-                    <h2 className="text-xl md:text-2xl font-bold bg-gradient-to-r from-primary-400 to-yellow-300 bg-clip-text text-transparent drop-shadow-sm">
-                        {userRole === 'ACCOUNTANT' ? 'Accounting Center' : 
-                         userRole === 'DELIVERY' ? 'Driver Dispatch' :
-                         userRole === 'CHEF' ? 'Kitchen Command' : 'Command Center'}
-                    </h2>
-                    {userProfile && (
-                        <div className="flex items-center gap-3 mt-1">
-                            <p className="text-slate-400 text-xs md:text-sm font-medium">
-                                {userProfile.role} | <span className="text-white font-bold">@{userProfile.username}</span>
-                            </p>
-                            <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-full border ${wsConnected ? 'bg-green-500/10 border-green-500/20 text-green-400' : 'bg-red-500/10 border-red-500/20 text-red-400'}`}>
-                                <div className={`w-1.5 h-1.5 rounded-full ${wsConnected ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`}></div>
-                                <span className="text-[10px] font-black uppercase tracking-tighter">{wsConnected ? 'Live' : 'Offline'}</span>
-                            </div>
-                        </div>
-                    )}
-                    {storeDetails && (
-                        <div className="flex items-center gap-2 mt-1">
-                            <Store size={12} className="text-primary-400" />
-                            <span className="text-primary-400 text-xs font-black uppercase tracking-widest">
-                                {storeDetails.name}
-                            </span>
-                            <span className="text-slate-600 text-[10px]">·</span>
-                            <span className="text-slate-500 text-[10px] uppercase font-bold">{storeDetails.store_type}</span>
-                        </div>
-                    )}
-                </div>
-
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto min-w-0 lg:flex-1 lg:justify-end">
-                    <div className="flex bg-dark-900 border border-white/10 rounded-xl p-1 overflow-x-auto lg:justify-start scrollbar-none no-scrollbar flex-1 min-w-0">
-                        {/* Operational Tabs */}
-                        {(userRole === 'SELLER' || userRole === 'ADMIN' || userRole === 'SUPERUSER' || userRole === 'CHEF') && (
-                            <button onClick={() => setActiveView('KITCHEN')} className={`px-3 py-1.5 md:px-4 md:py-2 rounded-lg text-xs md:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all relative ${activeView === 'KITCHEN' ? 'bg-primary-500 text-dark-950 shadow-lg shadow-primary-500/20' : 'text-slate-400 hover:text-white'}`}>
-                                {storeDetails?.store_type === 'SHOP' ? <Package size={14} /> : <Utensils size={14} />} 
-                                {storeDetails?.store_type === 'SHOP' ? 'Preparing Orders' : 'Kitchen'}
-                                {kitchenCount > 0 && <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] px-1.5 py-0.5 rounded-full border-2 border-dark-900 animate-bounce font-black">{kitchenCount}</span>}
-                            </button>
-                        )}
-                        {(userRole === 'SELLER' || userRole === 'ADMIN' || userRole === 'SUPERUSER' || userRole === 'ACCOUNTANT') && (
-                            <button onClick={() => setActiveView('ACCOUNTING')} className={`px-3 py-1.5 md:px-4 md:py-2 rounded-lg text-xs md:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all relative ${activeView === 'ACCOUNTING' ? 'bg-primary-500 text-dark-950 shadow-lg shadow-primary-500/20' : 'text-slate-400 hover:text-white'}`}>
-                                <CreditCard size={14} /> Accountant
-                                {accountingCount > 0 && <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] px-1.5 py-0.5 rounded-full border-2 border-dark-900 font-black">{accountingCount}</span>}
-                            </button>
-                        )}
-                        {(userRole === 'SELLER' || userRole === 'ADMIN' || userRole === 'SUPERUSER' || userRole === 'DELIVERY') && (
-                            <button onClick={() => setActiveView('DELIVERY')} className={`px-3 py-1.5 md:px-4 md:py-2 rounded-lg text-xs md:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all relative ${activeView === 'DELIVERY' ? 'bg-primary-500 text-dark-950 shadow-lg shadow-primary-500/20' : 'text-slate-400 hover:text-white'}`}>
-                                <Truck size={14} /> Delivery
-                                {deliveryCount > 0 && <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] px-1.5 py-0.5 rounded-full border-2 border-dark-900 font-black">{deliveryCount}</span>}
-                            </button>
-                        )}
-
-                        {/* Management Tabs */}
-                        {(userRole === 'SELLER' || userRole === 'ADMIN' || userRole === 'SUPERUSER') && (
-                            <button onClick={() => setActiveView('TEAM')} className={`px-3 py-1.5 md:px-4 md:py-2 rounded-lg text-xs md:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all ${activeView === 'TEAM' ? 'bg-primary-500 text-dark-950 shadow-lg shadow-primary-500/20' : 'text-slate-400 hover:text-white'}`}>
-                                <Users size={14} /> Team
-                            </button>
-                        )}
-                        {(userRole === 'SELLER' || userRole === 'ADMIN' || userRole === 'SUPERUSER') && (
-                            <button onClick={() => setActiveView('BILLING')} className={`px-3 py-1.5 md:px-4 md:py-2 rounded-lg text-xs md:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all ${activeView === 'BILLING' ? 'bg-primary-500 text-dark-950 shadow-lg shadow-primary-500/20' : 'text-slate-400 hover:text-white'}`}>
-                                <CreditCard size={14} /> Billing
-                            </button>
-                        )}
-
-                        <button onClick={() => setActiveView('NOTICES')} className={`px-3 py-1.5 md:px-4 md:py-2 rounded-lg text-xs md:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all relative ${activeView === 'NOTICES' ? 'bg-primary-500 text-dark-950 shadow-lg shadow-primary-500/20' : 'text-slate-400 hover:text-white'}`}>
-                            <Bell size={14} /> Notices
-                            {unreadNoticesCount > 0 && <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] px-1.5 py-0.5 rounded-full border-2 border-dark-900 font-black">{unreadNoticesCount}</span>}
-                        </button>
-                        {(userRole === 'SELLER' || userRole === 'ADMIN' || userRole === 'SUPERUSER') && (
-                            <button onClick={() => setActiveView('SETTINGS')} className={`px-3 py-1.5 md:px-4 md:py-2 rounded-lg text-xs md:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all ${activeView === 'SETTINGS' ? 'bg-primary-500 text-dark-950' : 'text-slate-400 hover:text-white'}`}>
-                                <Store size={14} /> Settings
-                            </button>
-                        )}
-                        
-                        {/* Mobile Localized Grid Switcher Icon */}
-                        <button 
-                            onClick={() => setShowGridModal(true)} 
-                            className="lg:hidden sticky right-0 bg-dark-900/95 backdrop-blur-md px-3.5 rounded-lg text-slate-400 hover:text-white transition-all border-l border-white/10 flex items-center justify-center shrink-0 z-10"
-                            title="Grid Switcher"
-                        >
-                            <LayoutGrid size={16} className="text-primary-400 animate-pulse-slow" />
-                        </button>
-                    </div>
-
-                    <div className="flex gap-2 shrink-0">
-                        {canSeeAdminStuff && (
-                            <a href="/seller/pos" className="flex-1 sm:flex-none bg-primary-500 hover:bg-primary-400 text-dark-950 font-bold px-4 h-10 rounded-xl flex items-center justify-center gap-2 text-sm shrink-0">
-                                <ListOrdered size={18} /> Launch POS
-                            </a>
-                        )}
-                        <button onClick={() => fetchDashboard()} className="w-10 h-10 bg-white/5 hover:bg-white/10 rounded-xl transition-colors text-slate-400 flex items-center justify-center shrink-0">
-                            <Clock size={18} />
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            {/* Floating Bulk Actions Bar */}
+            <SellerNavigation
+                items={viewOptions}
+                activeView={activeView}
+                onSelect={setActiveView}
+                storeDetails={storeDetails}
+                userProfile={userProfile}
+                wsConnected={wsConnected} orderSyncFailed={orderSyncFailed}
+                canLaunchPos={canSeeAdminStuff}
+                onRefresh={refreshDashboard}
+            >
+            {userRole === 'SELLER' && activeView === 'KITCHEN' && <BillingReminder onOpen={() => setActiveView('BILLING')} />}
             <AnimatePresence>
-                {selectedOrders.length > 0 && (
-                    <motion.div 
-                        initial={{ y: 100, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 100, opacity: 0 }}
-                        className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[90] bg-dark-900/90 backdrop-blur-xl border border-primary-500/30 rounded-3xl p-4 shadow-2xl flex items-center gap-6"
+                {activeView !== 'KITCHEN' && selectedOrders.length > 0 && (
+                    <Motion.div
+                        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                        className="seller-section seller-selection"
+                        aria-label="Selected order actions"
                     >
-                        <div className="flex flex-col">
-                            <span className="text-[10px] font-black uppercase text-primary-500 tracking-widest">Bulk Actions</span>
-                            <span className="text-white font-bold text-sm">{selectedOrders.length} orders selected</span>
-                        </div>
-                        <div className="h-8 w-px bg-white/10"></div>
-                        <div className="flex gap-2">
-                            {activeView === 'KITCHEN' && storeDetails?.store_type !== 'SHOP' && (
-                                <>
-                                    <button onClick={() => handleBulkAdvance('PREPARING')} className="px-4 py-2 bg-dark-800 hover:bg-dark-700 text-white rounded-xl text-xs font-bold transition-all">Start Prep</button>
-                                    <button onClick={() => handleBulkAdvance('READY')} className="px-4 py-2 bg-primary-500 hover:bg-primary-400 text-dark-900 rounded-xl text-xs font-bold transition-all">Mark Ready</button>
-                                </>
-                            )}
-                            {activeView === 'KITCHEN' && storeDetails?.store_type === 'SHOP' && (
-                                <button onClick={() => handleBulkAdvance('READY')} className="px-4 py-2 bg-primary-500 hover:bg-primary-400 text-dark-900 rounded-xl text-xs font-bold transition-all">Mark Ready</button>
-                            )}
+                        <strong role="status">{selectedOrders.length} selected</strong>
+                        <div className="flex flex-wrap items-center justify-end gap-2">
                             {activeView === 'DELIVERY' && (
-                                <button onClick={() => handleBulkAdvance('OUT_FOR_DELIVERY')} className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-bold transition-all">Dispatch All</button>
+                                <button type="button" onClick={() => handleBulkAdvance('OUT_FOR_DELIVERY')} className="seller-action">Dispatch all</button>
                             )}
-                            {activeView === 'KITCHEN' && (
-                                <button onClick={() => handleBulkAdvance('COMPLETED')} className="px-4 py-2 bg-green-600 hover:bg-green-500 text-white rounded-xl text-xs font-bold transition-all">Complete All</button>
-                            )}
-                            <button onClick={() => setSelectedOrders([])} className="p-2 text-slate-400 hover:text-white transition-colors"><X size={20} /></button>
+                            <button type="button" aria-label="Clear selected orders" onClick={() => setSelectedOrders([])} className="seller-secondary px-2.5"><X size={18} /></button>
                         </div>
-                    </motion.div>
+                    </Motion.div>
                 )}
             </AnimatePresence>
 
             {activeView === 'KITCHEN' && canSeeKitchen && (
-                <div className="flex flex-col gap-6 flex-grow animate-fadeIn">
-                    {/* Operational Status Controls Bar */}
-                    {storeDetails && (
-                        <div className="glass-dark border border-white/5 rounded-2xl md:rounded-3xl p-4 md:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                            <div className="flex flex-col gap-1">
-                                <h3 className="text-base md:text-lg font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                                    <Store size={18} className="text-primary-400" /> Store Operations Panel
-                                </h3>
-                                <p className="text-xs text-slate-400 leading-normal">
-                                    Manage your shop's open status, current prep queue, and customer working hours in real-time.
-                                </p>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
-                                {/* Open/Closed Toggle */}
-                                <button
-                                    onClick={async () => {
-                                        const toastId = toast.loading(storeDetails.is_open ? 'Closing store...' : 'Opening store...');
-                                        try {
-                                            const res = await apiClient.patch(`/stores/${storeDetails.id}/toggle_status/`);
-                                            setStoreDetails(prev => ({ ...prev, is_open: res.data.is_open }));
-                                            toast.success(res.data.is_open ? 'Store is now OPEN!' : 'Store is now CLOSED.', { id: toastId });
-                                        } catch (err) {
-                                            toast.error('Failed to change store status.', { id: toastId });
-                                        }
-                                    }}
-                                    className={`px-4 py-2.5 rounded-xl font-bold text-xs md:text-sm flex items-center gap-2 transition-all cursor-pointer ${
-                                        storeDetails.is_open 
-                                            ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20 shadow-lg shadow-emerald-500/5' 
-                                            : 'bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500/20 shadow-lg shadow-red-500/5'
-                                    }`}
-                                >
-                                    <span className={`w-2 h-2 rounded-full ${storeDetails.is_open ? 'bg-emerald-500 animate-pulse' : 'bg-red-500'}`}></span>
-                                    {storeDetails.is_open ? 'Status: OPEN' : 'Status: CLOSED'}
-                                </button>
-
-                                {/* Pause Kitchen Toggle */}
-                                {storeDetails?.store_type !== 'SHOP' && (
-                                    <button
-                                        onClick={async () => {
-                                            const toastId = toast.loading(storeDetails.kitchen_settings?.is_kitchen_paused ? 'Resuming kitchen...' : 'Pausing kitchen...');
-                                            try {
-                                                const res = await apiClient.patch(`/stores/${storeDetails.id}/toggle_kitchen_pause/`);
-                                                setStoreDetails(prev => ({
-                                                    ...prev,
-                                                    kitchen_settings: {
-                                                        ...prev.kitchen_settings,
-                                                        is_kitchen_paused: res.data.paused
-                                                    }
-                                                }));
-                                                toast.success(res.data.paused ? 'Kitchen PAUSED!' : 'Kitchen ACTIVE.', { id: toastId });
-                                            } catch (err) {
-                                                toast.error('Failed to toggle kitchen pause.', { id: toastId });
-                                            }
-                                        }}
-                                        className={`px-4 py-2.5 rounded-xl font-bold text-xs md:text-sm flex items-center gap-2 transition-all cursor-pointer ${
-                                            storeDetails.kitchen_settings?.is_kitchen_paused 
-                                                ? 'bg-orange-500/10 border border-orange-500/30 text-orange-400 hover:bg-orange-500/20' 
-                                                : 'bg-primary-500/10 border border-primary-500/30 text-primary-400 hover:bg-primary-500/20'
-                                        }`}
-                                    >
-                                        <Clock size={14} />
-                                        {storeDetails.kitchen_settings?.is_kitchen_paused ? 'Kitchen: PAUSED' : 'Kitchen: ACTIVE'}
-                                    </button>
-                                )}
-                            </div>
-                        </div>
+                <SellerKitchen
+                    manager={canSeeAdminStuff}
+                    store={storeDetails}
+                    isShop={isShop}
+                    loading={loading}
+                    syncFailed={orderSyncFailed}
+                    onRetry={retryDashboard}
+                    reservations={reservationOrders}
+                    queued={queuedOrders}
+                    preparing={preparingOrders}
+                    ready={readyForKitchen}
+                    scheduled={upcomingScheduledOrders}
+                    selectedCount={selectedOrders.length}
+                    onClearSelection={() => setSelectedOrders([])}
+                    onBulkAdvance={handleBulkAdvance}
+                    onToggleStore={async () => {
+                        const toastId = toast.loading(storeDetails.is_open ? 'Closing store...' : 'Opening store...');
+                        try {
+                            const res = await apiClient.patch(`/stores/${storeDetails.id}/toggle_status/`);
+                            setStoreDetails(prev => ({ ...prev, is_open: res.data.is_open }));
+                            toast.success(res.data.is_open ? 'Store is now OPEN!' : 'Store is now CLOSED.', { id: toastId });
+                        } catch {
+                            toast.error('Failed to change store status.', { id: toastId });
+                        }
+                    }}
+                    onToggleKitchen={async () => {
+                        const toastId = toast.loading(storeDetails.kitchen_settings?.is_kitchen_paused ? 'Resuming kitchen...' : 'Pausing kitchen...');
+                        try {
+                            const res = await apiClient.patch(`/stores/${storeDetails.id}/toggle_kitchen_pause/`);
+                            setStoreDetails(prev => ({
+                                ...prev,
+                                kitchen_settings: { ...prev.kitchen_settings, is_kitchen_paused: res.data.paused },
+                            }));
+                            toast.success(res.data.paused ? 'Kitchen PAUSED!' : 'Kitchen ACTIVE.', { id: toastId });
+                        } catch {
+                            toast.error('Failed to toggle kitchen pause.', { id: toastId });
+                        }
+                    }}
+                    onStartNow={(id) => advanceOrderState(id, isShop ? 'READY' : userRole === 'CHEF' ? 'PREPARING' : 'QUEUED')}
+                    onRespondReschedule={handleRespondReschedule}
+                    renderOrder={(order, now, canMarkItemReady) => (
+                        <OrderCard
+                            key={order.id}
+                            order={order}
+                            kitchenNow={now}
+                            markItemReadyFn={canMarkItemReady ? markItemReady : undefined}
+                            advanceOrderStateFn={advanceOrderState}
+                            userRole={userRole}
+                            isSelected={selectedOrders.includes(order.id)}
+                            onSelect={() => toggleOrderSelection(order.id)}
+                            onOpenHandoffPinModal={(id) => setHandoffPinModal({ open: true, orderId: id, pin: '', loading: false })}
+                            onOpenUpdateFeeModal={(o) => setUpdateFeeModal({ open: true, order: o, fee: o.delivery_fee || '' })}
+                            onPrint={handlePrintOrder}
+                        />
                     )}
-                    {upcomingScheduledOrders.length > 0 && (
-                        <div className="glass-dark border border-primary-500/20 bg-primary-500/5 rounded-3xl p-6 mb-2">
-                            <h3 className="text-sm font-black uppercase text-primary-400 mb-4 tracking-widest flex items-center gap-2">
-                                <Clock size={16} className="animate-pulse" /> Upcoming Scheduled Orders
-                            </h3>
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                                {upcomingScheduledOrders.map(order => (
-                                    <ScheduledOrderCard 
-                                        key={order.id} 
-                                        order={order} 
-                                        onStartNow={() => advanceOrderState(order.id, storeType === 'SHOP' ? 'READY' : 'QUEUED')}
-                                        onRespondReschedule={handleRespondReschedule}
-                                    />
-                                ))}
-                            </div>
-                        </div>
-                    )}
+                />
+            )}
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-6 flex-grow">
-                        <div className="glass-dark rounded-2xl md:rounded-3xl p-4 md:p-6 border border-primary-500/20 flex flex-col h-[500px] xl:h-auto">
-                        <div className="flex items-center gap-2 mb-4 md:mb-6 pb-3 border-b border-primary-500/10">
-                                <Calendar className="text-primary-400" size={18} />
-                                <h3 className="font-bold text-base md:text-lg text-slate-200 uppercase tracking-wider">Reservations</h3>
-                                <span className="ml-auto bg-primary-500/20 text-primary-400 px-2 py-0.5 rounded-full text-[10px] font-bold border border-primary-500/30">{reservationOrders.length}</span>
-                            </div>
-                            <div className="overflow-y-auto pr-1 space-y-3 flex-grow custom-scrollbar">
-                                {loading ? <LoadingSkeleton /> : <AnimatePresence>{reservationOrders.map(order => <OrderCard key={order.id} order={order} advanceOrderStateFn={advanceOrderState} userRole={userRole} isSelected={selectedOrders.includes(order.id)} onSelect={() => toggleOrderSelection(order.id)} onOpenHandoffPinModal={(id) => setHandoffPinModal({ open: true, orderId: id, pin: '', loading: false })} onOpenUpdateFeeModal={(o) => setUpdateFeeModal({ open: true, order: o, fee: o.delivery_fee || '' })} onPrint={handlePrintOrder} />)}</AnimatePresence>}
-                                {!loading && reservationOrders.length === 0 && <EmptyState icon={<Calendar size={40} />} text="No reserved orders" />}
-                            </div>
-                        </div>
-
-                        {storeType !== 'SHOP' && (
-                            <div className="glass-dark rounded-2xl md:rounded-3xl p-4 md:p-6 border border-white/5 flex flex-col h-[500px] xl:h-auto">
-                                <div className="flex items-center gap-2 mb-4 md:mb-6 pb-3 border-b border-white/5">
-                                    <ListOrdered className="text-slate-400" size={18} />
-                                    <h3 className="font-bold text-base md:text-lg text-slate-200 uppercase tracking-wider">Kitchen Queue</h3>
-                                    <span className="ml-auto bg-dark-800 text-slate-400 px-2 py-0.5 rounded-full text-[10px] font-bold border border-white/5">{queuedOrders.length}</span>
-                                </div>
-                                <div className="overflow-y-auto pr-1 space-y-3 flex-grow custom-scrollbar">
-                                    {loading ? <LoadingSkeleton /> : <AnimatePresence>{queuedOrders.map(order => <OrderCard key={order.id} order={order} advanceOrderStateFn={advanceOrderState} userRole={userRole} isSelected={selectedOrders.includes(order.id)} onSelect={() => toggleOrderSelection(order.id)} onOpenHandoffPinModal={(id) => setHandoffPinModal({ open: true, orderId: id, pin: '', loading: false })} onOpenUpdateFeeModal={(o) => setUpdateFeeModal({ open: true, order: o, fee: o.delivery_fee || '' })} onPrint={handlePrintOrder} />)}</AnimatePresence>}
-                                    {!loading && queuedOrders.length === 0 && <EmptyState icon={<ListOrdered size={40} />} text="Queue is empty" />}
-                                </div>
-                            </div>
-                        )}
-                        <div className="bg-gradient-to-b from-dark-900/80 to-dark-800/40 backdrop-blur-xl rounded-2xl md:rounded-3xl p-4 md:p-6 border border-primary-500/20 shadow-2xl flex flex-col h-[500px] xl:h-auto relative overflow-hidden">
-                            <div className="flex items-center gap-2 mb-4 md:mb-6 pb-3 border-b border-primary-500/10 z-10">
-                                <ChefHat className="text-primary-500 animate-pulse" size={18} />
-                                <h3 className="font-bold text-base md:text-lg text-white uppercase tracking-wider">Preparing</h3>
-                                <span className="ml-auto bg-primary-500/20 text-primary-400 px-2 py-0.5 rounded-full text-[10px] font-bold border border-primary-500/30">{preparingOrders.length}</span>
-                            </div>
-                            <div className="overflow-y-auto pr-1 space-y-3 flex-grow z-10 custom-scrollbar">
-                                {loading ? <LoadingSkeleton /> : <AnimatePresence>{preparingOrders.map(order => <OrderCard key={order.id} order={order} markItemReadyFn={markItemReady} advanceOrderStateFn={advanceOrderState} userRole={userRole} isSelected={selectedOrders.includes(order.id)} onSelect={() => toggleOrderSelection(order.id)} onOpenHandoffPinModal={(id) => setHandoffPinModal({ open: true, orderId: id, pin: '', loading: false })} onOpenUpdateFeeModal={(o) => setUpdateFeeModal({ open: true, order: o, fee: o.delivery_fee || '' })} onPrint={handlePrintOrder} />)}</AnimatePresence>}
-                                {!loading && preparingOrders.length === 0 && <EmptyState active icon={<Utensils size={40} />} text="Kitchen is waiting" />}
-                            </div>
-                        </div>
-                        {/* DISPATCH COLUMN for non-delivery items */}
-                        <div className="glass-dark rounded-2xl md:rounded-3xl p-4 md:p-6 border border-white/5 flex flex-col h-[500px] xl:h-auto">
-                            <div className="flex items-center gap-2 mb-4 md:mb-6 pb-3 border-b border-white/5">
-                                <CheckCircle2 className="text-green-500" size={18} />
-                                <h3 className="font-bold text-base md:text-lg text-white uppercase tracking-wider">Ready to Dispatch</h3>
-                                <span className="ml-auto bg-dark-800 text-slate-400 px-2 py-0.5 rounded-full text-[10px] font-bold border border-white/5">{readyForKitchen.length}</span>
-                            </div>
-                            <div className="overflow-y-auto pr-1 space-y-3 flex-grow custom-scrollbar">
-                                {loading ? <LoadingSkeleton /> : <AnimatePresence>{readyForKitchen.map(order => <OrderCard key={order.id} order={order} advanceOrderStateFn={advanceOrderState} userRole={userRole} isSelected={selectedOrders.includes(order.id)} onSelect={() => toggleOrderSelection(order.id)} onOpenHandoffPinModal={(id) => setHandoffPinModal({ open: true, orderId: id, pin: '', loading: false })} onOpenUpdateFeeModal={(o) => setUpdateFeeModal({ open: true, order: o, fee: o.delivery_fee || '' })} onPrint={handlePrintOrder} />)}</AnimatePresence>}
-                                {!loading && readyForKitchen.length === 0 && <EmptyState icon={<CheckCircle2 size={40} />} text="No items to dispatch" />}
-                            </div>
-                        </div>
-                    </div>
-                    {/* Pagination not needed in command centre to prevent order visibility issues */}
+            {orderSyncFailed && ['ACCOUNTING', 'DELIVERY'].includes(activeView) && (
+                <div role="alert" className="kitchen-sync-error">
+                    <span>{orders.length ? 'Orders may be out of date.' : 'Could not load orders.'}</span>
+                    <button type="button" className="kitchen-button" onClick={retryDashboard}>Retry</button>
                 </div>
             )}
 
+            <div className={`seller-section${selectedOrders.length > 0 && activeView !== 'KITCHEN' ? ' seller-section-selected' : ''}`}>
             {activeView === 'ACCOUNTING' && canSeeAccounting && (
-                <div className="glass-dark rounded-3xl p-6 border border-indigo-500/20 flex flex-col min-h-[400px]">
-                    <div className="flex items-center gap-2 mb-6 pb-4 border-b border-indigo-500/10">
-                        <CreditCard className="text-indigo-400" />
-                        <h3 className="font-bold text-lg text-slate-200 tracking-wide">VERIFY PAYMENT</h3>
-                        <span className="ml-auto bg-indigo-500/20 text-indigo-400 px-3 py-1 rounded-full text-xs font-bold border border-indigo-500/30">{awaitingPaymentOrders.length}</span>
+                <div className="seller-panel">
+                    <div className="seller-section-heading">
+                        <CreditCard size={19} aria-hidden="true" />
+                        <h3 className="text-lg font-semibold">Verify payments</h3>
+                        <span className="seller-status ml-auto" data-tone="warning">{awaitingPaymentOrders.length}</span>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <div className="seller-card-grid">
                         {loading ? <LoadingSkeleton /> : <AnimatePresence>{awaitingPaymentOrders.map(order => <OrderCard key={order.id} order={order} onVerifyPayment={() => setVerifyModal({ open: true, order, fee: '' })} userRole={userRole} isSelected={selectedOrders.includes(order.id)} onSelect={() => toggleOrderSelection(order.id)} onOpenHandoffPinModal={(id) => setHandoffPinModal({ open: true, orderId: id, pin: '', loading: false })} onOpenUpdateFeeModal={(o) => setUpdateFeeModal({ open: true, order: o, fee: o.delivery_fee || '' })} onPrint={handlePrintOrder} />)}</AnimatePresence>}
-                        {!loading && awaitingPaymentOrders.length === 0 && <div className="col-span-full"><EmptyState icon={<CreditCard size={48} />} text="No pending payments" /></div>}
+                        {!loading && !orderSyncFailed && awaitingPaymentOrders.length === 0 && <div className="col-span-full"><EmptyState icon={<CreditCard size={48} />} text="No pending payments" /></div>}
                     </div>
                 </div>
             )}
 
             {activeView === 'DELIVERY' && canSeeDelivery && (
-                <div className="flex flex-col gap-6 w-full animate-fadeIn">
+                <div className="grid gap-4 lg:gap-6">
                     {/* Locked Order / Policy Warning Banner */}
                     {lockedOrders.length > 0 && (
-                        <div className="bg-red-500/10 border border-red-500/30 rounded-3xl p-6 flex flex-col md:flex-row items-start md:items-center gap-5 shadow-[0_0_35px_rgba(239,68,68,0.15)] relative overflow-hidden">
-                            <div className="absolute inset-0 bg-gradient-to-br from-red-500/[0.03] to-transparent"></div>
-                            <div className="w-12 h-12 rounded-full bg-red-500/20 flex items-center justify-center text-red-400 shrink-0 border border-red-500/30 relative z-10">
+                        <div className="seller-alert flex flex-col items-start gap-4 md:flex-row md:items-center" data-tone="error" role="alert">
+                            <div className="shrink-0">
                                 <AlertTriangle size={24} />
                             </div>
                             <div className="flex-grow text-left relative z-10">
-                                <h4 className="text-lg font-bold text-white mb-1">Security Alert: {lockedOrders.length} Locked Order{lockedOrders.length > 1 ? 's' : ''} Detected</h4>
-                                <p className="text-xs text-slate-300 leading-relaxed">
-                                    Orders have been locked due to excessive failed PIN verification attempts. This has been flagged as suspicious to the admin panel. 
-                                    <span className="text-red-400 font-bold flex items-center gap-1.5 mt-1">
+                                <h4 className="text-lg font-bold text-ui-text mb-1">Security Alert: {lockedOrders.length} Locked Order{lockedOrders.length > 1 ? 's' : ''} Detected</h4>
+                                <p className="text-xs text-ui-muted leading-relaxed">
+                                    Orders have been locked due to excessive failed PIN verification attempts. This has been flagged as suspicious to the admin panel.
+                                    <span className="text-ui-error-text font-bold flex items-center gap-1.5 mt-1">
                                         <AlertTriangle size={12} className="shrink-0" /> WARNING: {supportConfig.policy_warning}
                                     </span>
                                 </p>
                             </div>
                             <div className="shrink-0 flex gap-2 w-full md:w-auto relative z-10">
-                                <button 
+                                <button
                                     onClick={() => {
                                         setHandoffPinModal({ open: true, orderId: lockedOrders[0].id, pin: '', loading: false });
                                     }}
-                                    className="w-full md:w-auto bg-red-500 hover:bg-red-400 text-dark-950 font-bold px-6 py-3 rounded-2xl transition-all shadow-lg active:scale-95 text-xs font-black uppercase tracking-wider"
+                                    className="seller-action w-full md:w-auto"
                                 >
                                     Resolve Lock
                                 </button>
@@ -1282,27 +1061,27 @@ export default function SellerDashboard() {
                         </div>
                     )}
 
-                    <div className="flex flex-col xl:flex-row gap-6 flex-grow overflow-x-auto pb-4 custom-scrollbar">
-                        <div className="glass-dark rounded-3xl p-6 border border-green-500/20 flex flex-col min-w-[300px] xl:min-w-[320px] flex-1 min-h-[400px]">
-                            <div className="flex items-center gap-2 mb-6 pb-4 border-b border-green-500/10">
-                                <CheckCircle2 className="text-green-500" />
-                                <h3 className="font-bold text-lg text-white tracking-wide">READY FOR PICKUP/DELIVERY</h3>
-                                <span className="ml-auto bg-green-500/20 text-green-400 px-3 py-1 rounded-full text-xs font-bold border border-green-500/30">{readyForDelivery.length}</span>
+                    <div className="grid min-w-0 gap-4 xl:grid-cols-2 xl:gap-6">
+                        <div className="seller-panel">
+                            <div className="seller-section-heading">
+                                <CheckCircle2 size={19} aria-hidden="true" />
+                                <h3 className="text-lg font-semibold">Ready for dispatch</h3>
+                                <span className="seller-status ml-auto" data-tone="success">{readyForDelivery.length}</span>
                             </div>
-                            <div className="overflow-y-auto pr-2 space-y-4 flex-grow">
+                            <div className="grid gap-3">
                                 {loading ? <LoadingSkeleton /> : <AnimatePresence>{readyForDelivery.map(order => <OrderCard key={order.id} order={order} advanceOrderStateFn={advanceOrderState} userRole={userRole} isSelected={selectedOrders.includes(order.id)} onSelect={() => toggleOrderSelection(order.id)} onOpenHandoffPinModal={(id) => setHandoffPinModal({ open: true, orderId: id, pin: '', loading: false })} onOpenUpdateFeeModal={(o) => setUpdateFeeModal({ open: true, order: o, fee: o.delivery_fee || '' })} onPrint={handlePrintOrder} />)}</AnimatePresence>}
-                                {!loading && readyForDelivery.length === 0 && <EmptyState icon={<CheckCircle2 size={48} />} text="No orders awaiting dispatch" />}
+                                {!loading && !orderSyncFailed && readyForDelivery.length === 0 && <EmptyState icon={<CheckCircle2 size={48} />} text="No orders awaiting dispatch" />}
                             </div>
                         </div>
-                        <div className="glass-dark rounded-3xl p-6 border border-purple-500/20 flex flex-col min-w-[300px] xl:min-w-[320px] flex-1 min-h-[400px]">
-                            <div className="flex items-center gap-2 mb-6 pb-4 border-b border-purple-500/10">
-                                <Truck className="text-purple-500" />
-                                <h3 className="font-bold text-lg text-white tracking-wide">OUT FOR DELIVERY</h3>
-                                <span className="ml-auto bg-purple-500/20 text-purple-400 px-3 py-1 rounded-full text-xs font-bold border border-purple-500/30">{outForDeliveryOrders.length}</span>
+                        <div className="seller-panel">
+                            <div className="seller-section-heading">
+                                <Truck size={19} aria-hidden="true" />
+                                <h3 className="text-lg font-semibold">Out for delivery</h3>
+                                <span className="seller-status ml-auto" data-tone="info">{outForDeliveryOrders.length}</span>
                             </div>
-                            <div className="overflow-y-auto pr-2 space-y-4 flex-grow">
+                            <div className="grid gap-3">
                                 {loading ? <LoadingSkeleton /> : <AnimatePresence>{outForDeliveryOrders.map(order => <OrderCard key={order.id} order={order} advanceOrderStateFn={advanceOrderState} userRole={userRole} isSelected={selectedOrders.includes(order.id)} onSelect={() => toggleOrderSelection(order.id)} onOpenHandoffPinModal={(id) => setHandoffPinModal({ open: true, orderId: id, pin: '', loading: false })} onOpenUpdateFeeModal={(o) => setUpdateFeeModal({ open: true, order: o, fee: o.delivery_fee || '' })} onPrint={handlePrintOrder} />)}</AnimatePresence>}
-                                {!loading && outForDeliveryOrders.length === 0 && <EmptyState icon={<Truck size={48} />} text="No active deliveries" />}
+                                {!loading && !orderSyncFailed && outForDeliveryOrders.length === 0 && <EmptyState icon={<Truck size={48} />} text="No active deliveries" />}
                             </div>
                         </div>
                     </div>
@@ -1310,36 +1089,36 @@ export default function SellerDashboard() {
             )}
 
             {activeView === 'BILLING' && canSeeAdminStuff && (
-                <div className="glass-dark border border-white/5 rounded-3xl p-6 max-w-6xl mx-auto w-full space-y-8 animate-fadeIn">
-                    <div className="flex justify-between items-center pb-4 border-b border-white/5">
+                <div className="seller-billing space-y-4 lg:space-y-6">
+                    {userRole === 'SELLER' ? <SellerBilling /> : <>
+                    
+                    <div className="seller-panel flex flex-wrap items-center justify-between gap-3">
                         <div>
-                            <h2 className="text-2xl font-bold text-white flex items-center gap-2">
-                                <CreditCard className="text-primary-400" /> Platform Billing & Commissions
+                            <h2 className="text-2xl font-bold text-ui-text flex items-center gap-2">
+                                <CreditCard className="text-ui-muted shrink-0" aria-hidden="true" /> Billing &amp; commissions
                             </h2>
-                            <p className="text-xs text-slate-400 mt-1">Manage your platform fees, invoices, and payment confirmations.</p>
                         </div>
-                        <button onClick={fetchBillingData} className="p-2 bg-white/5 hover:bg-white/10 rounded-xl text-slate-400 hover:text-white transition-colors">
+                        <button aria-label="Refresh billing" onClick={fetchBillingData} className="p-2 bg-ui-inset hover:bg-ui-inset rounded-xl text-ui-muted hover:text-ui-text transition-colors">
                             <RefreshCw size={16} />
                         </button>
                     </div>
 
                     {/* KPI Balances Overview */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
+                    <div className="seller-kpi-grid">
                         {currentMonthPreview && (
-                            <div className="relative overflow-hidden bg-gradient-to-br from-primary-500/10 via-slate-900/60 to-dark-900 border border-primary-500/20 rounded-2xl p-6 flex flex-col justify-between group shadow-xl text-left">
-                                <div className="absolute top-0 right-0 w-24 h-24 bg-primary-500/10 rounded-full blur-2xl pointer-events-none group-hover:scale-125 transition-transform duration-500"></div>
-                                <span className="text-[10px] font-black uppercase text-primary-400 tracking-wider">This Month So Far</span>
+                            <div className="seller-kpi" data-tone="info">
+                                <span className="text-xs font-semibold uppercase text-ui-text tracking-wider">This month</span>
                                 <div className="mt-2 flex flex-col">
-                                    <span className="text-2xl font-black text-white font-mono leading-none">
+                                    <span className="text-2xl font-semibold text-ui-text font-mono leading-none">
                                         {formatPrice(currentMonthPreview.accrued_commission)}
                                     </span>
-                                    <span className="text-[10px] text-slate-300 font-bold mt-1.5 uppercase tracking-widest font-mono">
-                                        {currentMonthPreview.order_count} Meals Served
+                                    <span className="text-xs text-ui-muted font-bold mt-1.5 uppercase tracking-widest font-mono">
+                                        {currentMonthPreview.order_count} orders
                                     </span>
                                 </div>
-                                <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-3">
+                                <div className="mt-4 flex items-center justify-between border-t border-ui-border pt-3">
                                     <div className="flex flex-col">
-                                        <span className="text-[8px] font-black text-slate-500 uppercase tracking-widest leading-none">Billing Cycle</span>
+                                        <span className="text-xs font-semibold text-ui-muted uppercase tracking-widest leading-none">Billing Cycle</span>
                                         {(() => {
                                             const currentYear = new Date().getFullYear();
                                             const currentMonth = new Date().getMonth() + 1;
@@ -1350,74 +1129,74 @@ export default function SellerDashboard() {
                                                 daysRemaining = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
                                             }
                                             return (
-                                                <span className="text-[10px] text-slate-300 font-bold mt-0.5">{daysRemaining} days left</span>
+                                                <span className="text-xs text-ui-muted font-bold mt-0.5">{daysRemaining} days left</span>
                                             );
                                         })()}
                                     </div>
-                                    <div className="w-8 h-8 rounded-full bg-primary-500/10 border border-primary-500/20 flex items-center justify-center text-primary-400">
-                                        <Clock size={14} className="animate-spin-slow" />
+                                    <div className="w-8 h-8 rounded-full bg-ui-inset border border-ui-border flex items-center justify-center text-ui-text">
+                                        <Clock size={14} />
                                     </div>
                                 </div>
                             </div>
                         )}
 
-                        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between text-left">
-                            <span className="text-xs font-black uppercase text-slate-500 tracking-wider">Outstanding Dues</span>
-                            <span className="text-2xl font-black text-white mt-2 font-mono">
+                        <div className="seller-kpi" data-tone="warning">
+                            <span className="text-xs font-semibold uppercase text-ui-muted tracking-wider">Outstanding</span>
+                            <span className="text-2xl font-semibold text-ui-text mt-2 font-mono">
                                 {formatPrice(
                                     invoices
                                         .filter(inv => ['UNPAID', 'OVERDUE'].includes(inv.status))
                                         .reduce((sum, inv) => sum + parseFloat(inv.total_commission), 0)
                                 )}
                             </span>
-                            <span className="text-[10px] text-slate-400 mt-1">Sum of unpaid & overdue invoices</span>
+                            <span className="text-xs text-ui-muted mt-1">Unpaid and overdue invoices on this page</span>
                         </div>
 
-                        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between text-left">
-                            <span className="text-xs font-black uppercase text-slate-500 tracking-wider">Total Commission Paid</span>
-                            <span className="text-2xl font-black text-slate-300 mt-2 font-mono">
+                        <div className="seller-kpi" data-tone="success">
+                            <span className="text-xs font-semibold uppercase text-ui-muted tracking-wider">Commission paid</span>
+                            <span className="text-2xl font-semibold text-ui-muted mt-2 font-mono">
                                 {formatPrice(
                                     invoices
                                         .filter(inv => inv.status === 'PAID')
                                         .reduce((sum, inv) => sum + parseFloat(inv.total_commission), 0)
                                 )}
                             </span>
-                            <span className="text-[10px] text-slate-400 mt-1">Accrued platform fee verified by admin</span>
+                            <span className="text-xs text-ui-muted mt-1">Paid invoices on this page</span>
                         </div>
 
-                        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between text-left">
-                            <span className="text-xs font-black uppercase text-slate-500 tracking-wider">Platform Order Volume</span>
-                            <span className="text-2xl font-black text-slate-300 mt-2 font-mono">
+                        <div className="seller-kpi" data-tone="info">
+                            <span className="text-xs font-semibold uppercase text-ui-muted tracking-wider">Invoiced order volume</span>
+                            <span className="text-2xl font-semibold text-ui-muted mt-2 font-mono">
                                 {formatPrice(
                                     invoices.reduce((sum, inv) => sum + parseFloat(inv.total_order_amount), 0)
                                 )}
                             </span>
-                            <span className="text-[10px] text-slate-400 mt-1">Historical total of invoiced order amounts</span>
+                            <span className="text-xs text-ui-muted mt-1">Order amounts from invoices on this page</span>
                         </div>
                     </div>
 
                     {/* Timeline Invoice List */}
-                    <div className="bg-dark-900 border border-white/10 rounded-3xl p-6">
-                        <h3 className="text-lg font-bold text-white mb-6">Statement Timeline</h3>
-                        
-                        <div className="relative border-l border-white/10 pl-6 ml-4 space-y-8 text-left">
+                    <div className="seller-panel">
+                        <h3 className="text-lg font-bold text-ui-text mb-6">Statements</h3>
+
+                        <div className="seller-timeline">
                             {/* Upcoming Projected Statement */}
                             {currentMonthPreview && (
                                 <div className="relative group">
                                     {/* Timeline Node */}
-                                    <div className="absolute -left-[31px] top-1.5 w-4 h-4 rounded-full bg-dark-900 border-2 border-dashed border-primary-500 flex items-center justify-center">
-                                        <div className="w-1.5 h-1.5 rounded-full bg-primary-500 animate-ping"></div>
+                                    <div className="absolute -left-[31px] top-1.5 w-4 h-4 rounded-full bg-ui-panel border-2 border-dashed border-ui-info-border flex items-center justify-center">
+                                        <div className="w-1.5 h-1.5 rounded-full bg-ui-info-text"></div>
                                     </div>
-                                    
-                                    <div className="glass-dark border border-white/5 hover:border-primary-500/20 rounded-2xl p-5 transition-all duration-300">
+
+                                    <div className="seller-timeline-entry transition-all duration-300">
                                         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                                             <div>
-                                                <span className="text-[10px] font-black uppercase text-primary-400 tracking-wider">Upcoming Statement</span>
+                                                <span className="text-xs font-semibold uppercase text-ui-text tracking-wider">Upcoming Statement</span>
                                                 {(() => {
                                                     const currentYear = new Date().getFullYear();
                                                     const currentMonth = new Date().getMonth() + 1;
                                                     const exactDue = storeDetails?.created_at ? calculateExactDueDate(storeDetails.created_at, currentYear, currentMonth) : null;
-                                                    
+
                                                     let billingPeriodText = currentMonthPreview.month;
                                                     if (exactDue && storeDetails?.created_at) {
                                                         const exactStart = new Date(exactDue);
@@ -1425,37 +1204,37 @@ export default function SellerDashboard() {
                                                         const opt = { month: 'short', day: 'numeric', year: 'numeric' };
                                                         billingPeriodText = `${exactStart.toLocaleDateString(undefined, opt)} – ${exactDue.toLocaleDateString(undefined, opt)}`;
                                                     }
-                                                    
+
                                                     return (
                                                         <>
-                                                            <h4 className="text-lg font-bold text-white mt-1">{billingPeriodText}</h4>
-                                                            <p className="text-xs text-slate-500 mt-0.5">
-                                                                Accruing platform fee — due on: {exactDue ? exactDue.toLocaleString() : "the 15th of next month."}
+                                                            <h4 className="text-lg font-bold text-ui-text mt-1">{billingPeriodText}</h4>
+                                                            <p className="text-xs text-ui-muted mt-0.5">
+                                                                Due {exactDue ? exactDue.toLocaleString() : "the 15th of next month"}
                                                             </p>
                                                         </>
                                                     );
                                                 })()}
                                             </div>
-                                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-primary-500/10 text-primary-400 border border-primary-500/20">
-                                                <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse"></span>
+                                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-ui-inset text-ui-text border border-ui-border">
+                                                <span className="w-1.5 h-1.5 rounded-full bg-current"></span>
                                                 ACCRUING
                                             </span>
                                         </div>
-                                        
-                                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6 pt-4 border-t border-white/5">
+
+                                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6 pt-4 border-t border-ui-border">
                                             <div>
-                                                <span className="block text-[9px] font-black text-slate-500 uppercase tracking-widest">Accrued Orders</span>
-                                                <span className="block text-base font-bold text-slate-300 mt-1 font-mono">{currentMonthPreview.order_count}</span>
+                                                <span className="block text-xs font-semibold text-ui-muted uppercase tracking-widest">Accrued Orders</span>
+                                                <span className="block text-base font-bold text-ui-muted mt-1 font-mono">{currentMonthPreview.order_count}</span>
                                             </div>
                                             <div>
-                                                <span className="block text-[9px] font-black text-slate-500 uppercase tracking-widest">Est. Gross Sales</span>
-                                                <span className="block text-base font-bold text-slate-300 mt-1 font-mono">
+                                                <span className="block text-xs font-semibold text-ui-muted uppercase tracking-widest">Est. Gross Sales</span>
+                                                <span className="block text-base font-bold text-ui-muted mt-1 font-mono">
                                                     {formatPrice(currentMonthPreview.accrued_commission / (storeDetails?.store_type === 'RESTAURANT' ? 0.07 : 0.02))}
                                                 </span>
                                             </div>
                                             <div>
-                                                <span className="block text-[9px] font-black text-slate-500 uppercase tracking-widest">Commission ({storeDetails?.store_type === 'RESTAURANT' ? '7%' : '2%'})</span>
-                                                <span className="block text-base font-black text-primary-400 mt-1 font-mono">
+                                                <span className="block text-xs font-semibold text-ui-muted uppercase tracking-widest">Commission ({storeDetails?.store_type === 'RESTAURANT' ? '7%' : '2%'})</span>
+                                                <span className="block text-base font-semibold text-ui-text mt-1 font-mono">
                                                     {formatPrice(currentMonthPreview.accrued_commission)}
                                                 </span>
                                             </div>
@@ -1468,88 +1247,86 @@ export default function SellerDashboard() {
                             {invoices.map((inv) => {
                                 const invoiceDateStr = new Date(inv.year, inv.month - 1).toLocaleString('default', { month: 'long', year: 'numeric' });
                                 const isUnpaid = ['UNPAID', 'OVERDUE'].includes(inv.status);
-                                
+
                                 return (
                                     <div key={inv.id} className="relative group">
                                         {/* Timeline Node Icon */}
-                                        <div className={`absolute -left-[33px] top-1 w-5 h-5 rounded-full bg-dark-900 border-2 flex items-center justify-center z-10 transition-all ${
-                                            inv.status === 'PAID' ? 'border-green-500 text-green-500' :
-                                            inv.status === 'PENDING_REVIEW' ? 'border-yellow-500 text-yellow-500' :
-                                            inv.status === 'OVERDUE' ? 'border-red-500 text-red-500' :
-                                            'border-slate-500 text-slate-500'
-                                        }`}>
-                                            {inv.status === 'PAID' ? <CheckCircle2 size={12} /> : 
-                                             inv.status === 'PENDING_REVIEW' ? <Clock size={12} className="animate-spin-slow" /> : 
-                                             inv.status === 'OVERDUE' ? <AlertTriangle size={12} /> : 
+                                        <div className={`absolute -left-[33px] top-1 w-5 h-5 rounded-full bg-ui-panel border-2 flex items-center justify-center z-10 transition-all ${
+                                    inv.status === 'PAID' ? 'border-ui-success-border text-ui-success-text' :
+                                    inv.status === 'PENDING_REVIEW' ? 'border-ui-warning-border text-ui-warning-text' :
+                                    inv.status === 'OVERDUE' ? 'border-ui-error-border text-ui-error-text' :
+                                    'border-slate-500 text-ui-muted'
+ }`}>
+                                            {inv.status === 'PAID' ? <CheckCircle2 size={12} /> :
+                                             inv.status === 'PENDING_REVIEW' ? <Clock size={12} /> :
+                                             inv.status === 'OVERDUE' ? <AlertTriangle size={12} /> :
                                              <CreditCard size={12} />}
                                         </div>
-                                        
-                                        <div className={`glass-dark border rounded-2xl p-5 hover:border-white/20 transition-all duration-300 ${
-                                            inv.status === 'OVERDUE' ? 'border-red-500/20 bg-red-500/[0.02]' : 'border-white/5'
-                                        }`}>
+
+                                        <div className={`seller-timeline-entry transition-all duration-300 ${
+                                    inv.status === 'OVERDUE' ? 'border-ui-error-border bg-ui-error-bg/[0.02]' : 'border-ui-border'
+ }`}>
                                             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                                                 <div>
-                                                    <span className="text-[10px] font-black uppercase text-slate-500 tracking-wider">Statement Period</span>
-                                                    <h4 className="text-lg font-bold text-white mt-1">{invoiceDateStr}</h4>
+                                                    <h4 className="text-lg font-bold text-ui-text mt-1">{invoiceDateStr}</h4>
                                                     {(() => {
                                                         const exactDue = storeDetails?.created_at ? calculateExactDueDate(storeDetails.created_at, inv.year, inv.month) : null;
                                                         return (
-                                                            <p className="text-xs text-slate-400 mt-0.5">
-                                                                Due Date: {exactDue ? exactDue.toLocaleString() : new Date(inv.due_date).toLocaleDateString()}
+                                                            <p className="text-xs text-ui-muted mt-0.5">
+                                                                Due {exactDue ? exactDue.toLocaleString() : new Date(inv.due_date).toLocaleDateString()}
                                                             </p>
                                                         );
                                                     })()}
                                                 </div>
-                                                
-                                                <div className="flex items-center gap-3">
-                                                    <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                                                        inv.status === 'PAID' ? 'bg-green-500/10 text-green-400 border border-green-500/20' :
-                                                        inv.status === 'PENDING_REVIEW' ? 'bg-yellow-500/10 text-yellow-400 border border-yellow-500/20' :
-                                                        inv.status === 'OVERDUE' ? 'bg-red-500/10 text-red-400 border border-red-500/20 animate-pulse' :
-                                                        'bg-slate-500/10 text-slate-400 border border-white/5'
-                                                    }`}>
+
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider ${
+                                    inv.status === 'PAID' ? 'bg-ui-success-bg text-ui-success-text border border-ui-success-border' :
+                                    inv.status === 'PENDING_REVIEW' ? 'bg-ui-warning-bg text-ui-warning-text border border-ui-warning-border' :
+                                    inv.status === 'OVERDUE' ? 'bg-ui-error-bg text-ui-error-text border border-ui-error-border ' :
+                                    'bg-slate-500/10 text-ui-muted border border-ui-border'
+ }`}>
                                                         <span className="w-1.5 h-1.5 rounded-full bg-current"></span>
                                                         {inv.status === 'PAID' ? 'PAID' :
                                                          inv.status === 'PENDING_REVIEW' ? 'PENDING REVIEW' :
                                                          inv.status === 'OVERDUE' ? 'OVERDUE' :
                                                          'UNPAID'}
                                                     </span>
-                                                    
+
                                                     {isUnpaid && (
                                                         <button
                                                             onClick={() => {
                                                                 setShowPaymentModal({ open: true, invoice: inv });
-                                                                setPaymentForm({ amount: inv.total_commission, transactionId: '', receiptScreenshot: null });
                                                             }}
-                                                            className="bg-primary-500 hover:bg-primary-400 text-dark-950 text-xs font-black uppercase px-3 py-2 rounded-xl transition-all shadow-lg active:scale-95 cursor-pointer shrink-0"
+                                                            className="bg-ui-primary hover:opacity-85 text-ui-on-primary text-sm font-semibold px-3 py-2 min-h-11 rounded-xl transition-all active:scale-95 cursor-pointer"
                                                         >
-                                                            Pay Invoice
+                                                            Pay invoice
                                                         </button>
                                                     )}
                                                 </div>
                                             </div>
-                                            
-                                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6 pt-4 border-t border-white/5">
+
+                                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6 pt-4 border-t border-ui-border">
                                                 <div>
-                                                    <span className="block text-[9px] font-black text-slate-500 uppercase tracking-widest">Total Orders</span>
-                                                    <span className="block text-base font-bold text-slate-300 mt-1 font-mono">{inv.order_count}</span>
+                                                    <span className="block text-xs font-semibold text-ui-muted uppercase tracking-widest">Total Orders</span>
+                                                    <span className="block text-base font-bold text-ui-muted mt-1 font-mono">{inv.order_count}</span>
                                                 </div>
                                                 <div>
-                                                    <span className="block text-[9px] font-black text-slate-500 uppercase tracking-widest">Gross Sales</span>
-                                                    <span className="block text-base font-bold text-slate-300 mt-1 font-mono">{formatPrice(inv.total_order_amount)}</span>
+                                                    <span className="block text-xs font-semibold text-ui-muted uppercase tracking-widest">Gross Sales</span>
+                                                    <span className="block text-base font-bold text-ui-muted mt-1 font-mono">{formatPrice(inv.total_order_amount)}</span>
                                                 </div>
                                                 <div>
-                                                    <span className="block text-[9px] font-black text-slate-500 uppercase tracking-widest">Platform Cut ({storeDetails?.store_type === 'RESTAURANT' ? '7%' : '2%'})</span>
-                                                    <span className="block text-base font-black text-primary-400 mt-1 font-mono">{formatPrice(inv.total_commission)}</span>
+                                                    <span className="block text-xs font-semibold text-ui-muted uppercase tracking-widest">Commission ({storeDetails?.store_type === 'RESTAURANT' ? '7%' : '2%'})</span>
+                                                    <span className="block text-base font-semibold text-ui-text mt-1 font-mono">{formatPrice(inv.total_commission)}</span>
                                                 </div>
                                             </div>
                                         </div>
                                     </div>
                                 );
                             })}
-                            
+
                             {invoices.length === 0 && !currentMonthPreview && (
-                                <div className="text-center py-12 text-slate-500">
+                                <div className="text-center py-12 text-ui-muted">
                                     No statements recorded yet.
                                 </div>
                             )}
@@ -1562,50 +1339,52 @@ export default function SellerDashboard() {
                         />
                     </div>
 
+                    </>}
                     {/* Transaction Splits Ledger */}
-                    <div className="bg-dark-900 border border-white/10 rounded-2xl p-6">
-                        <h3 className="text-base font-bold text-white mb-2">Transaction Split Ledger</h3>
-                        <p className="text-xs text-slate-400 mb-4">Detailed audit trail of accrued platform fees and compensation charges.</p>
-                        <div className="overflow-x-auto max-h-96 custom-scrollbar">
-                            <table className="w-full text-left text-xs md:text-sm text-slate-300 text-nowrap">
-                                <thead className="sticky top-0 bg-dark-900 z-10">
-                                    <tr className="border-b border-white/5 text-[10px] uppercase font-black tracking-wider text-slate-500">
-                                        <th className="pb-3">Date</th>
-                                        <th className="pb-3">Order ID</th>
-                                        <th className="pb-3">Type</th>
-                                        <th className="pb-3">Order Amount</th>
-                                        <th className="pb-3">Rate</th>
-                                        <th className="pb-3 text-right">Platform Cut</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {ledgerEntries.map(entry => (
-                                        <tr key={entry.id} className="border-b border-white/5 last:border-0 hover:bg-white/5 transition-colors">
-                                            <td className="py-3">{new Date(entry.created_at).toLocaleString()}</td>
-                                            <td className="py-3 font-bold text-white">#{entry.order_id}</td>
-                                            <td className="py-3">
-                                                <span className={`px-2 py-0.5 rounded text-[9px] font-bold ${
-                                                    entry.entry_type === 'COMMISSION' ? 'bg-cyan-500/10 text-cyan-400' : 'bg-rose-500/10 text-rose-400'
-                                                }`}>
-                                                    {entry.entry_type === 'COMMISSION' ? 'Order Comm.' : 'Cancel Fee'}
-                                                </span>
-                                            </td>
-                                            <td className="py-3 font-mono">{formatPrice(entry.order_amount)}</td>
-                                            <td className="py-3 font-mono">{entry.commission_rate}%</td>
-                                            <td className="py-3 font-mono text-right font-bold text-slate-200">
-                                                {formatPrice(entry.commission_amount)}
-                                            </td>
+                    <div className="min-w-0">
+                        <h3 className="text-lg font-bold text-ui-text mb-4">Transaction ledger</h3>
+                        <div className="record-table-container record-table-container-ledger">
+                            <div className="record-table-scroll" tabIndex={0} role="region" aria-label="Transaction ledger records">
+                                <table role="table" aria-label="Transaction ledger" className="record-table text-left text-ui-muted">
+                                    <thead role="rowgroup" className="bg-ui-panel">
+                                        <tr role="row" className="border-b border-ui-border font-semibold text-ui-muted">
+                                            <th role="columnheader" scope="col" className="pb-3">Date</th>
+                                            <th role="columnheader" scope="col" className="pb-3">Order</th>
+                                            <th role="columnheader" scope="col" className="pb-3">Type</th>
+                                            <th role="columnheader" scope="col" className="pb-3">Order Amount</th>
+                                            <th role="columnheader" scope="col" className="pb-3">Rate</th>
+                                            <th role="columnheader" scope="col" className="pb-3 text-right">Platform fee</th>
                                         </tr>
-                                    ))}
-                                    {ledgerEntries.length === 0 && (
-                                        <tr>
-                                            <td colSpan="6" className="py-12 text-center text-slate-500">
-                                                No ledger transactions recorded yet.
-                                            </td>
-                                        </tr>
-                                    )}
-                                </tbody>
-                            </table>
+                                    </thead>
+                                    <tbody role="rowgroup">
+                                        {ledgerEntries.map(entry => (
+                                            <tr role="row" key={entry.id} className="border-b border-ui-border last:border-0 hover:bg-ui-inset transition-colors">
+                                                <RecordCell label="Date" className="py-3">{new Date(entry.created_at).toLocaleString()}</RecordCell>
+                                                <RecordCell label="Order" className="py-3 font-bold text-ui-text">#{entry.order_id}</RecordCell>
+                                                <RecordCell label="Type" className="py-3">
+                                                    <span className={`record-table-badge px-2 py-0.5 rounded text-xs font-semibold ${
+                                        entry.entry_type === 'COMMISSION' ? 'bg-ui-info-bg text-ui-info-text' : 'bg-ui-error-bg text-ui-error-text'
+     }`}>
+                                                        {entry.entry_type === 'COMMISSION' ? 'Commission' : 'Cancellation fee'}
+                                                    </span>
+                                                </RecordCell>
+                                                <RecordCell label="Order amount" className="py-3 tabular-nums">{formatPrice(entry.order_amount)}</RecordCell>
+                                                <RecordCell label="Rate" className="py-3 tabular-nums">{entry.commission_rate}%</RecordCell>
+                                                <RecordCell label="Platform fee" className="py-3 tabular-nums text-right font-bold text-ui-text">
+                                                    {formatPrice(entry.commission_amount)}
+                                                </RecordCell>
+                                            </tr>
+                                        ))}
+                                        {ledgerEntries.length === 0 && (
+                                            <tr role="row">
+                                                <td role="cell" colSpan="6" className="record-table-empty py-12 text-center text-ui-muted">
+                                                    No ledger transactions recorded yet.
+                                                </td>
+                                            </tr>
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                         <PaginationControls
                             page={ledgerPage}
@@ -1618,27 +1397,33 @@ export default function SellerDashboard() {
             )}
 
             {activeView === 'SETTINGS' && storeDetails && canSeeAdminStuff && (
-                <div className="glass-dark border border-white/5 rounded-3xl p-6 max-w-4xl mx-auto w-full">
-                    <h2 className="text-2xl font-bold text-white flex items-center gap-2 mb-6"><Store className="text-primary-400" /> Store Settings</h2>
-                    
-                    <div className="bg-dark-900 border border-white/10 rounded-2xl p-6 mb-6">
-                        <h3 className="text-lg font-bold text-white mb-4">Store Profile</h3>
-                        <p className="text-sm text-slate-400 mb-6">Update your store details, contact info, and picture.</p>
-                        
+                <div className="seller-settings space-y-4 lg:space-y-6">
+                    <div role="group" aria-label="Store settings" className="flex flex-wrap gap-1 text-sm">
+                        {['Profile','Payments','Gallery','Support'].map(tab => (
+                            <button type="button" key={tab} aria-pressed={settingsTab === tab} onClick={() => setSettingsTab(tab)}
+                                className="min-h-11 rounded-full px-2.5 font-medium text-ui-muted aria-pressed:bg-ui-inset aria-pressed:text-ui-text sm:px-4">{tab}</button>
+                        ))}
+                    </div>
+                    <div hidden={settingsTab !== 'Profile'}><CurrencySetting /></div>
+
+                    <div hidden={settingsTab !== 'Profile'} className="seller-panel">
+                        <h3 className="text-lg font-bold text-ui-text mb-1">Store profile</h3>
+                        <p className="text-sm text-ui-muted mb-6">Update your store details, contact info, and picture.</p>
+
                         {/* Free Trial Banner Alert */}
                         {(() => {
                             if (!storeDetails.free_trial_start || !storeDetails.free_trial_end) return null;
                             const now = new Date();
                             const start = new Date(storeDetails.free_trial_start);
                             const end = new Date(storeDetails.free_trial_end);
-                            
+
                             if (now >= start && now <= end) {
                                 return (
-                                    <div className="mb-6 p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl flex items-start gap-3 text-left">
+                                    <div className="mb-6 p-4 bg-ui-success-bg border border-ui-success-border rounded-2xl flex items-start gap-3 text-left">
                                         <span className="text-xl">🎁</span>
                                         <div>
-                                            <h4 className="text-sm font-bold text-emerald-400">Active Free Trial Program</h4>
-                                            <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                                            <h4 className="text-sm font-bold text-ui-success-text">Active Free Trial Program</h4>
+                                            <p className="text-sm text-ui-muted mt-1 leading-relaxed">
                                                 Congratulations! Your store is operating under the platform's promotional Free Trial. Platform commission cuts ({storeDetails.store_type === 'RESTAURANT' ? '7%' : '2%'}) are <strong>100% waived</strong> on all completed transactions until <strong>{end.toLocaleString()}</strong>.
                                             </p>
                                         </div>
@@ -1646,11 +1431,11 @@ export default function SellerDashboard() {
                                 );
                             } else if (now < start) {
                                 return (
-                                    <div className="mb-6 p-4 bg-cyan-500/10 border border-cyan-500/20 rounded-2xl flex items-start gap-3 text-left">
+                                    <div className="mb-6 p-4 bg-ui-info-bg border border-ui-info-border rounded-2xl flex items-start gap-3 text-left">
                                         <span className="text-xl">📅</span>
                                         <div>
-                                            <h4 className="text-sm font-bold text-cyan-400">Scheduled Free Trial Promotion</h4>
-                                            <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                                            <h4 className="text-sm font-bold text-ui-info-text">Scheduled Free Trial Promotion</h4>
+                                            <p className="text-sm text-ui-muted mt-1 leading-relaxed">
                                                 Your store has been enrolled in the platform's promotional Free Trial. Commission-free selling starts on <strong>{start.toLocaleString()}</strong> and runs until <strong>{end.toLocaleString()}</strong>.
                                             </p>
                                         </div>
@@ -1659,18 +1444,19 @@ export default function SellerDashboard() {
                             }
                             return null;
                         })()}
-                        
+
                         <form onSubmit={(e) => {
                             e.preventDefault();
+                            setStoreSaveError(false);
                             const toastId = toast.loading('Saving store profile...');
                             const formData = new FormData(e.target);
                             formData.set('requires_table_for_dine_in', requiresTableForDineIn ? 'true' : 'false');
-                            
+
                             // Clean & format time values into structured string before patching
                             const openTimeFormatted = formatTime12h(e.target.opening_time.value);
                             const closeTimeFormatted = formatTime12h(e.target.closing_time.value);
                             formData.set('working_hours', `${openTimeFormatted} - ${closeTimeFormatted}`);
-                            
+
                             apiClient.patch(`/stores/${storeDetails.id}/`, formData, { headers: { 'Content-Type': 'multipart/form-data' }})
                                 .then((res) => {
                                     toast.success('Store profile updated!', { id: toastId });
@@ -1683,75 +1469,86 @@ export default function SellerDashboard() {
                                     }
                                     fetchDashboard();
                                 })
-                                .catch(err => toast.error('Failed to update profile', { id: toastId }));
+                                .catch(() => {
+                                    toast.dismiss(toastId);
+                                    setStoreSaveError(true);
+                                });
                         }} className="space-y-4">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
-                                    <label className="text-xs text-slate-400 block mb-1">Store Name</label>
-                                    <input type="text" name="name" defaultValue={storeDetails.name} required className="w-full bg-dark-950 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-primary-500 outline-none text-white" />
+                                    <label htmlFor="seller-field-name" className="text-sm text-ui-muted block mb-1">Store name</label>
+                                    <input id="seller-field-name" type="text" name="name" defaultValue={storeDetails.name} required className="w-full bg-ui-panel  rounded-xl px-3 py-2 text-sm focus:border-ui-focus outline-none text-ui-text" />
                                 </div>
                                 <div>
-                                    <label className="text-xs text-slate-400 block mb-1">Contact Phone</label>
-                                    <input type="text" name="contact_phone" defaultValue={storeDetails.contact_phone || ''} className="w-full bg-dark-950 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-primary-500 outline-none text-white" />
+                                    <label htmlFor="seller-field-contact_phone" className="text-sm text-ui-muted block mb-1">Contact phone</label>
+                                    <input id="seller-field-contact_phone" type="text" name="contact_phone" defaultValue={storeDetails.contact_phone || ''} className="w-full bg-ui-panel  rounded-xl px-3 py-2 text-sm focus:border-ui-focus outline-none text-ui-text" />
                                 </div>
                                 <div>
-                                    <label className="text-xs text-slate-400 block mb-1">Contact Email</label>
-                                    <input type="email" name="contact_email" defaultValue={storeDetails.contact_email || ''} className="w-full bg-dark-950 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-primary-500 outline-none text-white" />
+                                    <label htmlFor="seller-field-contact_email" className="text-sm text-ui-muted block mb-1">Contact email</label>
+                                    <input id="seller-field-contact_email" type="email" name="contact_email" defaultValue={storeDetails.contact_email || ''} className="w-full bg-ui-panel  rounded-xl px-3 py-2 text-sm focus:border-ui-focus outline-none text-ui-text" />
                                 </div>
-                                <div className="grid grid-cols-2 gap-3">
+                                <div className="seller-settings-hours grid gap-3">
                                     <div>
-                                        <label className="text-xs text-slate-400 block mb-1">Opening Hour</label>
-                                        <input type="time" name="opening_time" defaultValue={(() => {
+                                        <label htmlFor="seller-field-opening_time" className="text-sm text-ui-muted block mb-1">Opens</label>
+                                        <input id="seller-field-opening_time" type="time" name="opening_time" defaultValue={(() => {
                                             const parts = (storeDetails.working_hours || '08:00 AM - 10:00 PM').split(' - ');
                                             return parseTime12h(parts[0]) || '08:00';
-                                        })()} required className="w-full bg-dark-950 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-primary-500 outline-none text-white font-sans cursor-pointer" />
+                                        })()} required className="w-full bg-ui-panel  rounded-xl px-3 py-2 text-sm focus:border-ui-focus outline-none text-ui-text font-sans cursor-pointer" />
                                     </div>
                                     <div>
-                                        <label className="text-xs text-slate-400 block mb-1">Closing Hour</label>
-                                        <input type="time" name="closing_time" defaultValue={(() => {
+                                        <label htmlFor="seller-field-closing_time" className="text-sm text-ui-muted block mb-1">Closes</label>
+                                        <input id="seller-field-closing_time" type="time" name="closing_time" defaultValue={(() => {
                                             const parts = (storeDetails.working_hours || '08:00 AM - 10:00 PM').split(' - ');
                                             return parseTime12h(parts[1]) || '22:00';
-                                        })()} required className="w-full bg-dark-950 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-primary-500 outline-none text-white font-sans cursor-pointer" />
+                                        })()} required className="w-full bg-ui-panel  rounded-xl px-3 py-2 text-sm focus:border-ui-focus outline-none text-ui-text font-sans cursor-pointer" />
                                     </div>
                                 </div>
                                 <div className="md:col-span-2">
-                                    <div className="flex justify-between items-center mb-1">
-                                        <label className="text-xs text-slate-400 block font-medium">
+                                    <div className="flex flex-wrap justify-between items-center gap-2 mb-1">
+                                        <label htmlFor="seller-field-location" className="text-sm text-ui-muted block font-medium">
                                             {storeDetails.latitude && storeDetails.longitude ? (
-                                                <span className="text-emerald-400 font-bold flex items-center gap-1.5">
-                                                    <Shield size={14} /> Location Registered & Secured
+                                                <span className="text-ui-success-text font-bold flex items-center gap-1.5">
+                                                    <Shield size={14} /> Saved location
                                                 </span>
                                             ) : (
                                                 "Location"
                                             )}
                                         </label>
                                         {!(storeDetails.latitude && storeDetails.longitude) && (
-                                            <button 
-                                                type="button" 
-                                                onClick={handleGetEditStoreLocation} 
-                                                className="text-xs text-primary-400 font-bold hover:underline flex items-center gap-1.5"
+                                            <button
+                                                type="button"
+                                                onClick={handleGetEditStoreLocation}
+                                                className="text-sm text-ui-text font-bold hover:underline flex items-center gap-1.5"
                                             >
-                                                <MapPin size={12} className="text-primary-400 shrink-0" />
+                                                <MapPin size={12} className="text-ui-text shrink-0" />
                                                 <span>Get Location</span>
                                             </button>
                                         )}
                                     </div>
-                                    <textarea 
-                                        name="location" 
-                                        value={editLocation} 
-                                        onChange={(e) => setEditLocation(e.target.value)} 
-                                        required 
+                                    <textarea
+                                        id="seller-field-location"
+                                        name="location"
+                                        aria-describedby="seller-location-help"
+                                        value={editLocation}
+                                        onChange={(e) => setEditLocation(e.target.value)}
+                                        required
                                         readOnly={true}
-                                        className="w-full bg-dark-950/50 border border-white/5 rounded-lg px-3 py-2 text-sm focus:border-primary-500 outline-none text-slate-400 h-20 font-sans cursor-not-allowed select-none" 
+                                        className="w-full bg-ui-panel  rounded-xl px-3 py-2 text-sm focus:border-ui-focus outline-none text-ui-muted h-20 font-sans cursor-not-allowed select-none"
                                     />
+                                    <div id="seller-location-help">
+                                        {storeLocationError && <p role="alert" className="mt-2 text-sm text-ui-error-text">{storeLocationError}</p>}
+                                        {!(storeDetails.latitude && storeDetails.longitude) && !storeLocationError && (
+                                            <p className="mt-2 text-sm text-ui-muted">Use your device’s location while at the store.</p>
+                                        )}
+                                    </div>
                                     {storeDetails.latitude && storeDetails.longitude && (
-                                        <div className="mt-2 p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl flex items-start gap-2.5 text-xs text-emerald-400">
-                                            <Shield className="text-emerald-400 shrink-0 mt-0.5" size={16} />
+                                        <div className="mt-2 p-3 bg-ui-success-bg border border-ui-success-border rounded-xl flex items-start gap-2.5 text-sm text-ui-success-text">
+                                            <Shield className="text-ui-success-text shrink-0 mt-0.5" size={16} />
                                             <div>
                                                 <div className="font-bold flex items-center gap-1.5">
-                                                    Location Registered & Secured
+                                                    Saved location
                                                 </div>
-                                                <p className="mt-1 text-emerald-400/80 leading-relaxed">
+                                                <p className="mt-1 text-ui-success-text leading-relaxed">
                                                     Under security policy, coordinates cannot be manually edited by sellers. If your store has relocated, please contact system administration for override verification.
                                                 </p>
                                             </div>
@@ -1761,62 +1558,64 @@ export default function SellerDashboard() {
                                 <input type="hidden" name="latitude" value={editLatitude} />
                                 <input type="hidden" name="longitude" value={editLongitude} />
                                 <div className="md:col-span-2">
-                                    <label className="text-xs text-slate-400 block mb-1">Delivery Directions / Landmarks</label>
-                                    <textarea 
-                                        name="directions" 
-                                        defaultValue={storeDetails.directions || ''} 
-                                        placeholder="e.g. Opposite the main market, Green door, 2nd floor" 
-                                        className="w-full bg-dark-950 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-primary-500 outline-none text-white h-20 font-sans" 
+                                    <label htmlFor="seller-field-directions" className="text-sm text-ui-muted block mb-1">Delivery Directions / Landmarks</label>
+                                    <textarea id="seller-field-directions"
+                                        name="directions"
+                                        aria-describedby="seller-directions-help"
+                                        defaultValue={storeDetails.directions || ''}
+                                        placeholder="e.g. Opposite the main market, Green door, 2nd floor"
+                                        className="w-full bg-ui-panel  rounded-xl px-3 py-2 text-sm focus:border-ui-focus outline-none text-ui-text h-20 font-sans"
                                     />
-                                    <p className="mt-1 text-[11px] text-slate-500 leading-normal">
-                                        Provide landmarks or special delivery instructions to help customers and drivers locate your business. This field remains editable at any time.
+                                    <p id="seller-directions-help" className="mt-1 text-sm text-ui-muted leading-normal">
+                                        Include a landmark or directions to help customers and drivers find your store.
                                     </p>
                                 </div>
-                                <div className="md:col-span-2 bg-dark-950/40 border border-white/5 rounded-xl p-4 flex items-start gap-3">
+                                <div className="md:col-span-2 bg-ui-panel  rounded-xl p-4 flex items-start gap-3">
                                     <input
                                         type="checkbox"
                                         id="requires_table_for_dine_in"
                                         checked={requiresTableForDineIn}
                                         onChange={(e) => setRequiresTableForDineIn(e.target.checked)}
-                                        className="mt-1 w-4 h-4 rounded border-white/10 text-primary-500 focus:ring-primary-500 bg-dark-900 cursor-pointer"
+                                        className="mt-1 w-4 h-4 rounded border-ui-border text-ui-text focus:ring-primary-500 bg-ui-panel cursor-pointer"
                                     />
-                                    <div className="flex-1 cursor-pointer select-none" onClick={() => setRequiresTableForDineIn(!requiresTableForDineIn)}>
-                                        <label htmlFor="requires_table_for_dine_in" className="text-sm font-semibold text-white cursor-pointer block">
+                                    <div className="flex-1">
+                                        <label htmlFor="requires_table_for_dine_in" className="text-sm font-semibold text-ui-text cursor-pointer block">
                                             Require Table Selection for Dine-In
                                         </label>
-                                        <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                                        <p className="text-sm text-ui-muted mt-1 leading-relaxed">
                                             When enabled, customers ordering for Dine-In must select a table number. When disabled, customers can check out without table numbers (Free Seating / Sit Anywhere).
                                         </p>
                                     </div>
                                 </div>
                                 <div className="md:col-span-2">
-                                    <label className="text-xs text-slate-400 block mb-1">Store Picture</label>
+                                    <label htmlFor="seller-profile-picture" className="text-sm text-ui-muted block mb-1">Store Picture</label>
                                     {storeDetails.image_url && (
-                                        <div className="mb-2 w-32 h-32 rounded-xl overflow-hidden border border-white/10">
+                                        <div className="mb-2 w-32 h-32 rounded-xl overflow-hidden ">
                                             <OptimizedImage src={storeDetails.image_url} alt="Store" className="w-full h-full object-cover" wrapperClassName="w-full h-full" eager />
                                         </div>
                                     )}
-                                    <input type="file" name="image" accept="image/*" className="w-full bg-dark-950 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-primary-500 outline-none file:mr-4 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-primary-500/10 file:text-primary-500" />
+                                    <input id="seller-profile-picture" type="file" name="image" accept="image/*" className="w-full bg-ui-panel  rounded-xl px-3 py-2 text-sm focus:border-ui-focus outline-none file:mr-4 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-ui-inset file:text-ui-text" />
                                 </div>
                             </div>
                             <div className="flex justify-end mt-4">
-                                <button type="submit" className="bg-primary-500 hover:bg-primary-400 text-dark-900 font-bold px-6 py-2 rounded-lg text-sm shadow-lg">Save Profile</button>
+                                <button type="submit" className="bg-ui-primary hover:opacity-85 text-ui-on-primary font-bold px-6 py-2 rounded-xl text-sm">Save Profile</button>
                             </div>
+                            {storeSaveError && <p role="alert" className="text-sm text-ui-error-text">Could not save store settings. Try again.</p>}
                         </form>
                     </div>
 
-                    <div className="bg-dark-900 border border-white/10 rounded-2xl p-6 mb-6">
-                        <div className="flex justify-between items-center mb-4">
-                            <h3 className="text-lg font-bold text-white">Payment Methods</h3>
-                            <button 
+                    <div hidden={settingsTab !== 'Payments'} className="seller-panel">
+                        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                            <h3 className="text-lg font-bold text-ui-text">Payment methods</h3>
+                            <button
                                 onClick={() => setEditingPaymentMethod({ global_payment_method: '', account_name: '', account_number: '', instructions: '', is_active: true })}
-                                className="bg-primary-500/10 hover:bg-primary-500/20 text-primary-400 p-2 rounded-lg transition-colors flex items-center gap-1 text-sm font-bold"
+                                className="bg-ui-inset hover:bg-ui-inset text-ui-text p-2 rounded-xl transition-colors flex items-center gap-1 text-sm font-bold"
                             >
-                                <Plus size={16} /> Add Method
+                                <Plus size={16} /> Add method
                             </button>
                         </div>
-                        <p className="text-sm text-slate-400 mb-6">Configure the offline payment methods your customers can use during checkout.</p>
-                        
+                        <p className="text-sm text-ui-muted mb-6">Customers use these methods at checkout. Active payment numbers also appear on table reservations.</p>
+
                         {editingPaymentMethod && (() => {
                             const selectedTemplate = globalPaymentMethods.find(
                                 g => g.id === Number(editingPaymentMethod.global_payment_method)
@@ -1824,11 +1623,14 @@ export default function SellerDashboard() {
                             const requiresDetails = selectedTemplate ? selectedTemplate.requires_account_details : false;
 
                             return (
-                                <form onSubmit={handleSavePaymentMethod} className="mb-6 bg-dark-950 border border-primary-500/30 p-4 rounded-xl space-y-4">
+                                <form onSubmit={handleSavePaymentMethod} className="mb-6 space-y-4">
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div className="md:col-span-2">
-                                            <label className="text-xs text-slate-400 block mb-1">Provider / Template <span className="text-red-500">*</span></label>
+                                            <label htmlFor="seller-payment-template" className="text-sm text-ui-muted block mb-1">Provider / Template <span className="text-ui-error-text">*</span></label>
+                                            <div className="flex items-center gap-2">
+                                            {selectedTemplate && <ProviderMark name={selectedTemplate.name} logo={selectedTemplate.logo_url || selectedTemplate.logo}/>}
                                             <select
+                                                id="seller-payment-template"
                                                 name="global_payment_method"
                                                 value={editingPaymentMethod.global_payment_method || ''}
                                                 onChange={(e) => setEditingPaymentMethod({
@@ -1838,81 +1640,82 @@ export default function SellerDashboard() {
                                                     account_number: ''
                                                 })}
                                                 required
-                                                className="w-full bg-dark-900 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-primary-500 outline-none text-white font-medium"
+                                                className="w-full bg-ui-panel  rounded-xl px-3 py-2 text-sm focus:border-ui-focus outline-none text-ui-text font-medium"
                                             >
                                                 <option value="" disabled>-- Select Template --</option>
                                                 {globalPaymentMethods.map(g => (
                                                     <option key={g.id} value={g.id}>{g.name}</option>
                                                 ))}
                                             </select>
+                                            </div>
                                         </div>
 
                                         {requiresDetails && (
                                             <>
                                                 <div>
-                                                    <label className="text-xs text-slate-400 block mb-1">
-                                                        Account Name <span className="text-red-500">*</span>
+                                                    <label htmlFor="seller-field-account_name" className="text-sm text-ui-muted block mb-1">
+                                                        Account Name <span className="text-ui-error-text">*</span>
                                                     </label>
-                                                    <input 
-                                                        type="text" 
-                                                        name="account_name" 
-                                                        value={editingPaymentMethod.account_name || ''} 
+                                                    <input id="seller-field-account_name"
+                                                        type="text"
+                                                        name="account_name"
+                                                        value={editingPaymentMethod.account_name || ''}
                                                         onChange={(e) => setEditingPaymentMethod({ ...editingPaymentMethod, account_name: e.target.value })}
-                                                        required 
-                                                        className="w-full bg-dark-900 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-primary-500 outline-none text-white" 
+                                                        required
+                                                        className="w-full bg-ui-panel  rounded-xl px-3 py-2 text-sm focus:border-ui-focus outline-none text-ui-text"
                                                     />
                                                 </div>
                                                 <div>
-                                                    <label className="text-xs text-slate-400 block mb-1">
-                                                        Account Number <span className="text-red-500">*</span>
+                                                    <label htmlFor="seller-field-account_number" className="text-sm text-ui-muted block mb-1">
+                                                        Account Number <span className="text-ui-error-text">*</span>
                                                     </label>
-                                                    <input 
-                                                        type="text" 
-                                                        name="account_number" 
-                                                        value={editingPaymentMethod.account_number || ''} 
+                                                    <input id="seller-field-account_number"
+                                                        type="text"
+                                                        name="account_number"
+                                                        value={editingPaymentMethod.account_number || ''}
                                                         onChange={(e) => setEditingPaymentMethod({ ...editingPaymentMethod, account_number: e.target.value })}
-                                                        required 
-                                                        className="w-full bg-dark-900 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-primary-500 outline-none text-white" 
+                                                        required
+                                                        className="w-full bg-ui-panel  rounded-xl px-3 py-2 text-sm focus:border-ui-focus outline-none text-ui-text"
                                                     />
                                                 </div>
                                             </>
                                         )}
 
                                         {!requiresDetails && editingPaymentMethod.global_payment_method && (
-                                            <div className="md:col-span-2 bg-primary-500/10 border border-primary-500/20 p-3 rounded-lg flex items-start gap-2.5">
-                                                <CreditCard className="text-primary-400 shrink-0 mt-0.5" size={16} />
+                                            <div className="md:col-span-2 bg-ui-inset  p-3 rounded-xl flex items-start gap-2.5">
+                                                <CreditCard className="text-ui-text shrink-0 mt-0.5" size={16} />
                                                 <div>
-                                                    <h5 className="text-xs font-bold text-slate-200">No Account Details Required</h5>
-                                                    <p className="text-[10px] text-slate-400 mt-0.5">This payment method (e.g., Cash or Direct Payment) does not require a digital account name or account number.</p>
+                                                    <h5 className="text-sm font-bold text-ui-text">No Account Details Required</h5>
+                                                    <p className="text-sm text-ui-muted mt-0.5">This payment method (e.g., Cash or Direct Payment) does not require a digital account name or account number.</p>
                                                 </div>
                                             </div>
                                         )}
 
                                         <div className="md:col-span-2">
-                                            <label className="text-xs text-slate-400 block mb-1">Instructions (Optional)</label>
-                                            <textarea 
-                                                name="instructions" 
-                                                value={editingPaymentMethod.instructions || ''} 
+                                            <label htmlFor="seller-field-instructions" className="text-sm text-ui-muted block mb-1">Instructions (Optional)</label>
+                                            <textarea id="seller-field-instructions"
+                                                name="instructions"
+                                                value={editingPaymentMethod.instructions || ''}
                                                 onChange={(e) => setEditingPaymentMethod({ ...editingPaymentMethod, instructions: e.target.value })}
-                                                className="w-full bg-dark-900 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-primary-500 outline-none text-white h-16" 
-                                                placeholder="e.g. Pay to Lipa Number or instructions for the customer" 
+                                                className="w-full bg-ui-panel  rounded-xl px-3 py-2 text-sm focus:border-ui-focus outline-none text-ui-text h-16"
+                                                placeholder="e.g. Pay to Account number or instructions for the customer"
                                             />
                                         </div>
                                         <div className="md:col-span-2 flex items-center gap-2">
-                                            <input 
-                                                type="checkbox" 
-                                                name="is_active" 
-                                                id="pm_is_active" 
-                                                checked={!!editingPaymentMethod.is_active} 
+                                            <input
+                                                type="checkbox"
+                                                name="is_active"
+                                                id="pm_is_active"
+                                                checked={!!editingPaymentMethod.is_active}
                                                 onChange={(e) => setEditingPaymentMethod({ ...editingPaymentMethod, is_active: e.target.checked })}
-                                                className="accent-primary-500 w-4 h-4 rounded" 
+                                                className="accent-primary-500 w-4 h-4 rounded"
                                             />
-                                            <label htmlFor="pm_is_active" className="text-sm font-medium text-white cursor-pointer">Actively Available</label>
+                                            <label htmlFor="pm_is_active" className="text-sm font-medium text-ui-text cursor-pointer">Actively Available</label>
                                         </div>
                                     </div>
                                     <div className="flex gap-2 justify-end pt-2">
-                                        <button type="button" onClick={() => setEditingPaymentMethod(null)} className="px-4 py-2 hover:bg-white/5 rounded-lg text-sm font-medium transition-colors text-white">Cancel</button>
-                                        <button type="submit" className="bg-primary-500 hover:bg-primary-400 text-dark-900 px-6 py-2 rounded-lg text-sm font-bold shadow-lg shadow-primary-500/20">Save Method</button>
+                                        <button type="button" onClick={() => setEditingPaymentMethod(null)} className="px-4 py-2 hover:bg-ui-inset rounded-xl text-sm font-medium transition-colors text-ui-text">Cancel</button>
+                                        <button type="submit" className="bg-ui-primary hover:opacity-85 text-ui-on-primary px-6 py-2 rounded-xl text-sm font-bold">Save Method</button>
                                     </div>
                                 </form>
                             );
@@ -1920,78 +1723,66 @@ export default function SellerDashboard() {
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             {(Array.isArray(storeDetails.payment_methods) ? storeDetails.payment_methods : []).map((pm, idx) => (
-                                <div key={pm.id || idx} className="bg-dark-950 border border-white/5 rounded-2xl p-4 flex flex-col items-center text-center group relative">
-                                    {(pm.image_url || pm.image) && (
-                                        <div className="w-20 h-20 mb-3 rounded-xl bg-white flex items-center justify-center p-2 shrink-0 overflow-hidden shadow-inner border border-white/10">
-                                            <OptimizedImage 
-                                                src={pm.image_url || pm.image} 
-                                                alt={pm.provider} 
-                                                className="w-full h-full object-contain" 
-                                                wrapperClassName="w-full h-full"
-                                                eager
-                                            />
+                                <div key={pm.id || idx} className="py-3 flex flex-col items-start group relative">
+                                    <div className="flex items-start gap-3">
+                                        <ProviderMark name={pm.provider} logo={pm.image_url || pm.image} />
+                                        <div className="min-w-0 wrap-anywhere">
+                                            <h4 className="font-semibold">{pm.provider}</h4>
+                                            {pm.account_number && <p className="select-all tabular-nums">{pm.account_number}</p>}
+                                            {pm.account_name && <p className="text-sm text-ui-muted">{pm.account_name}</p>}
                                         </div>
-                                    )}
-                                    <h4 className="font-black text-sm text-primary-400 uppercase tracking-tight mb-1">{pm.provider}</h4>
-                                    {pm.account_name && <p className="text-[10px] text-slate-200 font-bold line-clamp-1 mb-2">{pm.account_name}</p>}
-                                    {pm.account_number && (
-                                        <div className="w-full bg-dark-900 px-2 py-2 rounded-xl border border-white/10 mt-auto">
-                                            <p className="text-lg font-black font-mono text-white select-all tracking-tight leading-none">{pm.account_number}</p>
-                                            <p className="text-[8px] text-slate-500 uppercase font-black tracking-widest mt-1">Lipa Number</p>
-                                        </div>
-                                    )}
-                                    
-                                    <div className="flex justify-between w-full mt-3 pt-2 border-t border-white/5">
-                                        <span className={`px-2 py-0.5 rounded text-[8px] font-black tracking-widest ${pm.is_active ? 'bg-green-500/20 text-green-400' : 'bg-slate-500/20 text-slate-400'}`}>
-                                            {pm.is_active ? 'ACTIVE' : 'INACTIVE'}
+                                    </div>
+                                    <div className="mt-2 flex w-full items-center justify-between">
+                                        <span className={pm.is_active ? 'text-sm text-ui-success-text' : 'text-sm text-ui-muted'}>
+                                            {pm.is_active ? 'Active' : 'Inactive'}
                                         </span>
                                         <div className="flex gap-2">
                                             <button onClick={() => setEditingPaymentMethod({
                                                 ...pm,
                                                 global_payment_method: pm.global_payment_method || ''
-                                            })} className="p-1 text-slate-400 hover:text-white bg-white/5 rounded transition-colors"><Edit2 size={12} /></button>
-                                            <button onClick={() => handleDeletePaymentMethod(pm.id)} className="p-1 text-slate-400 hover:text-red-400 bg-white/5 rounded transition-colors"><Trash2 size={12} /></button>
+                                            })} aria-label={"Edit "+pm.provider} className="grid size-11 place-items-center bg-ui-inset"><Edit2 size={16} /></button>
+                                            <button onClick={() => handleDeletePaymentMethod(pm.id)} aria-label={"Delete "+pm.provider} className="grid size-11 place-items-center text-ui-error-text"><Trash2 size={16} /></button>
                                         </div>
                                     </div>
                                 </div>
                             ))}
                             {(!storeDetails.payment_methods || storeDetails.payment_methods.length === 0) && !editingPaymentMethod && (
-                                <div className="text-center py-6 text-slate-500 bg-dark-950 rounded-xl border border-white/5 border-dashed">No payment methods configured yet.</div>
+                                <div className="text-center py-6 text-ui-muted bg-ui-panel rounded-xl ">No payment methods configured yet.</div>
                             )}
                         </div>
                     </div>
 
-                    {/* Store Gallery Management */}
-                    <div className="bg-dark-900 border border-white/10 rounded-2xl p-6">
-                        <div className="flex justify-between items-center mb-4">
-                            <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                                <Image className="text-primary-400" size={20} /> Store Gallery 
-                                <span className="text-xs text-slate-500 font-normal">({(storeDetails.gallery_images || []).length}/10 images)</span>
+                    {/* Store gallery Management */}
+                    <div hidden={settingsTab !== 'Gallery'} className="seller-panel">
+                        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                            <h3 className="text-lg font-bold text-ui-text flex items-center gap-2">
+                                <Image className="text-ui-text" size={20} /> Store gallery
+                                <span className="text-sm text-ui-muted font-normal">({(storeDetails.gallery_images || []).length}/10 images)</span>
                             </h3>
                         </div>
-                        <p className="text-sm text-slate-400 mb-6">Upload beautiful pictures of your restaurant, kitchen, table settings, or key dishes to display on your store profile for customers.</p>
+                        <p className="text-sm text-ui-muted mb-6">Upload beautiful pictures of your restaurant, kitchen, table settings, or key dishes to display on your store profile for customers.</p>
 
                         {/* Upload Form */}
                         {(storeDetails.gallery_images || []).length < 10 ? (
-                            <form onSubmit={handleUploadGalleryImage} className="mb-6 bg-dark-950 border border-white/5 p-4 rounded-xl space-y-4">
+                            <form onSubmit={handleUploadGalleryImage} className="mb-6 bg-ui-panel  p-4 rounded-xl space-y-4">
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
                                     <div className="md:col-span-2">
-                                        <label className="text-xs text-slate-400 block mb-1">Upload Photo (Max 10MB)</label>
-                                        <input type="file" name="image" accept="image/*" required className="w-full bg-dark-900 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-primary-500 outline-none file:mr-4 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-primary-500/10 file:text-primary-500 text-slate-400" />
+                                        <label htmlFor="seller-gallery-photo" className="text-sm text-ui-muted block mb-1">Upload Photo (Max 10MB)</label>
+                                        <input id="seller-gallery-photo" type="file" name="image" accept="image/*" required className="w-full bg-ui-panel  rounded-xl px-3 py-2 text-sm focus:border-ui-focus outline-none file:mr-4 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-ui-inset file:text-ui-text text-ui-muted" />
                                     </div>
                                     <div>
-                                        <label className="text-xs text-slate-400 block mb-1">Caption / Description (Optional)</label>
-                                        <input type="text" name="caption" placeholder="e.g. Dining Area Cozy Ambiance" className="w-full bg-dark-900 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-primary-500 outline-none text-white placeholder-slate-600" />
+                                        <label htmlFor="seller-field-caption" className="text-sm text-ui-muted block mb-1">Caption / Description (Optional)</label>
+                                        <input id="seller-field-caption" type="text" name="caption" placeholder="e.g. Dining Area Cozy Ambiance" className="w-full bg-ui-panel  rounded-xl px-3 py-2 text-sm focus:border-ui-focus outline-none text-ui-text placeholder-ui-muted" />
                                     </div>
                                 </div>
                                 <div className="flex justify-end pt-2">
-                                    <button type="submit" className="bg-primary-500 hover:bg-primary-400 text-dark-900 px-6 py-2 rounded-lg text-sm font-bold shadow-lg shadow-primary-500/20 flex items-center gap-2">
+                                    <button type="submit" className="bg-ui-primary hover:opacity-85 text-ui-on-primary px-6 py-2 rounded-xl text-sm font-bold flex items-center gap-2">
                                         <Upload size={16} /> Upload to Gallery
                                     </button>
                                 </div>
                             </form>
                         ) : (
-                            <div className="mb-6 p-4 rounded-xl bg-yellow-500/10 border border-yellow-500/30 text-yellow-400 text-sm font-medium flex items-center gap-2">
+                            <div className="mb-6 p-4 rounded-xl bg-ui-warning-bg border border-ui-warning-border text-ui-warning-text text-sm font-medium flex items-center gap-2">
                                 <AlertTriangle size={18} />
                                 Gallery Limit Reached (10/10 images). Delete one or more existing photos to upload new ones.
                             </div>
@@ -2000,23 +1791,23 @@ export default function SellerDashboard() {
                         {/* Gallery Grid */}
                         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
                             {(storeDetails.gallery_images || []).map((img) => (
-                                <div key={img.id} className="bg-dark-950 border border-white/5 rounded-2xl overflow-hidden group relative flex flex-col aspect-square">
+                                <div key={img.id} className="bg-ui-panel  rounded-2xl overflow-hidden group relative flex flex-col aspect-square">
                                     <div className="w-full h-full relative overflow-hidden flex-grow">
-                                        <OptimizedImage 
-                                            src={img.image_url || img.image} 
-                                            alt={img.caption || 'Gallery Image'} 
+                                        <OptimizedImage
+                                            src={img.image_url || img.image}
+                                            alt={img.caption || 'Gallery Image'}
                                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                             wrapperClassName="w-full h-full"
                                             eager
                                         />
-                                        <div className="absolute inset-0 bg-gradient-to-t from-dark-950 via-dark-950/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-2 pointer-events-none">
-                                            {img.caption && <p className="text-[10px] text-white font-bold leading-tight line-clamp-2">{img.caption}</p>}
+                                        <div className="absolute inset-0 seller-image-scrim flex flex-col justify-end p-2 pointer-events-none">
+                                            {img.caption && <p className="seller-image-caption text-sm font-semibold leading-tight line-clamp-2">{img.caption}</p>}
                                         </div>
                                     </div>
-                                    <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                                        <button 
-                                            onClick={() => handleDeleteGalleryImage(img.id)} 
-                                            className="p-1.5 bg-red-500 text-white rounded-lg hover:bg-red-600 hover:scale-105 transition-all shadow-lg"
+                                    <div className="absolute right-2 top-2">
+                                        <button
+                                            onClick={() => handleDeleteGalleryImage(img.id)}
+                                            aria-label="Delete image" className="p-1.5 bg-ui-error-bg text-ui-error-text rounded-xl hover:bg-ui-error-bg hover:scale-105 transition-all "
                                             title="Delete Image"
                                         >
                                             <Trash2 size={12} />
@@ -2025,43 +1816,41 @@ export default function SellerDashboard() {
                                 </div>
                             ))}
                             {(storeDetails.gallery_images || []).length === 0 && (
-                                <div className="col-span-full text-center py-8 text-slate-500 bg-dark-950 rounded-xl border border-white/5 border-dashed">
+                                <div className="col-span-full text-center py-8 text-ui-muted bg-ui-panel rounded-xl ">
                                     No gallery images uploaded yet.
                                 </div>
                             )}
                         </div>
                     </div>
 
-                    {/* System Support & Safety Policy */}
-                    <div className="bg-gradient-to-br from-red-950/40 to-dark-900 border border-red-500/20 rounded-3xl p-6 mt-6 shadow-xl relative overflow-hidden">
-                        <div className="absolute top-0 right-0 w-32 h-32 bg-red-500/5 rounded-full blur-3xl pointer-events-none"></div>
-                        <div className="flex gap-4 items-start text-left">
-                            <div className="p-3 bg-red-500/10 rounded-2xl border border-red-500/20 text-red-500 shrink-0">
-                                <Shield size={24} className="animate-pulse" />
+                    {/* Support and safety */}
+                    <div hidden={settingsTab !== 'Support'} className="seller-panel">
+                        <div className="flex flex-wrap items-start gap-4 text-left sm:flex-nowrap">
+                            <div className="p-3 bg-ui-error-bg rounded-2xl border border-ui-error-border text-ui-error-text shrink-0">
+                                <Shield size={24} />
                             </div>
-                            <div className="space-y-4 flex-grow">
+                            <div className="min-w-0 flex-1 space-y-4">
                                 <div>
-                                    <h3 className="text-lg font-black text-white uppercase tracking-tight">System Support & Safety Policy</h3>
-                                    <p className="text-xs text-red-400 font-bold mt-1 uppercase tracking-widest font-mono">Store Compliance & Vendor Protection</p>
+                                    <h3 className="text-lg font-semibold text-ui-text ">Support and safety</h3>
                                 </div>
-                                <p className="text-xs text-slate-300 leading-relaxed max-w-2xl bg-dark-950/60 p-4 rounded-xl border border-white/5 font-medium">
+                                <p className="seller-alert max-w-2xl text-sm leading-relaxed" data-tone="warning">
                                     {supportConfig.policy_warning || "Violation of the system's policy (such as consecutive delivery locking or fraud) can get your store taken down permanently."}
                                 </p>
 
-                                <div className="border-t border-white/5 pt-4">
-                                    <h4 className="text-[10px] font-black uppercase text-slate-500 tracking-wider mb-3 font-mono">Dedicated Priority Merchant Support</h4>
+                                <div className=" pt-4">
+                                    <h4 className="text-sm font-semibold uppercase text-ui-muted tracking-wider mb-3 tabular-nums">Contact support</h4>
                                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                        <a href={`tel:${supportConfig.seller_support_phone || '+255 700 000 111'}`} className="bg-dark-950 hover:bg-dark-900 border border-white/5 rounded-xl p-3 flex flex-col transition-all group">
-                                            <span className="text-[8px] font-black uppercase text-slate-500 tracking-widest mb-1 group-hover:text-primary-400">Call Support</span>
-                                            <span className="text-xs font-bold text-white font-mono">{supportConfig.seller_support_phone || '+255 700 000 111'}</span>
+                                        <a href={`tel:${supportConfig.seller_support_phone || '+255 700 000 111'}`} className="flex flex-col rounded-xl bg-ui-inset p-3 transition-colors hover:bg-ui-canvas">
+                                            <span className="text-sm font-semibold uppercase text-ui-muted tracking-widest mb-1 group-hover:text-ui-text">Call Support</span>
+                                            <span className="text-sm font-bold text-ui-text tabular-nums">{supportConfig.seller_support_phone || '+255 700 000 111'}</span>
                                         </a>
-                                        <a href={`mailto:${supportConfig.seller_support_email || 'vendor-support@chapuu.co.tz'}`} className="bg-dark-950 hover:bg-dark-900 border border-white/5 rounded-xl p-3 flex flex-col transition-all group">
-                                            <span className="text-[8px] font-black uppercase text-slate-500 tracking-widest mb-1 group-hover:text-primary-400">Email Support</span>
-                                            <span className="text-xs font-bold text-white font-mono break-all">{supportConfig.seller_support_email || 'vendor-support@chapuu.co.tz'}</span>
+                                        <a href={`mailto:${supportConfig.seller_support_email || 'vendor-support@chapuu.co.tz'}`} className="bg-ui-panel hover:bg-ui-panel  rounded-xl p-3 flex flex-col transition-all group">
+                                            <span className="text-sm font-semibold uppercase text-ui-muted tracking-widest mb-1 group-hover:text-ui-text">Email Support</span>
+                                            <span className="text-sm font-bold text-ui-text tabular-nums break-all">{supportConfig.seller_support_email || 'vendor-support@chapuu.co.tz'}</span>
                                         </a>
-                                        <a href={`sms:${supportConfig.seller_support_sms || '+255 700 000 111'}`} className="bg-dark-950 hover:bg-dark-900 border border-white/5 rounded-xl p-3 flex flex-col transition-all group">
-                                            <span className="text-[8px] font-black uppercase text-slate-500 tracking-widest mb-1 group-hover:text-primary-400">Priority SMS</span>
-                                            <span className="text-xs font-bold text-white font-mono">{supportConfig.seller_support_sms || '+255 700 000 111'}</span>
+                                        <a href={`sms:${supportConfig.seller_support_sms || '+255 700 000 111'}`} className="bg-ui-panel hover:bg-ui-panel  rounded-xl p-3 flex flex-col transition-all group">
+                                            <span className="text-sm font-semibold uppercase text-ui-muted tracking-widest mb-1 group-hover:text-ui-text">Priority SMS</span>
+                                            <span className="text-sm font-bold text-ui-text tabular-nums">{supportConfig.seller_support_sms || '+255 700 000 111'}</span>
                                         </a>
                                     </div>
                                 </div>
@@ -2073,218 +1862,196 @@ export default function SellerDashboard() {
 
             {/* Other views omitted for brevity, adding back QR and NOTICES */}
             {activeView === 'TEAM' && (userRole === 'SELLER' || userRole === 'ADMIN' || userRole === 'SUPERUSER') && (
-                <div className="glass-dark border border-white/5 rounded-3xl p-6 max-w-6xl mx-auto w-full">
-                    <div className="flex justify-between items-center mb-8 pb-4 border-b border-white/5">
-                        <div>
-                            <h2 className="text-2xl font-bold text-white flex items-center gap-2 uppercase tracking-tighter">
-                                <Users className="text-primary-500" /> Team Management
-                            </h2>
-                            <p className="text-xs text-slate-500 mt-1">Manage worker accounts and permissions for {storeDetails?.name}</p>
-                        </div>
-                        <button onClick={() => setShowHireModal(true)} className="bg-primary-500 hover:bg-primary-400 text-dark-950 font-bold px-4 py-2 rounded-xl flex items-center gap-2 text-sm transition-all shadow-lg shadow-primary-500/20">
-                            <UserPlus size={18} /> Hire Staff
+                <section aria-label="Staff">
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                        <p className="text-sm text-ui-muted">{staffState === 'ready' ? staffList.filter(person => person.is_active).length + ' active · ' + staffList.length + ' total' : staffState === 'loading' ? 'Loading team…' : 'Could not load staff'}</p>
+                        {staffState === 'error' && <button onClick={fetchStaff}>Retry</button>}
+                        <button onClick={() => setShowHireModal(true)} className="flex min-h-11 items-center gap-2 rounded-full bg-ui-primary px-4 text-sm font-semibold text-ui-on-primary">
+                            <UserPlus size={17} /> Add staff
                         </button>
                     </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <div className="grid gap-3">
                         {staffList.map(staff => (
-                            <div key={staff.id} className={`bg-dark-900 border rounded-2xl p-5 relative overflow-hidden transition-all ${!staff.is_active ? 'opacity-50 grayscale border-white/5' : 'border-white/10 hover:border-primary-500/30'}`}>
-                                <div className="flex justify-between items-start mb-4">
-                                    <div className="flex items-center gap-3">
-                                        <div className="w-10 h-10 rounded-full bg-dark-800 flex items-center justify-center text-primary-500 border border-white/5 font-bold">
-                                            {staff.first_name?.[0] || staff.username[0].toUpperCase()}
-                                        </div>
-                                        <div>
-                                            <h3 className="font-bold text-white text-sm">{staff.first_name} {staff.last_name}</h3>
-                                            <p className="text-[10px] text-slate-500 font-mono">@{staff.username}</p>
-                                        </div>
-                                    </div>
-                                    <div className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase ${
-                                        staff.role === 'CHEF' ? 'bg-orange-500/20 text-orange-400' :
-                                        staff.role === 'ACCOUNTANT' ? 'bg-indigo-500/20 text-indigo-400' :
-                                        'bg-purple-500/20 text-purple-400'
-                                    }`}>
-                                        {staff.role}
+                            <article key={staff.id} className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl bg-ui-panel p-4 text-sm">
+                                <div className="flex min-w-0 flex-1 basis-52 items-center gap-3">
+                                    <span className="grid size-11 shrink-0 place-items-center rounded-full bg-ui-inset font-semibold" aria-hidden="true">
+                                        {(staff.first_name?.[0] || staff.username?.[0])?.toUpperCase()}{staff.last_name?.[0]?.toUpperCase()}
+                                    </span>
+                                    <div className="min-w-0 wrap-anywhere">
+                                        <h3 className="font-semibold">{[staff.first_name,staff.last_name].filter(Boolean).join(' ') || staff.username}</h3>
+                                        <p className="text-ui-muted">@{staff.username}{staff.store_name && ' · ' + staff.store_name}</p>
                                     </div>
                                 </div>
-                                
-                                <div className="space-y-2 mb-6">
-                                    <div className="flex items-center gap-2 text-[10px] text-slate-400">
-                                        <Phone size={12} /> {staff.phone_number || 'No phone'}
-                                    </div>
-                                    <div className="flex items-center gap-2 text-[10px] text-slate-400">
-                                        <div className={`w-1.5 h-1.5 rounded-full ${staff.is_active ? 'bg-green-500' : 'bg-red-500'}`}></div>
-                                        {staff.is_active ? 'Active on Duty' : 'Deactivated / Fired'}
-                                    </div>
+                                <div className="flex flex-1 basis-52 flex-wrap items-center gap-x-4 gap-y-1">
+                                    <span>{{CHEF:'Chef',ACCOUNTANT:'Accountant',DELIVERY:'Delivery'}[staff.role] || staff.role}</span>
+                                    <span className={staff.is_active ? 'text-ui-success-text' : 'text-ui-error-text'}>{staff.is_active ? 'Active' : 'Inactive'}</span>
+                                    {staff.phone_number && <a href={'tel:' + staff.phone_number} className="flex w-full items-center gap-1.5 text-ui-muted"><Phone size={14}/>{staff.phone_number}</a>}
                                 </div>
-
-                                <div className="flex gap-2">
-                                    <button onClick={() => handleResetStaffPassword(staff.id)} className="flex-1 bg-white/5 hover:bg-white/10 text-slate-300 py-2 rounded-lg text-[10px] font-black uppercase transition-all flex items-center justify-center gap-2">
-                                        <Key size={12} /> Reset Pass
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <button onClick={() => setTeamAction({ staff, action: 'reset_password' })} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-ui-inset px-3 font-medium">
+                                        <Key size={15} /> Reset password
                                     </button>
-                                    {staff.is_active ? (
-                                        <button onClick={() => handleDeactivateStaff(staff.id)} className="px-3 bg-red-500/10 hover:bg-red-500/20 text-red-500 py-2 rounded-lg transition-colors border border-red-500/20" title="Fire Staff">
-                                            <Power size={14} />
-                                        </button>
-                                    ) : (
-                                        <button onClick={() => handleReactivateStaff(staff.id)} className="px-3 bg-green-500/10 hover:bg-green-500/20 text-green-500 py-2 rounded-lg transition-colors border border-green-500/20" title="Rehire Staff">
-                                            <UserPlus size={14} />
-                                        </button>
-                                    )}
+                                    <button onClick={() => setTeamAction({ staff, action: staff.is_active ? 'deactivate' : 'reactivate' })}
+                                        className={'min-h-11 rounded-full px-2 font-medium ' + (staff.is_active ? 'text-ui-error-text' : 'text-ui-success-text')}>
+                                        {staff.is_active ? 'Deactivate' : 'Reactivate'}
+                                    </button>
                                 </div>
-                            </div>
+                            </article>
                         ))}
-                        {staffList.length === 0 && <div className="col-span-full py-12 text-center text-slate-600"><Users size={48} className="mx-auto mb-4 opacity-20" /><p>No staff accounts found.</p></div>}
+                        {staffState === 'ready' && !staffList.length && <p className="py-8 text-center text-ui-muted">Add a chef, cashier or driver to get started.</p>}
                     </div>
-                </div>
+                </section>
             )}
 
+            {teamAction && (
+                <SellerDialog titleId="team-action" onDismiss={() => !teamBusy && setTeamAction(null)} dismissOnBackdrop>
+                    <form onSubmit={handleTeamAction} className="seller-dialog-content space-y-4">
+                        <h2 id="team-action" className="text-xl font-semibold">
+                            {teamAction.action === 'reset_password' ? 'Reset password' : teamAction.action === 'deactivate' ? 'Deactivate staff' : 'Reactivate staff'}
+                        </h2>
+                        <p className="wrap-anywhere text-ui-muted">@{teamAction.staff.username} · {teamAction.staff.store_name}</p>
+                        {teamAction.action === 'reset_password' ?
+                            <label className="block text-sm">New password
+                                <input required autoComplete="new-password" minLength={8} type="password" name="password" placeholder="At least 8 characters" className="mt-2 block w-full rounded-xl bg-ui-inset p-3"/>
+                            </label> :
+                            <p>{teamAction.action === 'deactivate' ? 'This person will lose access to their staff account.' : 'This person will regain access to their previous role.'}</p>}
+                        <div className="flex justify-end gap-3">
+                            <button type="button" disabled={teamBusy} onClick={() => setTeamAction(null)} className="min-h-11 px-3">Cancel</button>
+                            <button disabled={teamBusy} className="min-h-11 rounded-full bg-ui-primary px-5 font-semibold text-ui-on-primary">Confirm</button>
+                        </div>
+                    </form>
+                </SellerDialog>
+            )}
             {/* Hire Staff Modal */}
             <AnimatePresence>
                 {showHireModal && (
-                    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-                        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowHireModal(false)} className="absolute inset-0 bg-dark-950/80 backdrop-blur-sm" />
-                        <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }} className="bg-dark-900 border border-white/10 rounded-[2.5rem] p-8 w-full max-w-md relative z-10 shadow-2xl">
-                            <h2 className="text-2xl font-black text-white uppercase italic tracking-tight mb-2">Onboard Staff</h2>
-                            <p className="text-sm text-slate-400 mb-6">Create a secure account for your team member.</p>
-                            
+                    <SellerDialog titleId="seller-dialog-hire" onDismiss={() => setShowHireModal(false)} dismissOnBackdrop>
+                        <Motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }} className="seller-dialog-content">
+                            <h2 id="seller-dialog-hire" className="text-2xl font-semibold text-ui-text mb-2">Add staff</h2>
+                            <p className="text-sm text-ui-muted mb-6">New team members will work at {storeDetails?.name}.</p>
+
                             <form onSubmit={handleHire} className="space-y-4">
-                                <div className="grid grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 gap-4 min-[400px]:grid-cols-2">
                                     <div>
-                                        <label className="text-[10px] font-black uppercase text-slate-500 mb-1 block">First Name</label>
-                                        <input required type="text" className="w-full bg-dark-950 border border-white/5 rounded-xl px-4 py-3 text-sm focus:border-primary-500 outline-none" value={hireForm.first_name} onChange={e => setHireForm({...hireForm, first_name: e.target.value})} />
+                                        <label htmlFor="seller-field-first-name" className="text-sm font-medium text-ui-muted mb-1 block">First Name</label>
+                                        <input id="seller-field-first-name" required type="text" className="w-full bg-ui-panel border border-ui-border rounded-xl px-4 py-3 text-sm focus:border-ui-focus outline-none" value={hireForm.first_name} onChange={e => setHireForm({...hireForm, first_name: e.target.value})} />
                                     </div>
                                     <div>
-                                        <label className="text-[10px] font-black uppercase text-slate-500 mb-1 block">Last Name</label>
-                                        <input required type="text" className="w-full bg-dark-950 border border-white/5 rounded-xl px-4 py-3 text-sm focus:border-primary-500 outline-none" value={hireForm.last_name} onChange={e => setHireForm({...hireForm, last_name: e.target.value})} />
-                                    </div>
-                                </div>
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div>
-                                        <label className="text-[10px] font-black uppercase text-slate-500 mb-1 block">Email Address</label>
-                                        <input required type="email" className="w-full bg-dark-950 border border-white/5 rounded-xl px-4 py-3 text-sm focus:border-primary-500 outline-none" value={hireForm.email} onChange={e => setHireForm({...hireForm, email: e.target.value})} />
-                                    </div>
-                                    <div>
-                                        <label className="text-[10px] font-black uppercase text-slate-500 mb-1 block">Phone Number</label>
-                                        <input required type="text" className="w-full bg-dark-950 border border-white/5 rounded-xl px-4 py-3 text-sm focus:border-primary-500 outline-none" value={hireForm.phone_number} onChange={e => setHireForm({...hireForm, phone_number: e.target.value})} />
+                                        <label htmlFor="seller-field-last-name" className="text-sm font-medium text-ui-muted mb-1 block">Last Name</label>
+                                        <input id="seller-field-last-name" required type="text" className="w-full bg-ui-panel border border-ui-border rounded-xl px-4 py-3 text-sm focus:border-ui-focus outline-none" value={hireForm.last_name} onChange={e => setHireForm({...hireForm, last_name: e.target.value})} />
                                     </div>
                                 </div>
-                                <div>
-                                    <label className="text-[10px] font-black uppercase text-slate-500 mb-1 block">Username</label>
-                                    <input required type="text" placeholder="e.g. juma_chef" className="w-full bg-dark-950 border border-white/5 rounded-xl px-4 py-3 text-sm focus:border-primary-500 outline-none" value={hireForm.username} onChange={e => setHireForm({...hireForm, username: e.target.value})} />
+                                <div className="grid grid-cols-1 gap-4 min-[400px]:grid-cols-2">
+                                    <div>
+                                        <label htmlFor="seller-field-email-address" className="text-sm font-medium text-ui-muted mb-1 block">Email Address</label>
+                                        <input id="seller-field-email-address" required type="email" className="w-full bg-ui-panel border border-ui-border rounded-xl px-4 py-3 text-sm focus:border-ui-focus outline-none" value={hireForm.email} onChange={e => setHireForm({...hireForm, email: e.target.value})} />
+                                    </div>
+                                    <div>
+                                        <label htmlFor="seller-field-phone-number" className="text-sm font-medium text-ui-muted mb-1 block">Phone Number</label>
+                                        <input id="seller-field-phone-number" required type="text" className="w-full bg-ui-panel border border-ui-border rounded-xl px-4 py-3 text-sm focus:border-ui-focus outline-none" value={hireForm.phone_number} onChange={e => setHireForm({...hireForm, phone_number: e.target.value})} />
+                                    </div>
                                 </div>
                                 <div>
-                                    <label className="text-[10px] font-black uppercase text-slate-500 mb-1 block">Initial Password</label>
-                                    <input required type="password" placeholder="Min 8 characters" className="w-full bg-dark-950 border border-white/5 rounded-xl px-4 py-3 text-sm focus:border-primary-500 outline-none" value={hireForm.password} onChange={e => setHireForm({...hireForm, password: e.target.value})} />
+                                    <label htmlFor="seller-field-username" className="text-sm font-medium text-ui-muted mb-1 block">Username</label>
+                                    <input id="seller-field-username" required type="text" placeholder="e.g. juma_chef" className="w-full bg-ui-panel border border-ui-border rounded-xl px-4 py-3 text-sm focus:border-ui-focus outline-none" value={hireForm.username} onChange={e => setHireForm({...hireForm, username: e.target.value})} />
                                 </div>
                                 <div>
-                                    <label className="text-[10px] font-black uppercase text-slate-500 mb-1 block">Operational Role</label>
-                                    <select className="w-full bg-dark-950 border border-white/5 rounded-xl px-4 py-3 text-sm focus:border-primary-500 outline-none text-white" value={hireForm.role} onChange={e => setHireForm({...hireForm, role: e.target.value})}>
-                                        <option value="CHEF">KITCHEN / CHEF</option>
-                                        <option value="ACCOUNTANT">CASHIER / ACCOUNTANT</option>
-                                        <option value="DELIVERY">DELIVERY DRIVER</option>
+                                    <label htmlFor="seller-field-initial-password" className="text-sm font-medium text-ui-muted mb-1 block">Initial Password</label>
+                                    <input id="seller-field-initial-password" autoComplete="new-password" minLength={8} required type="password" placeholder="Min 8 characters" className="w-full bg-ui-panel border border-ui-border rounded-xl px-4 py-3 text-sm focus:border-ui-focus outline-none" value={hireForm.password} onChange={e => setHireForm({...hireForm, password: e.target.value})} />
+                                </div>
+                                <div>
+                                    <label htmlFor="seller-field-operational-role" className="text-sm font-medium text-ui-muted mb-1 block">Operational Role</label>
+                                    <select id="seller-field-operational-role" className="w-full bg-ui-panel border border-ui-border rounded-xl px-4 py-3 text-sm focus:border-ui-focus outline-none text-ui-text" value={hireForm.role} onChange={e => setHireForm({...hireForm, role: e.target.value})}>
+                                        <option value="CHEF">Kitchen / chef</option>
+                                        <option value="ACCOUNTANT">Cashier / accountant</option>
+                                        <option value="DELIVERY">Delivery driver</option>
                                     </select>
                                 </div>
                                 <div className="pt-4 flex gap-3">
-                                    <button type="button" onClick={() => setShowHireModal(false)} className="flex-1 bg-white/5 hover:bg-white/10 text-white font-bold py-4 rounded-2xl transition-all">Cancel</button>
-                                    <button type="submit" className="flex-[2] bg-primary-500 hover:bg-primary-400 text-dark-950 font-bold py-4 rounded-2xl transition-all shadow-lg shadow-primary-500/20">Add to Team</button>
+                                    <button type="button" onClick={() => setShowHireModal(false)} className="flex-1 bg-ui-inset hover:bg-ui-inset text-ui-text font-bold py-3 rounded-full transition-all">Cancel</button>
+                                    <button type="submit" disabled={teamBusy} className="flex-[2] bg-ui-primary hover:opacity-85 text-ui-on-primary font-bold py-3 rounded-full transition-all">Add to Team</button>
                                 </div>
                             </form>
-                        </motion.div>
-                    </div>
+                        </Motion.div>
+                    </SellerDialog>
                 )}
             </AnimatePresence>
 
             {activeView === 'NOTICES' && (
-                <div className="glass-dark border border-white/5 rounded-3xl p-6 max-w-4xl mx-auto w-full">
-                    <h2 className="text-2xl font-bold text-white flex items-center gap-2 mb-6"><Bell className="text-primary-400" /> Staff Notices</h2>
-                    <div className="space-y-4">
-                        {notices.map(n => (
-                            <div key={n.id} className={`bg-dark-900 border transition-all rounded-xl p-4 relative ${!n.is_read ? 'border-primary-500/30' : 'border-white/10'}`}>
-                                {!n.is_read && <span className="absolute top-4 right-4 bg-primary-500 text-dark-950 text-[10px] font-black px-2 py-0.5 rounded-full animate-pulse shadow-lg shadow-primary-500/20">NEW</span>}
-                                <h3 className="text-lg font-bold text-primary-400">{n.title}</h3>
-                                <p className="text-slate-300 mt-2 whitespace-pre-wrap">{n.message}</p>
-                                <div className="flex justify-between items-center mt-4">
-                                    <span className="text-xs text-slate-500">From: Admin | {new Date(n.created_at).toLocaleString()}</span>
-                                    <div className="flex items-center gap-4">
-                                        {!n.is_read && (
-                                            <button 
-                                                onClick={() => handleMarkAsRead(n.id)}
-                                                className="text-[10px] font-black uppercase text-primary-400 hover:text-white transition-colors flex items-center gap-1 cursor-pointer"
-                                            >
-                                                <CheckCircle2 size={12} /> Mark as Read
-                                            </button>
-                                        )}
-                                        <button 
-                                            onClick={() => handleDeleteNotice(n.id)}
-                                            className="text-[10px] font-black uppercase text-red-500 hover:text-red-400 transition-colors flex items-center gap-1 cursor-pointer"
-                                        >
-                                            <Trash2 size={12} /> Delete
-                                        </button>
-                                    </div>
-                                </div>
+                <section aria-label="Staff notices" className="grid gap-3">
+                    {notices.map(n => (
+                        <article key={n.id} className="min-w-0 rounded-2xl bg-ui-panel px-4 pt-4 pb-2 sm:px-5">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ui-muted">
+                                {!n.is_read && <span className="inline-flex items-center gap-2 font-semibold text-ui-info-text"><span className="size-2 rounded-full bg-current"/>Unread</span>}
+                                <time dateTime={n.created_at}>{new Date(n.created_at).toLocaleString('en-GB', {dateStyle:'medium',timeStyle:'short'})}</time>
                             </div>
-                        ))}
-                        {notices.length === 0 && <EmptyState icon={<Bell size={48} />} text="No notices currently." />}
-                    </div>
-                </div>
+                            <h3 className="mt-2 font-semibold wrap-anywhere">{n.title}</h3>
+                            <p className="mt-1 max-w-prose whitespace-pre-wrap wrap-anywhere text-ui-muted">{n.message}</p>
+                            <div className="mt-2 flex gap-5 text-sm font-medium">
+                                {!n.is_read && <button onClick={() => handleMarkAsRead(n.id)} className="flex min-h-11 items-center gap-2"><CheckCircle2 size={16}/>Mark as read</button>}
+                                <button onClick={() => handleDeleteNotice(n.id)} className="flex min-h-11 items-center gap-2 text-ui-error-text"><Trash2 size={16}/>Delete</button>
+                            </div>
+                        </article>
+                    ))}
+                    {!notices.length && <p className="py-8 text-center text-ui-muted">No notices yet</p>}
+                </section>
             )}
 
             {activeView === 'QR' && storeDetails && canSeeAdminStuff && (
-                <div className="glass-dark border border-white/5 rounded-3xl p-6 max-w-xl mx-auto w-full flex flex-col items-center">
-                    <h2 className="text-2xl font-bold text-white mb-6">Store QR Code</h2>
-                    <div className="bg-white p-6 rounded-2xl mb-4">
+                <div className="seller-panel mx-auto flex max-w-xl flex-col items-center">
+                    <h2 className="text-2xl font-bold text-ui-text mb-6">Store QR Code</h2>
+                    <div className="seller-qr">
                         <QRCodeSVG value={storeUrl} size={256} />
                     </div>
-                    <p className="text-slate-400 text-center mb-6">Print this and place it on tables or counters so customers can easily access your digital menu.</p>
-                    <a href={storeUrl} target="_blank" rel="noreferrer" className="text-primary-400 font-bold hover:underline break-all text-center">{storeUrl}</a>
+                    <p className="text-ui-muted text-center mb-6">Print this and place it on tables or counters so customers can easily access your digital menu.</p>
+                    <a href={storeUrl} target="_blank" rel="noreferrer" className="text-ui-text font-bold hover:underline break-all text-center">{storeUrl}</a>
                 </div>
             )}
 
             {/* MODALS */}
             {/* POS MODAL */}
             {showPOSModal && (
-                <div className="fixed inset-0 bg-dark-950/90 backdrop-blur-md z-[100] flex items-center justify-center p-0 sm:p-4">
-                    <motion.div 
+                <SellerDialog titleId="seller-dialog-pos" onDismiss={() => setShowPOSModal(false)} wide>
+                    <Motion.div
                         initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}
-                        className="bg-dark-900 w-full h-full sm:h-[85vh] sm:max-w-5xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border border-white/10"
+                        className="seller-dialog-pos"
                     >
                         {/* Unified Top Header Bar */}
-                        <div className="p-5 border-b border-white/10 flex justify-between items-center bg-dark-900 shrink-0">
+                        <div className="p-5 border-b border-ui-border flex justify-between items-center bg-ui-panel shrink-0">
                             <div>
-                                <h3 className="text-lg md:text-xl font-black text-white uppercase tracking-tight flex items-center gap-2">
-                                    <ListOrdered size={20} className="text-primary-500" /> Point of Sale
+                                <h3 id="seller-dialog-pos" className="text-lg md:text-xl font-semibold text-ui-text uppercase tracking-tight flex items-center gap-2">
+                                    <ListOrdered size={20} className="text-ui-text" /> Point of Sale
                                 </h3>
-                                <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest mt-0.5">Terminal Checkout Operator</p>
+                                <p className="text-xs text-ui-muted font-bold uppercase tracking-widest mt-0.5">Terminal Checkout Operator</p>
                             </div>
-                            <button onClick={() => setShowPOSModal(false)} className="p-2 text-slate-400 hover:text-white rounded-xl bg-white/5 hover:bg-white/10 transition-all cursor-pointer"><X size={20} /></button>
+                            <button aria-label="Close dialog" onClick={() => setShowPOSModal(false)} className="p-2 text-ui-muted hover:text-ui-text rounded-xl bg-ui-inset hover:bg-ui-inset transition-all cursor-pointer"><X size={20} /></button>
                         </div>
 
                         {/* Mobile Tab Switcher */}
-                        <div className="flex sm:hidden border-b border-white/10 bg-dark-950/30 p-2 gap-2 shrink-0">
-                            <button 
+                        <div className="flex sm:hidden border-b border-ui-border bg-ui-panel p-2 gap-2 shrink-0">
+                            <button
                                 onClick={() => setPosActiveTab('products')}
                                 className={`flex-1 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                                    posActiveTab === 'products' 
-                                        ? 'bg-primary-500 text-dark-950' 
-                                        : 'bg-white/5 text-slate-400 hover:text-white hover:bg-white/10'
-                                }`}
+                                    posActiveTab === 'products'
+                                    ? 'bg-ui-primary text-ui-on-primary'
+                                    : 'bg-ui-inset text-ui-muted hover:text-ui-text hover:bg-ui-inset'
+ }`}
                             >
                                 <ShoppingBag size={14} /> Products
                             </button>
-                            <button 
+                            <button
                                 onClick={() => setPosActiveTab('cart')}
                                 className={`flex-1 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 relative cursor-pointer ${
-                                    posActiveTab === 'cart' 
-                                        ? 'bg-primary-500 text-dark-950' 
-                                        : 'bg-white/5 text-slate-400 hover:text-white hover:bg-white/10'
-                                }`}
+                                    posActiveTab === 'cart'
+                                    ? 'bg-ui-primary text-ui-on-primary'
+                                    : 'bg-ui-inset text-ui-muted hover:text-ui-text hover:bg-ui-inset'
+ }`}
                             >
                                 <ShoppingCart size={14} /> Cart
                                 {posCart.length > 0 && (
-                                    <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black ${
-                                        posActiveTab === 'cart' ? 'bg-dark-950 text-primary-500' : 'bg-primary-500 text-dark-900'
-                                    }`}>
+                                    <span className={`px-1.5 py-0.5 rounded-full text-xs font-semibold ${
+                                    posActiveTab === 'cart' ? 'bg-ui-panel text-ui-text' : 'bg-ui-primary text-ui-on-primary'
+ }`}>
                                         {posCart.reduce((sum, item) => sum + item.quantity, 0)}
                                     </span>
                                 )}
@@ -2294,25 +2061,25 @@ export default function SellerDashboard() {
                         {/* Columns Container */}
                         <div className="flex-1 flex flex-col sm:flex-row overflow-hidden min-h-0">
                             {/* Product Picker Column */}
-                            <div className={`flex-1 flex flex-col h-full overflow-hidden border-r border-white/5 bg-dark-950/30 ${posActiveTab === 'products' ? 'flex' : 'hidden sm:flex'}`}>
+                            <div className={`flex-1 flex flex-col h-full overflow-hidden border-r border-ui-border bg-ui-panel ${posActiveTab === 'products' ? 'flex' : 'hidden sm:flex'}`}>
                                 <div className="flex-1 overflow-y-auto p-4 md:p-6 grid grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4 custom-scrollbar">
                                     {posProducts.map(product => (
-                                        <button 
-                                            key={product.id} 
+                                        <button
+                                            key={product.id}
                                             onClick={() => addToPosCart(product)}
-                                            className="bg-dark-900 border border-white/5 rounded-2xl p-3 md:p-4 text-left hover:border-primary-500/50 transition-all group flex flex-col h-full shadow-lg cursor-pointer"
+                                            className="bg-ui-panel border border-ui-border rounded-2xl p-3 md:p-4 text-left hover:border-ui-border transition-all group flex flex-col h-full cursor-pointer"
                                         >
-                                            <div className="w-full aspect-square rounded-xl bg-dark-950 mb-3 overflow-hidden border border-white/5">
+                                            <div className="w-full aspect-square rounded-xl bg-ui-panel mb-3 overflow-hidden border border-ui-border">
                                                 {product.image ? (
                                                     <OptimizedImage src={product.image} alt={product.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" wrapperClassName="w-full h-full" />
                                                 ) : (
                                                     <div className="w-full h-full flex items-center justify-center text-slate-800"><ShoppingBag size={32} /></div>
                                                 )}
                                             </div>
-                                            <h4 className="font-bold text-white text-sm md:text-base line-clamp-1 group-hover:text-primary-400 transition-colors">{product.name}</h4>
+                                            <h4 className="font-bold text-ui-text text-sm md:text-base line-clamp-1 group-hover:text-ui-text transition-colors">{product.name}</h4>
                                             <div className="mt-auto pt-2 flex justify-between items-center">
-                                                <span className="text-primary-500 font-black text-sm md:text-base">{formatPrice(product.price)}</span>
-                                                <div className="w-8 h-8 rounded-full bg-primary-500/10 text-primary-500 flex items-center justify-center group-hover:bg-primary-500 group-hover:text-dark-900 transition-all">
+                                                <span className="text-ui-text font-semibold text-sm md:text-base">{formatPrice(product.price)}</span>
+                                                <div className="w-8 h-8 rounded-full bg-ui-inset text-ui-text flex items-center justify-center group-hover:bg-ui-primary group-hover:text-ui-on-primary transition-all">
                                                     <Plus size={16} />
                                                 </div>
                                             </div>
@@ -2322,10 +2089,10 @@ export default function SellerDashboard() {
                             </div>
 
                             {/* Cart Summary Column */}
-                            <div className={`w-full sm:w-80 md:w-96 bg-dark-900 flex flex-col h-full border-t sm:border-t-0 sm:border-l border-white/10 shadow-[-10px_0_30px_rgba(0,0,0,0.5)] ${posActiveTab === 'cart' ? 'flex' : 'hidden sm:flex'}`}>
-                                <div className="p-4 border-b border-white/5 flex items-center justify-between bg-dark-950/20 shrink-0">
-                                    <h4 className="font-black text-slate-400 uppercase tracking-widest text-[10px]">Current Order</h4>
-                                    <button onClick={() => setPosCart([])} className="text-[9px] font-black text-red-500 hover:text-red-400 uppercase tracking-widest cursor-pointer">Clear All</button>
+                            <div className={`w-full sm:w-80 md:w-96 bg-ui-panel flex flex-col h-full border-t sm:border-t-0 sm:border-l border-ui-border ${posActiveTab === 'cart' ? 'flex' : 'hidden sm:flex'}`}>
+                                <div className="p-4 border-b border-ui-border flex items-center justify-between bg-ui-panel shrink-0">
+                                    <h4 className="font-semibold text-ui-muted uppercase tracking-widest text-xs">Current Order</h4>
+                                    <button onClick={() => setPosCart([])} className="text-xs font-semibold text-ui-error-text hover:text-ui-error-text uppercase tracking-widest cursor-pointer">Clear All</button>
                                 </div>
 
                                 <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-4 custom-scrollbar">
@@ -2336,60 +2103,57 @@ export default function SellerDashboard() {
                                         </div>
                                     ) : (
                                         posCart.map(item => (
-                                            <div key={item.id} className="flex gap-4 items-center bg-dark-950/50 p-3 rounded-2xl border border-white/5">
+                                            <div key={item.id} className="flex gap-4 items-center bg-ui-panel p-3 rounded-2xl border border-ui-border">
                                                 <div className="flex-1">
-                                                    <h5 className="text-sm font-bold text-white line-clamp-1">{item.name}</h5>
-                                                    <p className="text-xs text-primary-500 font-black mt-1">{formatPrice(item.price * item.quantity)}</p>
+                                                    <h5 className="text-sm font-bold text-ui-text line-clamp-1">{item.name}</h5>
+                                                    <p className="text-xs text-ui-text font-semibold mt-1">{formatPrice(item.price * item.quantity)}</p>
                                                 </div>
-                                                <div className="flex items-center gap-2 bg-dark-900 rounded-xl p-1 border border-white/10">
-                                                    <button onClick={() => updatePosQty(item.id, -1)} className="p-1 hover:text-primary-400 text-slate-500 transition-colors cursor-pointer"><X size={14} /></button>
-                                                    <span className="w-6 text-center text-sm font-black text-white">{item.quantity}</span>
-                                                    <button onClick={() => updatePosQty(item.id, 1)} className="p-1 hover:text-primary-400 text-slate-500 transition-colors cursor-pointer"><Plus size={14} /></button>
+                                                <div className="flex items-center gap-2 bg-ui-panel rounded-xl p-1 border border-ui-border">
+                                                    <button onClick={() => updatePosQty(item.id, -1)} className="p-1 hover:text-ui-text text-ui-muted transition-colors cursor-pointer"><X size={14} /></button>
+                                                    <span className="w-6 text-center text-sm font-semibold text-ui-text">{item.quantity}</span>
+                                                    <button onClick={() => updatePosQty(item.id, 1)} className="p-1 hover:text-ui-text text-ui-muted transition-colors cursor-pointer"><Plus size={14} /></button>
                                                 </div>
-                                                <button onClick={() => removeFromPosCart(item.id)} className="text-red-500/50 hover:text-red-500 p-1 cursor-pointer"><Trash2 size={16} /></button>
+                                                <button onClick={() => removeFromPosCart(item.id)} className="text-ui-error-text hover:text-ui-error-text p-1 cursor-pointer"><Trash2 size={16} /></button>
                                             </div>
                                         ))
                                     )}
                                 </div>
 
-                                <div className="p-5 bg-dark-950/50 border-t border-white/10 space-y-4 shrink-0">
+                                <div className="p-5 bg-ui-panel border-t border-ui-border space-y-4 shrink-0">
                                     <div>
-                                        <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1.5 block">Customer Name</label>
-                                        <input 
-                                            type="text" 
+                                        <label htmlFor="seller-field-customer-name" className="text-xs font-semibold text-ui-muted uppercase tracking-widest mb-1.5 block">Customer Name</label>
+                                        <input id="seller-field-customer-name"
+                                            type="text"
                                             placeholder="e.g. John Doe"
                                             value={posCustomerName}
                                             onChange={e => setPosCustomerName(e.target.value)}
-                                            className="w-full bg-dark-900 border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:border-primary-500 outline-none transition-all font-medium"
+                                            className="w-full bg-ui-panel border border-ui-border rounded-xl px-4 py-3 text-ui-text text-sm focus:border-ui-focus outline-none transition-all font-medium"
                                         />
                                     </div>
-                                    
+
                                     <label className="flex items-center gap-3 cursor-pointer group">
-                                        <div className={`w-10 h-6 rounded-full transition-colors relative ${posSkipKitchen ? 'bg-primary-500' : 'bg-dark-800'}`}>
-                                            <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-transform ${posSkipKitchen ? 'left-5' : 'left-1'}`}></div>
-                                        </div>
-                                        <input type="checkbox" className="hidden" checked={posSkipKitchen} onChange={e => setPosSkipKitchen(e.target.checked)} />
-                                        <span className="text-xs font-bold text-slate-400 group-hover:text-white transition-colors">Skip Kitchen Queue</span>
+                                        <input type="checkbox" className="peer order-first size-4" checked={posSkipKitchen} onChange={e => setPosSkipKitchen(e.target.checked)} />
+                                        <span className="text-xs font-bold text-ui-muted group-hover:text-ui-text transition-colors">Skip Kitchen Queue</span>
                                     </label>
 
                                     <div className="pt-2 space-y-3">
                                         <div className="flex justify-between items-end mb-2">
-                                            <span className="text-xs font-bold text-slate-500 uppercase tracking-widest">Total Amount</span>
-                                            <span className="text-xl md:text-2xl font-black text-white tracking-tight">
+                                            <span className="text-xs font-bold text-ui-muted uppercase tracking-widest">Total Amount</span>
+                                            <span className="text-xl md:text-2xl font-semibold text-ui-text tracking-tight">
                                                 {formatPrice(posCart.reduce((sum, i) => sum + (i.price * i.quantity), 0))}
                                             </span>
                                         </div>
                                         <div className="flex gap-3">
-                                            <button 
+                                            <button
                                                 onClick={() => setShowPOSModal(false)}
-                                                className="flex-1 py-3.5 rounded-2xl bg-white/5 text-white font-bold text-sm hover:bg-white/10 transition-all border border-white/5 cursor-pointer"
+                                                className="flex-1 py-3.5 rounded-2xl bg-ui-inset text-ui-text font-bold text-sm hover:bg-ui-inset transition-all border border-ui-border cursor-pointer"
                                             >
                                                 Cancel
                                             </button>
-                                            <button 
+                                            <button
                                                 disabled={posCart.length === 0}
                                                 onClick={handlePOSCheckout}
-                                                className="flex-[2] py-3.5 rounded-2xl bg-primary-500 text-dark-900 font-black text-sm hover:bg-primary-400 transition-all shadow-[0_10px_30px_rgba(249,115,22,0.3)] disabled:opacity-50 disabled:shadow-none cursor-pointer"
+                                                className="flex-[2] py-3.5 rounded-2xl bg-ui-primary text-ui-on-primary font-semibold text-sm hover:opacity-85 transition-all disabled:opacity-50 disabled:shadow-none cursor-pointer"
                                             >
                                                 PLACE ORDER
                                             </button>
@@ -2398,89 +2162,82 @@ export default function SellerDashboard() {
                                 </div>
                             </div>
                         </div>
-                    </motion.div>
-                </div>
+                    </Motion.div>
+                </SellerDialog>
             )}
 
             {verifyModal.open && (
-                <div className="fixed inset-0 bg-dark-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                    <div className="bg-dark-900 border border-indigo-500/30 w-full max-w-md rounded-3xl shadow-2xl p-6 overflow-y-auto max-h-[80vh]">
-                        <h3 className="text-xl font-bold text-white mb-4">Verify Payment: #{verifyModal.order.id}</h3>
-                        <div className="mb-4 text-slate-300">
-                            Current Total: <strong className="text-primary-400">{formatPriceStatic(verifyModal.order.total_amount)}</strong>
+                <SellerDialog titleId="seller-dialog-verify" onDismiss={() => setVerifyModal({ open: false, order: null, fee: '' })}>
+                    <div className="seller-dialog-content">
+                        <h3 id="seller-dialog-verify" className="text-xl font-bold text-ui-text mb-4">Verify Payment: #{verifyModal.order.id}</h3>
+                        <div className="mb-4 text-ui-muted">
+                            <strong className="text-ui-text">{formatPriceStatic(verifyModal.order.total_amount)}</strong>
+                            <span className="ml-2 capitalize">{verifyModal.order.fulfillment_mode?.toLowerCase().replaceAll('_', ' ')}</span>
                         </div>
-                        
-                        {/* Customer payment proof */}
+
+                        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                            <OrderPrintCustomer order={verifyModal.order} />
+                            <button type="button" onClick={() => handlePrintOrder(verifyModal.order)} className="seller-secondary">
+                                <Printer size={16} aria-hidden="true" /> Print slip
+                            </button>
+                        </div>
+
                         {verifyModal.order.payment_message && (
-                            <div className="mb-4 bg-dark-950 border border-white/10 rounded-xl p-4">
-                                <p className="text-xs font-bold text-slate-400 uppercase mb-1">Payment Message / Ref</p>
-                                <p className="text-white text-sm whitespace-pre-wrap">{verifyModal.order.payment_message}</p>
+                            <div className="mb-4">
+                                <p className="text-xs font-bold text-ui-muted uppercase mb-1">Payment reference</p>
+                                <p className="text-ui-text text-sm whitespace-pre-wrap break-words">{verifyModal.order.payment_message}</p>
                             </div>
                         )}
                         {verifyModal.order.payment_receipt && (
-                            <div className="mb-4">
-                                <p className="text-xs font-bold text-slate-400 uppercase mb-1">Receipt Image</p>
-                                <OptimizedImage
-                                    src={resolveMediaUrl(verifyModal.order.payment_receipt)}
-                                    alt="Payment receipt"
-                                    className="rounded-xl max-h-60 w-full object-contain border border-white/10"
-                                    wrapperClassName="w-full"
-                                    eager
-                                />
-                            </div>
+                            <PaymentReceiptPreview key={verifyModal.order.id} orderId={verifyModal.order.id} />
                         )}
                         {/* Order items summary */}
                         <div className="mb-4">
-                            <p className="text-xs font-bold text-slate-400 uppercase mb-2">Items Ordered</p>
+                            <p className="text-xs font-bold text-ui-muted uppercase mb-2">Items Ordered</p>
                             {verifyModal.order.items?.map(item => (
-                                <div key={item.id} className="flex justify-between text-sm text-slate-300 py-1">
-                                    <span>{item.quantity}x {item.product.name}</span>
-                                    <span className="text-white font-bold">{formatPriceStatic(item.unit_price * item.quantity)}</span>
+                                <div key={item.id} className="flex flex-wrap justify-between gap-x-3 text-sm text-ui-muted py-1">
+                                    <div className="min-w-0">
+                                        <span>{item.quantity} × {orderItemName(item)}</span>
+                                        <OrderOptions summary={item.option_summary} />
+                                    </div>
+                                    <span className="text-ui-text font-bold">{formatPriceStatic((orderItemPrice(item) ?? 0) * item.quantity)}</span>
                                 </div>
                             ))}
                             {verifyModal.order.pos_custom_items?.map((item, idx) => (
-                                <div key={`custom-${idx}`} className="flex justify-between text-sm text-amber-300/80 py-1">
-                                    <span>{item.quantity}x {item.name} <span className="text-[9px] uppercase tracking-wider text-amber-500/50">(POS)</span></span>
-                                    <span className="text-white font-bold">{formatPriceStatic(item.price * item.quantity)}</span>
+                                <div key={`custom-${idx}`} className="flex justify-between text-sm text-ui-warning-text py-1">
+                                    <span>{item.quantity}x {item.name} <span className="text-xs uppercase tracking-wider text-ui-warning-text">(POS)</span></span>
+                                    <span className="text-ui-text font-bold">{formatPriceStatic(item.price * item.quantity)}</span>
                                 </div>
                             ))}
                         </div>
-                        {/* Customer info */}
-                        <div className="flex gap-4 text-sm text-slate-400 mb-4">
-                            <span>Mode: <strong className="text-white">{verifyModal.order.fulfillment_mode}</strong></span>
-                            {verifyModal.order.customer_phone && (
-                                <span>Phone: <strong className="text-white">{verifyModal.order.customer_phone}</strong></span>
-                            )}
-                        </div>
-
                         {verifyModal.order.fulfillment_mode === 'DELIVERY' && (
                             <div className="mb-6">
-                                <label className="block text-sm font-bold text-slate-400 mb-2">Assign Delivery Fee (If Applicable)</label>
-                                <input
+                                <label htmlFor="seller-verify-delivery-fee" className="block text-sm font-bold text-ui-muted mb-2">Assign Delivery Fee (If Applicable)</label>
+                                <input id="seller-verify-delivery-fee"
                                     type="number" step="0.01" min="0"
                                     value={verifyModal.fee}
                                     onChange={e => setVerifyModal({...verifyModal, fee: e.target.value})}
                                     placeholder="e.g. 5.00"
-                                    className="w-full bg-dark-950 border border-white/10 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-indigo-500"
+                                    className="w-full bg-ui-panel border border-ui-border rounded-lg px-4 py-3 text-ui-text focus:outline-none focus:border-ui-focus"
                                 />
-                                <p className="text-xs text-slate-500 mt-2">This will be added to the customer's total.</p>
+                                <p className="text-xs text-ui-muted mt-2">This will be added to the customer's total.</p>
                             </div>
                         )}
                         <div className="flex gap-4">
-                            <button onClick={() => setVerifyModal({open: false, order: null, fee: ''})} className="flex-1 py-3 rounded-xl bg-dark-800 text-white font-bold hover:bg-dark-700">Cancel</button>
-                            <button 
+                            <button onClick={() => setVerifyModal({open: false, order: null, fee: ''})} className="flex-1 py-3 rounded-full bg-ui-inset text-ui-text font-bold hover:bg-ui-inset">Cancel</button>
+                            <button
                                 onClick={() => {
                                     const payload = {};
                                     if (verifyModal.fee) payload.delivery_fee = verifyModal.fee;
                                     advanceOrderState(verifyModal.order.id, 'PAID', payload);
-                                }} 
-                                className="flex-1 py-3 rounded-xl bg-indigo-500 text-white font-bold hover:bg-indigo-400"
+                                }}
+                                className="flex-1 py-3 rounded-full bg-ui-primary text-ui-on-primary hover:opacity-85"
                             >
                                 Confirm Paid
                             </button>
                         </div>
                     </div>
-                </div>
+                </SellerDialog>
             )}
 
             {/* Handoff Verification PIN Entry Modal */}
@@ -2489,30 +2246,25 @@ export default function SellerDashboard() {
                     const currentOrder = ordersArray.find(o => o.id === handoffPinModal.orderId);
                     const isLocked = currentOrder?.is_locked;
                     return (
-                        <motion.div
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-dark-950/80 backdrop-blur-sm"
-                        >
-                            <motion.div
+                        <SellerDialog titleId="seller-dialog-handoff" onDismiss={() => setHandoffPinModal({ open: false, orderId: null, pin: '', loading: false })}>
+                            <Motion.div
                                 initial={{ scale: 0.95, y: 20 }}
                                 animate={{ scale: 1, y: 0 }}
                                 exit={{ scale: 0.95, y: 20 }}
-                                className="bg-dark-900 border border-white/10 rounded-3xl p-6 max-w-sm w-full shadow-2xl relative"
+                                className="seller-dialog-content"
                             >
                                 <button
-                                    onClick={() => setHandoffPinModal({ open: false, orderId: null, pin: '', loading: false })}
-                                    className="absolute top-4 right-4 p-1.5 bg-white/5 hover:bg-white/10 rounded-lg text-slate-400 hover:text-white transition-colors"
+                                    aria-label="Close dialog" onClick={() => setHandoffPinModal({ open: false, orderId: null, pin: '', loading: false })}
+                                    className="absolute top-4 right-4 p-1.5 bg-ui-inset hover:bg-ui-inset rounded-lg text-ui-muted hover:text-ui-text transition-colors"
                                 >
                                     <X size={18} />
                                 </button>
 
-                                <h3 className="text-xl font-bold text-white mb-2 text-center flex items-center justify-center gap-2">
+                                <h3 id="seller-dialog-handoff" className="text-xl font-bold text-ui-text mb-2 text-center flex items-center justify-center gap-2">
                                     {isLocked ? (
                                         <>
-                                            <AlertTriangle className="text-red-500 shrink-0" size={22} />
-                                            <span className="text-red-500">Order Locked</span>
+                                            <AlertTriangle className="text-ui-error-text shrink-0" size={22} />
+                                            <span className="text-ui-error-text">Order Locked</span>
                                         </>
                                     ) : (
                                         "Fulfillment Handoff"
@@ -2521,64 +2273,68 @@ export default function SellerDashboard() {
 
                                 {isLocked ? (
                                     <div className="space-y-4 text-center mt-4">
-                                        <div className="bg-red-500/10 border border-red-500/20 p-4 rounded-2xl text-left">
-                                            <p className="text-xs text-red-400 font-bold mb-2 flex items-center gap-1.5">
+                                        <div className="bg-ui-error-bg border border-ui-error-border p-4 rounded-2xl text-left">
+                                            <p className="text-xs text-ui-error-text font-bold mb-2 flex items-center gap-1.5">
                                                 <AlertTriangle size={12} />
                                                 SAFETY POLICY WARNING
                                             </p>
-                                            <p className="text-xs text-slate-300 leading-relaxed font-medium">
-                                                Order is locked due to too many failed attempts (5/5). 
+                                            <p className="text-xs text-ui-muted leading-relaxed font-medium">
+                                                Order is locked due to too many failed attempts (5/5).
                                                 {supportConfig.policy_warning}
                                             </p>
                                         </div>
 
                                         <button
-                                            onClick={() => handleStaffManualVerify(handoffPinModal.orderId)}
+                                            onClick={handleStaffManualVerify}
                                             disabled={handoffPinModal.loading}
-                                            className="w-full bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white font-bold py-3 rounded-xl shadow-lg transition-all text-sm uppercase tracking-wider font-sans animate-bounce"
+                                            className="w-full bg-ui-error-bg hover:bg-ui-error-bg disabled:opacity-50 text-ui-text font-bold py-3 rounded-xl transition-all text-sm uppercase tracking-wider font-sans"
                                         >
                                             {handoffPinModal.loading ? 'Overriding...' : 'Force Manual Override'}
                                         </button>
 
                                         <a
                                             href={`sms:${supportConfig.seller_support_sms || '+255 700 000 111'}?body=Chapuu%20Security%3A%20Order%20%23${handoffPinModal.orderId}%20at%20${storeDetails?.name || 'Store'}%20has%20been%20locked.%20Please%20verify%20for%20manual%20override.`}
-                                            className="w-full bg-dark-800 hover:bg-dark-700 text-white font-bold py-3 rounded-xl shadow-lg transition-all text-sm uppercase tracking-wider block text-center border border-white/10 font-sans mt-2"
+                                            className="w-full bg-ui-inset hover:bg-ui-inset text-ui-text font-bold py-3 rounded-xl transition-all text-sm uppercase tracking-wider block text-center border border-ui-border font-sans mt-2"
                                         >
                                             Report Lock via SMS
                                         </a>
                                     </div>
                                 ) : (
                                     <>
-                                        <p className="text-xs text-slate-400 text-center mb-6">
+                                        <p className="text-xs text-ui-muted text-center mb-6">
                                             Enter the 6-digit confirmation code provided by the customer for Order #{handoffPinModal.orderId}.
                                         </p>
 
                                         <div className="flex justify-center mb-6">
                                             <input
                                                 type="text"
+                                                inputMode="numeric"
+                                                autoComplete="one-time-code"
+                                                aria-label="Six-digit handoff PIN"
                                                 maxLength="6"
                                                 value={handoffPinModal.pin}
                                                 onChange={(e) => {
                                                     const val = e.target.value.replace(/\D/g, '');
-                                                    setHandoffPinModal(prev => ({ ...prev, pin: val }));
+                                                    setHandoffPinModal(prev => ({ ...prev, pin: val, error: '' }));
                                                 }}
                                                 placeholder="000000"
-                                                className="bg-dark-950 border border-white/10 rounded-xl px-4 py-3 text-center text-3xl font-black font-mono tracking-widest text-primary-500 focus:outline-none focus:border-primary-500 w-48 transition-all"
+                                                className="bg-ui-panel border border-ui-border rounded-xl px-4 py-3 text-center text-3xl font-semibold font-mono tracking-widest text-ui-text focus:outline-none focus:border-ui-focus w-48 transition-all"
                                                 autoFocus
                                             />
                                         </div>
 
+                                        {handoffPinModal.error && <p role="alert" className="mb-4 text-sm text-ui-error-text">{handoffPinModal.error}</p>}
                                         <button
                                             onClick={handleConfirmHandoffPin}
                                             disabled={handoffPinModal.loading || handoffPinModal.pin.length !== 6}
-                                            className="w-full bg-primary-500 hover:bg-primary-400 disabled:opacity-50 text-dark-950 font-bold py-3 rounded-xl shadow-lg transition-all"
+                                            className="w-full bg-ui-primary hover:opacity-85 disabled:opacity-50 text-ui-on-primary font-bold py-3 rounded-xl transition-all"
                                         >
                                             {handoffPinModal.loading ? 'Verifying...' : 'Verify & Complete'}
                                         </button>
                                     </>
                                 )}
-                            </motion.div>
-                        </motion.div>
+                            </Motion.div>
+                        </SellerDialog>
                     );
                 })()}
             </AnimatePresence>
@@ -2586,43 +2342,38 @@ export default function SellerDashboard() {
             {/* Update Delivery Fee Modal */}
             <AnimatePresence>
                 {updateFeeModal.open && updateFeeModal.order && (
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-dark-950/80 backdrop-blur-sm"
-                    >
-                        <motion.div
+                    <SellerDialog titleId="seller-dialog-delivery-fee" onDismiss={() => setUpdateFeeModal({ open: false, order: null, fee: '' })}>
+                        <Motion.div
                             initial={{ scale: 0.95, y: 20 }}
                             animate={{ scale: 1, y: 0 }}
                             exit={{ scale: 0.95, y: 20 }}
-                            className="bg-dark-900 border border-white/10 rounded-3xl p-6 max-w-sm w-full shadow-2xl relative text-left"
+                            className="seller-dialog-content"
                         >
                             <button
-                                onClick={() => setUpdateFeeModal({ open: false, order: null, fee: '' })}
-                                className="absolute top-4 right-4 p-1.5 bg-white/5 hover:bg-white/10 rounded-lg text-slate-400 hover:text-white transition-colors"
+                                aria-label="Close dialog" onClick={() => setUpdateFeeModal({ open: false, order: null, fee: '' })}
+                                className="absolute top-4 right-4 p-1.5 bg-ui-inset hover:bg-ui-inset rounded-lg text-ui-muted hover:text-ui-text transition-colors"
                             >
                                 <X size={18} />
                             </button>
 
-                            <h3 className="text-xl font-bold text-white mb-2 text-center">
+                            <h3 id="seller-dialog-delivery-fee" className="text-xl font-bold text-ui-text mb-2 text-center">
                                 Edit Delivery Fee
                             </h3>
-                            <p className="text-xs text-slate-400 text-center mb-6">
+                            <p className="text-xs text-ui-muted text-center mb-6">
                                 Update the delivery fee for Order #{updateFeeModal.order.id}. This will notify the customer.
                             </p>
 
                             <div className="space-y-4">
                                 <div>
-                                    <label className="text-xs text-slate-400 block mb-1">New Delivery Fee</label>
-                                    <input
+                                    <label htmlFor="seller-field-new-delivery-fee" className="text-xs text-ui-muted block mb-1">New Delivery Fee</label>
+                                    <input id="seller-field-new-delivery-fee"
                                         type="number"
                                         step="0.01"
                                         min="0"
                                         placeholder="Enter fee amount"
                                         value={updateFeeModal.fee}
                                         onChange={(e) => setUpdateFeeModal(prev => ({ ...prev, fee: e.target.value }))}
-                                        className="w-full bg-dark-950 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary-500 text-sm font-semibold"
+                                        className="w-full bg-ui-panel border border-ui-border rounded-xl px-4 py-3 text-ui-text focus:outline-none focus:border-ui-focus text-sm font-semibold"
                                         autoFocus
                                     />
                                 </div>
@@ -2630,192 +2381,94 @@ export default function SellerDashboard() {
                                 <button
                                     onClick={() => handleUpdateDeliveryFee(updateFeeModal.order.id, updateFeeModal.fee)}
                                     disabled={updateFeeModal.fee === ''}
-                                    className="w-full bg-primary-500 hover:bg-primary-400 disabled:opacity-50 text-dark-950 font-bold py-3 rounded-xl shadow-lg transition-all"
+                                    className="w-full bg-ui-primary hover:opacity-85 disabled:opacity-50 text-ui-on-primary font-bold py-3 rounded-xl transition-all"
                                 >
                                     Update Fee
                                 </button>
                             </div>
-                        </motion.div>
-                    </motion.div>
+                        </Motion.div>
+                    </SellerDialog>
                 )}
             </AnimatePresence>
 
             {/* Invoice Payment Upload Modal */}
             <AnimatePresence>
                 {showPaymentModal.open && showPaymentModal.invoice && (
-                    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-                        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowPaymentModal({ open: false, invoice: null })} className="absolute inset-0 bg-dark-950/80 backdrop-blur-sm" />
-                        <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-dark-900 border border-white/10 rounded-3xl p-6 w-full max-w-lg relative z-10 shadow-2xl">
+                    <SellerDialog titleId="seller-dialog-invoice" onDismiss={() => setShowPaymentModal({ open: false, invoice: null })} dismissOnBackdrop>
+                        <Motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="seller-dialog-content">
                             <button
-                                onClick={() => setShowPaymentModal({ open: false, invoice: null })}
-                                className="absolute top-4 right-4 p-1.5 bg-white/5 hover:bg-white/10 rounded-lg text-slate-400 hover:text-white transition-colors"
+                                aria-label="Close dialog" onClick={() => setShowPaymentModal({ open: false, invoice: null })}
+                                className="absolute top-4 right-4 p-1.5 bg-ui-inset hover:bg-ui-inset rounded-lg text-ui-muted hover:text-ui-text transition-colors"
                             >
                                 <X size={18} />
                             </button>
 
-                            <h3 className="text-xl font-bold text-white mb-2 uppercase tracking-tight">Invoice Settlement</h3>
-                            <p className="text-xs text-slate-400 mb-6">
-                                Submit proof of payment for the monthly statement of {new Date(showPaymentModal.invoice.year, showPaymentModal.invoice.month - 1).toLocaleString('default', { month: 'long', year: 'numeric' })}.
-                            </p>
-
-                            {/* Render active platform payment methods */}
-                            {platformPaymentMethods.length > 0 && (
-                                <div className="mb-6 space-y-3 bg-dark-950 p-4 rounded-2xl border border-white/5 text-left">
-                                    <h4 className="text-[10px] font-black uppercase tracking-wider text-slate-500">Deposit Accounts</h4>
-                                    <div className="grid grid-cols-1 gap-3">
-                                        {platformPaymentMethods.map(pm => (
-                                            <div key={pm.id} className="text-xs border-b border-white/5 last:border-0 pb-2 last:pb-0">
-                                                <div className="font-bold text-primary-400">{pm.provider}</div>
-                                                <div className="text-slate-300 font-mono mt-0.5">Account: {pm.account_number} ({pm.account_name})</div>
-                                                {pm.instructions && <div className="text-[10px] text-slate-500 italic mt-1">{pm.instructions}</div>}
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-
-                            <form onSubmit={handleSubmitPaymentProof} className="space-y-4">
-                                <div className="text-left">
-                                    <label className="text-[10px] font-black uppercase text-slate-500 mb-1.5 block">Amount Deposited</label>
-                                    <input 
-                                        required 
-                                        type="number" step="0.01"
-                                        value={paymentForm.amount}
-                                        onChange={e => setPaymentForm({ ...paymentForm, amount: e.target.value })}
-                                        className="w-full bg-dark-950 border border-white/5 rounded-xl px-4 py-3 text-white text-sm focus:border-primary-500 outline-none"
-                                    />
-                                </div>
-                                <div className="text-left">
-                                    <label className="text-[10px] font-black uppercase text-slate-500 mb-1.5 block">Transaction ID / Reference Number</label>
-                                    <input 
-                                        required 
-                                        type="text" 
-                                        placeholder="e.g. PP260522..."
-                                        value={paymentForm.transactionId}
-                                        onChange={e => setPaymentForm({ ...paymentForm, transactionId: e.target.value })}
-                                        className="w-full bg-dark-950 border border-white/5 rounded-xl px-4 py-3 text-white text-sm focus:border-primary-500 outline-none"
-                                    />
-                                </div>
-                                <div className="text-left">
-                                    <label className="text-[10px] font-black uppercase text-slate-500 mb-1.5 block">Payment Screenshot / Receipt File</label>
-                                    <input 
-                                        required 
-                                        type="file" 
-                                        accept="image/*"
-                                        onChange={e => setPaymentForm({ ...paymentForm, receiptScreenshot: e.target.files[0] })}
-                                        className="w-full bg-dark-950 border border-white/5 rounded-xl px-4 py-3 text-white text-sm focus:border-primary-500 outline-none file:mr-4 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-primary-500/10 file:text-primary-500"
-                                    />
-                                </div>
-
-                                <div className="pt-4 flex gap-3">
-                                    <button 
-                                        type="button" 
-                                        onClick={() => setShowPaymentModal({ open: false, invoice: null })}
-                                        className="flex-1 py-3.5 rounded-xl bg-white/5 text-white font-bold text-sm hover:bg-white/10 transition-all border border-white/5"
-                                    >
-                                        Cancel
-                                    </button>
-                                    <button 
-                                        type="submit" 
-                                        className="flex-[2] py-3.5 rounded-xl bg-primary-500 text-dark-900 font-black text-sm hover:bg-primary-400 transition-all shadow-[0_10px_30px_rgba(249,115,22,0.3)]"
-                                    >
-                                        SUBMIT PAYMENT
-                                    </button>
-                                </div>
-                            </form>
-                        </motion.div>
-                    </div>
+                            <h3 id="seller-dialog-invoice" className="text-xl font-bold">Pay statement #{showPaymentModal.invoice.id}</h3>
+                            <PaymentProof invoice={showPaymentModal.invoice}
+                                cancel={() => setShowPaymentModal({ open: false, invoice: null })}
+                                onDone={() => { setShowPaymentModal({ open: false, invoice: null }); fetchBillingData(); }} />
+                        </Motion.div>
+                    </SellerDialog>
                 )}
             </AnimatePresence>
 
-            {/* Localized Grid Switcher Drawer */}
-            <AnimatePresence>
-                {showGridModal && (
-                    <>
-                        {/* Backdrop Overlay */}
-                        <motion.div 
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            onClick={() => setShowGridModal(false)}
-                            className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm"
-                        />
-
-                        {/* Slide-Up Drawer */}
-                        <motion.div 
-                            initial={{ y: '100%' }}
-                            animate={{ y: 0 }}
-                            exit={{ y: '100%' }}
-                            transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-                            className="fixed bottom-0 left-0 right-0 z-[101] max-h-[80vh] bg-dark-950/98 backdrop-blur-xl border-t border-white/10 rounded-t-[2.5rem] px-6 pt-4 pb-8 overflow-y-auto"
-                        >
-                            {/* Handle bar */}
-                            <div className="flex justify-center mb-6">
-                                <div className="w-12 h-1 bg-white/20 rounded-full" />
-                            </div>
-
-                            {/* Header */}
-                            <div className="flex justify-between items-center mb-6">
-                                <div>
-                                    <h3 className="text-lg font-black text-white uppercase tracking-wider">More Options</h3>
-                                    <p className="text-xs text-slate-400">Quickly switch between sections</p>
-                                </div>
-                                <button 
-                                    onClick={() => setShowGridModal(false)} 
-                                    className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-colors"
-                                >
-                                    <X size={18} />
-                                </button>
-                            </div>
-
-                            {/* Grid Options */}
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                {getViewOptions().map((opt) => {
-                                    const isActive = activeView === opt.id;
-                                    return (
-                                        <button
-                                            key={opt.id}
-                                            onClick={() => {
-                                                setActiveView(opt.id);
-                                                setShowGridModal(false);
-                                            }}
-                                            className={`flex items-start gap-4 p-4 rounded-2xl text-left transition-all border relative ${isActive ? 'bg-primary-500/10 border-primary-500/30' : 'bg-white/5 border-white/5 hover:bg-white/10 hover:border-white/10'}`}
-                                        >
-                                            <div className={`p-3 rounded-xl ${isActive ? 'bg-primary-500/20 text-primary-400' : 'bg-dark-900 text-slate-400'}`}>
-                                                {opt.icon}
-                                            </div>
-                                            <div className="flex-1 min-w-0">
-                                                <span className={`block text-sm font-bold truncate ${isActive ? 'text-primary-400' : 'text-white'}`}>
-                                                    {opt.label}
-                                                </span>
-                                                <span className="block text-xs text-slate-400 line-clamp-2 mt-0.5 leading-snug">
-                                                    {opt.description}
-                                                </span>
-                                            </div>
-                                            {opt.badge > 0 && (
-                                                <span className="absolute top-3 right-3 bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full border border-dark-950 animate-pulse animate-bounce">
-                                                    {opt.badge}
-                                                </span>
-                                            )}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </motion.div>
-                    </>
-                )}
-            </AnimatePresence>
             </div>
-            {printingOrder && (
-                <div className="hidden print:block">
-                    <PackagingSlip order={printingOrder} />
-                </div>
-            )}
+            </SellerNavigation>
+            {printingOrder && <PrintOrderSlip order={printingOrder} onDone={clearPrintingOrder} />}
         </>
     );
 }
 
-const OrderCard = ({ order, markItemReadyFn, advanceOrderStateFn, onVerifyPayment, userRole, isSelected, onSelect, onOpenHandoffPinModal, onOpenUpdateFeeModal, onPrint }) => {
+function PaymentReceiptPreview({ orderId }) {
+    const [expanded, setExpanded] = useState(false);
+    const ZoomIcon = expanded ? ZoomOut : ZoomIn;
+
+    return (
+        <div className="mb-4">
+            <p className="text-xs font-bold text-ui-muted uppercase mb-1">Receipt image</p>
+            <button type="button" className="seller-receipt-preview" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+                <span className="seller-receipt-label"><ZoomIcon size={15} aria-hidden="true" /> {expanded ? 'Reduce receipt' : 'Enlarge receipt'}</span>
+                <PrivateReceipt path={`/orders/${orderId}/proof/`} alt="Customer’s payment receipt" />
+            </button>
+        </div>
+    );
+}
+
+function SellerDialog({ titleId, onDismiss, dismissOnBackdrop = false, wide = false, children }) {
+    const dialogRef = useRef(null);
+
+    useEffect(() => {
+        const dialog = dialogRef.current;
+        const previouslyFocused = document.activeElement;
+        dialog.showModal();
+
+        return () => {
+            dialog.close();
+            if (previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected) {
+                previouslyFocused.focus({ preventScroll: true });
+            }
+        };
+    }, []);
+
+    return (
+        <dialog
+            ref={dialogRef}
+            className={wide ? 'seller-dialog seller-dialog-wide' : 'seller-dialog'}
+            aria-labelledby={titleId}
+            onCancel={event => {
+                event.preventDefault();
+                onDismiss();
+            }}
+            onClick={event => {
+                if (dismissOnBackdrop && event.target === event.currentTarget) onDismiss();
+            }}
+        >
+            {children}
+        </dialog>
+    );
+}
+
+const OrderCard = ({ order, kitchenNow, markItemReadyFn, advanceOrderStateFn, onVerifyPayment, userRole, isSelected, onSelect, onOpenHandoffPinModal, onOpenUpdateFeeModal, onPrint }) => {
     const isAwaitingPayment = order.state === 'AWAITING_PAYMENT';
     const isQueued = order.state === 'QUEUED' || order.state === 'PAID';
     const isPreparing = order.state === 'PREPARING';
@@ -2828,282 +2481,170 @@ const OrderCard = ({ order, markItemReadyFn, advanceOrderStateFn, onVerifyPaymen
                (['OUT_FOR_DELIVERY', 'READY'].includes(o.state));
     };
 
+    const canPrepare = Boolean(advanceOrderStateFn) && ['CHEF', 'SELLER', 'ADMIN', 'SUPERUSER'].includes(userRole);
+    const canEditDeliveryFee = order.fulfillment_mode === 'DELIVERY'
+        && ['PAID', 'QUEUED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY'].includes(order.state)
+        && ['SELLER', 'ADMIN', 'SUPERUSER', 'ACCOUNTANT'].includes(userRole)
+        && onOpenUpdateFeeModal;
+    const completeOrder = () => {
+        if (requiresPinToComplete(order)) onOpenHandoffPinModal(order.id);
+        else advanceOrderStateFn(order.id, 'COMPLETED');
+    };
+
+    if (kitchenNow !== undefined) {
+        let action;
+        if (canPrepare && isQueued) {
+            action = { label: 'Start Preparing', run: () => advanceOrderStateFn(order.id, 'PREPARING') };
+        } else if (canPrepare && isPreparing) {
+            action = { label: 'Mark All Ready', run: () => advanceOrderStateFn(order.id, 'READY') };
+        } else if (canPrepare && isReadyColumn && order.fulfillment_mode !== 'DELIVERY') {
+            action = { label: 'Complete Order', run: completeOrder };
+        }
+
+        return (
+            <KitchenOrderCard
+                order={order}
+                action={action}
+                now={kitchenNow}
+                isSelected={isSelected}
+                onSelect={onSelect}
+                onItemReady={isPreparing ? markItemReadyFn : undefined}
+                onEditFee={canEditDeliveryFee ? onOpenUpdateFeeModal : undefined}
+                onPrint={onPrint}
+            />
+        );
+    }
+
+    const canVerify = isAwaitingPayment && onVerifyPayment && ['ACCOUNTANT', 'SELLER', 'ADMIN', 'SUPERUSER'].includes(userRole);
+    const canDispatch = advanceOrderStateFn && ['DELIVERY', 'SELLER', 'ADMIN', 'SUPERUSER'].includes(userRole);
+    let action;
+    if (canVerify) {
+        action = { label: 'Verify payment', run: onVerifyPayment };
+    } else if (isQueued && canPrepare) {
+        action = { label: 'Start preparing', run: () => advanceOrderStateFn(order.id, 'PREPARING') };
+    } else if (isPreparing && canPrepare) {
+        action = { label: 'Mark all ready', run: () => advanceOrderStateFn(order.id, 'READY') };
+    } else if (isReadyColumn && canDispatch && order.fulfillment_mode === 'DELIVERY') {
+        action = { label: 'Out for delivery', run: () => advanceOrderStateFn(order.id, 'OUT_FOR_DELIVERY') };
+    } else if (isReadyColumn && canPrepare && order.fulfillment_mode !== 'DELIVERY') {
+        action = { label: 'Complete order', run: completeOrder };
+    } else if (isOutForDelivery && canDispatch) {
+        action = { label: 'Mark delivered', run: completeOrder };
+    }
+
+    const orderStatus = {
+        CREATED: { label: 'Created', tone: 'info' },
+        AWAITING_PAYMENT: { label: 'Awaiting payment', tone: 'warning' },
+        READY: { label: 'Ready', tone: 'success' },
+        OUT_FOR_DELIVERY: { label: 'Out for delivery', tone: 'info' },
+    }[order.state];
+    const directionTarget = order.delivery_latitude && order.delivery_longitude
+        ? `${order.delivery_latitude},${order.delivery_longitude}`
+        : order.delivery_location || '';
+    const dateOptions = { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' };
+
     return (
-        <motion.div
+        <Motion.article
             layout
-            initial={{ opacity: 0, scale: 0.95, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.9, y: -10 }}
-            className={`bg-dark-950/80 rounded-2xl p-5 border shadow-lg relative group ${isSelected ? 'ring-2 ring-primary-500 border-primary-500' : isReadyColumn ? 'border-green-500/30' : isPreparing ? 'border-primary-500/30' : isAwaitingPayment ? 'border-indigo-500/30' : 'border-white/5'} ${order.is_locked ? 'ring-2 ring-red-500 border-red-500' : ''}`}
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="seller-order"
+            data-selected={isSelected}
+            aria-label={`Order #${order.id}`}
         >
+            <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-lg font-semibold tabular-nums">#{order.id}</h3>
+                        {orderStatus && <span className="seller-status" data-tone={orderStatus.tone}>{orderStatus.label}</span>}
+                    </div>
+                    <p className="mt-1 break-words text-xs text-ui-muted">
+                        {order.store_name && `${order.store_name} · `}
+                        <time dateTime={order.created_at}>{new Date(order.created_at).toLocaleTimeString()}</time>
+                    </p>
+                </div>
+                {userRole !== 'ACCOUNTANT' && <label className="seller-order-select" title={isSelected ? 'Deselect order' : 'Select order'}>
+                    <input type="checkbox" checked={isSelected} onChange={onSelect} aria-label={`Select order #${order.id}`} />
+                </label>}
+            </div>
+
             {order.is_locked && (
-                <div className="mb-4 bg-red-500/10 border border-red-500/20 px-3 py-2 rounded-xl flex items-center gap-2 text-red-400 text-xs font-black animate-pulse text-left uppercase tracking-wider">
-                    <AlertTriangle size={14} className="shrink-0 text-red-500" />
-                    <span>Security Lock Active (5/5 Failed PINs)</span>
-                </div>
+                <p className="seller-alert flex items-center gap-2 text-xs" data-tone="error">
+                    <AlertTriangle size={16} className="shrink-0" aria-hidden="true" />
+                    Security lock active after five failed PIN attempts
+                </p>
             )}
-
             {order.delivery_fee_status === 'RENEGOTIATE' && (
-                <div className="mb-4 bg-red-500/10 border border-red-500/20 px-3 py-2 rounded-xl flex items-center gap-2 text-red-400 text-xs font-black animate-pulse text-left uppercase tracking-wider">
-                    <AlertTriangle size={14} className="shrink-0 text-red-500" />
-                    <span>Warning: Customer requested renegotiation of delivery fee!</span>
-                </div>
+                <p className="seller-alert flex items-center gap-2 text-xs" data-tone="warning">
+                    <AlertTriangle size={16} className="shrink-0" aria-hidden="true" />
+                    Customer requested a change to the delivery fee
+                </p>
             )}
-            
-            {/* Selection Overlay/Checkbox */}
-            <div 
-                onClick={onSelect}
-                className={`absolute top-3 right-3 w-6 h-6 rounded-full border-2 cursor-pointer z-10 flex items-center justify-center transition-all ${isSelected ? 'bg-primary-500 border-primary-500' : 'border-white/20 bg-black/20 opacity-0 group-hover:opacity-100'}`}
-            >
-                {isSelected && <CheckCircle2 size={16} className="text-dark-950" />}
-            </div>
 
-            <div className="flex justify-between items-start mb-4 text-left">
-                <div>
-                    <h4 className="text-xl font-black text-white">#{order.id}</h4>
-                    {order.store_name && (
-                        <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 bg-white/5 px-2 py-0.5 rounded-md mt-1 inline-block border border-white/5">
-                            {order.store_name}
-                        </span>
-                    )}
-                    <span className="text-xs text-primary-400 font-bold block mt-1">{formatPriceStatic(order.total_amount)} {order.delivery_fee > 0 && `(Fee: ${order.delivery_fee})`}</span>
-                    {order.reservation_time && (
-                        <div className="flex items-center gap-1.5 mt-2 bg-primary-500/10 text-primary-400 px-2 py-1 rounded-md border border-primary-500/20 w-fit">
-                            <Calendar size={12} className="shrink-0" />
-                            <span className="text-[10px] font-black uppercase tracking-tight">
-                                Reserved: {new Date(order.reservation_time).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                                {" "}(<CountdownTimer targetTime={order.reservation_time} />)
-                            </span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm text-ui-muted">{order.fulfillment_mode?.replaceAll('_', ' ')}</span>
+                <strong className="text-sm tabular-nums">{formatPriceStatic(order.total_amount)}</strong>
+            </div>
+            {action && <button type="button" onClick={action.run} className="seller-action w-full">{action.label}</button>}
+
+            <div className="seller-order-details">
+                {order.delivery_fee > 0 && <p>Delivery fee {formatPriceStatic(order.delivery_fee)}</p>}
+                {order.reservation_time && (
+                    <p className="flex items-start gap-2">
+                        <Calendar size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+                        <span>Reserved {new Date(order.reservation_time).toLocaleString([], dateOptions)} (<CountdownTimer targetTime={order.reservation_time} />)</span>
+                    </p>
+                )}
+                {order.scheduled_time && (
+                    <p className="flex items-start gap-2">
+                        <Clock size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+                        Scheduled {new Date(order.scheduled_time).toLocaleString([], dateOptions)}
+                    </p>
+                )}
+                {order.delivery_location && (
+                    <div className="grid gap-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <strong className="text-ui-text">Delivery address</strong>
+                            <a className="underline underline-offset-2" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(directionTarget)}`} target="_blank" rel="noopener noreferrer">Directions</a>
                         </div>
-                    )}
-                    {order.scheduled_time && (
-                        <div className="flex items-center gap-1.5 mt-2 bg-cyan-500/10 text-cyan-400 px-2 py-1 rounded-md border border-cyan-500/20 w-fit">
-                            <Clock size={12} className="shrink-0" />
-                            <span className="text-[10px] font-black uppercase tracking-tight">
-                                Scheduled For: {new Date(order.scheduled_time).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                            </span>
-                        </div>
-                    )}
-                    <span className="text-xs text-slate-400 block mt-1">{new Date(order.created_at).toLocaleTimeString()}</span>
-                </div>
-                <div className="flex flex-col items-end gap-2">
-                    <span className={`px-2 py-1 rounded text-xs font-bold ${order.fulfillment_mode === 'DELIVERY' ? 'bg-purple-500/20 text-purple-400' : 'bg-orange-500/20 text-orange-400'}`}>
-                        {order.fulfillment_mode}
-                    </span>
-                     {order.delivery_location && (
-                        <div className="mt-1 text-right bg-dark-900 border border-white/5 p-2 rounded-lg text-xs text-slate-300 max-w-[200px] break-words">
-                            <div className="flex items-center justify-end gap-1 font-bold text-slate-200">
-                                Address
-                                <a 
-                                    href={
-                                        order.delivery_latitude && order.delivery_longitude
-                                            ? `https://www.google.com/maps/dir/?api=1&destination=${order.delivery_latitude},${order.delivery_longitude}`
-                                            : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(order.delivery_location || '')}`
-                                    } 
-                                    target="_blank" 
-                                    rel="noopener noreferrer"
-                                    className="text-[10px] text-primary-400 hover:underline font-normal shrink-0"
-                                >
-                                    [Directions]
-                                </a>
+                        <p>{order.delivery_location}</p>
+                        {order.delivery_directions && <p>{order.delivery_directions}</p>}
+                        {order.customer_phone && <a className="w-fit underline underline-offset-2" href={`tel:${order.customer_phone}`}>{order.customer_phone}</a>}
+                    </div>
+                )}
+                <ul className="divide-y divide-ui-border">
+                    {(Array.isArray(order.items) ? order.items : []).map(item => (
+                        <li key={item.id} className="flex items-center justify-between gap-3 py-2">
+                            <div className="min-w-0">
+                                <span className={item.is_ready ? 'line-through' : undefined}>{item.quantity} × {orderItemName(item)}</span>
+                                <OrderOptions summary={item.option_summary} className="text-ui-muted" />
                             </div>
-                            <span className="text-slate-400">{order.delivery_location}</span>
-                            {order.delivery_directions && (
-                                <div className="mt-1 text-[11px] text-amber-400 bg-amber-500/5 p-1 rounded border border-amber-500/10 text-left">
-                                    Landmark/Directions: {order.delivery_directions}
-                                </div>
+                            {markItemReadyFn && isPreparing && !item.is_ready && (
+                                <button type="button" onClick={() => markItemReadyFn(order.id, item.id)} className="seller-secondary">Ready</button>
                             )}
-                            <div className="mt-1 text-slate-400">Phone: {order.customer_phone}</div>
+                        </li>
+                    ))}
+                    {(Array.isArray(order.pos_custom_items) ? order.pos_custom_items : []).map((item, idx) => (
+                        <li key={`custom-${idx}`} className="py-2">{item.quantity} × {item.name} <span className="seller-status">POS</span></li>
+                    ))}
+                </ul>
+            </div>
+
+            {(canEditDeliveryFee || onPrint) && (
+                <div className="flex flex-wrap gap-2">
+                    {canEditDeliveryFee && <button type="button" onClick={() => onOpenUpdateFeeModal(order)} className="seller-secondary">Edit delivery fee</button>}
+                    {onPrint && (
+                        <div className="seller-order-print">
+                            <button type="button" onClick={() => onPrint(order)} className="seller-secondary">
+                                <Printer size={15} aria-hidden="true" /> Print packaging slip
+                            </button>
+                            <OrderPrintCustomer order={order} />
                         </div>
                     )}
                 </div>
-            </div>
-
-            {/* Items */}
-            <div className="space-y-2 mt-4 text-left">
-                {order.items?.map(item => (
-                    <div key={item.id} className="flex justify-between items-center bg-dark-800/50 rounded-lg p-2 border border-white/5">
-                        <span className={`text-sm ${item.is_ready ? 'text-slate-500 line-through' : 'text-slate-200'}`}>{item.quantity}x {item.product.name}</span>
-                        {markItemReadyFn && isPreparing && !item.is_ready && (
-                            <button onClick={() => markItemReadyFn(order.id, item.id)} className="bg-primary-500 text-dark-900 text-xs font-bold px-2 py-1 rounded">Ready</button>
-                        )}
-                    </div>
-                ))}
-                {order.pos_custom_items?.map((item, idx) => (
-                    <div key={`custom-${idx}`} className="flex justify-between items-center bg-dark-800/50 rounded-lg p-2 border border-amber-500/20">
-                        <span className="text-sm text-amber-200/90">{item.quantity}x {item.name} <span className="text-[10px] text-amber-500/50 uppercase tracking-widest">(POS Misc)</span></span>
-                    </div>
-                ))}
-            </div>
-
-            {isAwaitingPayment && onVerifyPayment && ['ACCOUNTANT', 'SELLER', 'ADMIN', 'SUPERUSER'].includes(userRole) && (
-                <button onClick={onVerifyPayment} className="w-full mt-4 bg-indigo-500 text-white font-bold py-2 rounded-xl">Verify Payment</button>
             )}
-
-            {isQueued && advanceOrderStateFn && ['CHEF', 'SELLER', 'ADMIN', 'SUPERUSER'].includes(userRole) && (
-                <button onClick={() => advanceOrderStateFn(order.id, 'PREPARING')} className="w-full mt-4 bg-dark-800 text-white font-bold py-2 rounded-xl">Start Preparing</button>
-            )}
-
-            {isPreparing && advanceOrderStateFn && ['CHEF', 'SELLER', 'ADMIN', 'SUPERUSER'].includes(userRole) && (
-                <button onClick={() => advanceOrderStateFn(order.id, 'READY')} className="w-full mt-4 bg-primary-500 text-dark-900 font-bold py-2 rounded-xl">Mark All Ready</button>
-            )}
-
-            {isReadyColumn && advanceOrderStateFn && ['DELIVERY', 'SELLER', 'ADMIN', 'SUPERUSER'].includes(userRole) && order.fulfillment_mode === 'DELIVERY' && (
-                <button onClick={() => advanceOrderStateFn(order.id, 'OUT_FOR_DELIVERY')} className="w-full mt-4 bg-purple-500 text-white font-bold py-2 rounded-xl">Out for Delivery</button>
-            )}
-
-            {isReadyColumn && advanceOrderStateFn && ['SELLER', 'ADMIN', 'SUPERUSER', 'CHEF'].includes(userRole) && order.fulfillment_mode !== 'DELIVERY' && (
-                <button 
-                    onClick={() => {
-                        if (requiresPinToComplete(order)) {
-                            onOpenHandoffPinModal(order.id);
-                        } else {
-                            advanceOrderStateFn(order.id, 'COMPLETED');
-                        }
-                    }} 
-                    className="w-full mt-4 bg-green-500 text-dark-900 font-bold py-2 rounded-xl"
-                >
-                    Complete Order
-                </button>
-            )}
-
-            {isOutForDelivery && advanceOrderStateFn && ['DELIVERY', 'SELLER', 'ADMIN', 'SUPERUSER'].includes(userRole) && (
-                <button 
-                    onClick={() => {
-                        if (requiresPinToComplete(order)) {
-                            onOpenHandoffPinModal(order.id);
-                        } else {
-                            advanceOrderStateFn(order.id, 'COMPLETED');
-                        }
-                    }} 
-                    className="w-full mt-4 bg-green-500 text-dark-900 font-bold py-2 rounded-xl"
-                >
-                    Mark Delivered
-                </button>
-            )}
-
-            {order.fulfillment_mode === 'DELIVERY' && 
-             ['PAID', 'QUEUED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY'].includes(order.state) && 
-             ['SELLER', 'ADMIN', 'SUPERUSER', 'ACCOUNTANT'].includes(userRole) && onOpenUpdateFeeModal && (
-                <button
-                    onClick={() => onOpenUpdateFeeModal(order)}
-                    className="w-full mt-3 bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white font-bold py-2 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                >
-                    Edit Delivery Fee
-                </button>
-            )}
-
-            {onPrint && (
-                <button
-                    onClick={() => onPrint(order)}
-                    className="w-full mt-3 bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white font-bold py-2 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                >
-                    <Printer size={14} /> Print Packaging Slip
-                </button>
-            )}
-        </motion.div>
+        </Motion.article>
     );
 }
 
-const CountdownTimer = ({ targetTime }) => {
-    const [timeLeft, setTimeLeft] = useState('');
-
-    useEffect(() => {
-        const updateTimer = () => {
-            const diff = new Date(targetTime) - new Date();
-            if (diff <= 0) {
-                setTimeLeft('Start prep now');
-                return;
-            }
-            const hours = Math.floor(diff / 3600000);
-            const minutes = Math.floor((diff % 3600000) / 60000);
-            const seconds = Math.floor((diff % 60000) / 1000);
-            
-            const hStr = hours > 0 ? `${hours}h ` : '';
-            const mStr = minutes > 0 || hours > 0 ? `${minutes}m ` : '';
-            setTimeLeft(`${hStr}${mStr}${seconds}s`);
-        };
-
-        updateTimer();
-        const timer = setInterval(updateTimer, 1000);
-        return () => clearInterval(timer);
-    }, [targetTime]);
-
-    return <span>{timeLeft}</span>;
-};
-
-const ScheduledOrderCard = ({ order, onStartNow, onRespondReschedule }) => {
-    const isPendingReschedule = order.reschedule_status === 'PENDING';
-    
-    return (
-        <div className="bg-dark-950/80 rounded-2xl p-4 border border-white/10 shadow-lg flex flex-col justify-between">
-            <div>
-                <div className="flex justify-between items-start mb-2">
-                    <span className="text-sm font-black text-white">Order #{order.id}</span>
-                    <span className="bg-primary-500/10 text-primary-400 px-2 py-0.5 rounded text-[10px] font-bold border border-primary-500/20">
-                        {order.fulfillment_mode}
-                    </span>
-                </div>
-                
-                <div className="space-y-1.5 text-xs text-slate-300 mb-3">
-                    <div className="flex justify-between">
-                        <span className="text-slate-500">Scheduled For:</span>
-                        <span className="font-bold text-white">
-                            {new Date(order.scheduled_time).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                        </span>
-                    </div>
-                    <div className="flex justify-between items-center text-primary-400">
-                        <span className="text-slate-500">Prep Starts In:</span>
-                        <span className="font-black font-mono">
-                            <CountdownTimer targetTime={order.scheduled_start_time} />
-                        </span>
-                    </div>
-                </div>
-
-                {isPendingReschedule && (
-                    <div className="bg-amber-500/10 border border-amber-500/20 p-3 rounded-xl mb-3 space-y-2">
-                        <p className="text-[10px] font-bold text-amber-400 uppercase tracking-wider text-left">Reschedule Requested</p>
-                        <p className="text-xs text-slate-200 text-left">
-                            Requested Time: {new Date(order.reschedule_requested_time).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                        </p>
-                        <div className="flex gap-2">
-                            <button 
-                                onClick={() => onRespondReschedule(order.id, false)}
-                                className="flex-1 bg-red-500/20 hover:bg-red-500/30 text-red-400 font-bold py-1.5 rounded-lg text-[10px] uppercase transition-all"
-                            >
-                                Reject
-                            </button>
-                            <button 
-                                onClick={() => onRespondReschedule(order.id, true)}
-                                className="flex-1 bg-green-500/20 hover:bg-green-500/30 text-green-400 font-bold py-1.5 rounded-lg text-[10px] uppercase transition-all"
-                            >
-                                Approve
-                            </button>
-                        </div>
-                    </div>
-                )}
-
-                <div className="space-y-1 mb-4 border-t border-white/5 pt-2 max-h-24 overflow-y-auto custom-scrollbar text-left">
-                    {order.items?.map(item => (
-                        <div key={item.id} className="text-xs text-slate-400 flex justify-between">
-                            <span>{item.quantity}x {item.product.name}</span>
-                        </div>
-                    ))}
-                    {order.pos_custom_items?.map((item, idx) => (
-                        <div key={`custom-${idx}`} className="text-xs text-amber-400/80 flex justify-between">
-                            <span>{item.quantity}x {item.name}</span>
-                        </div>
-                    ))}
-                </div>
-            </div>
-
-            <button 
-                onClick={onStartNow}
-                className="w-full bg-primary-500 hover:bg-primary-400 text-dark-950 font-black py-2 rounded-xl text-xs uppercase transition-all"
-            >
-                Start Cooking Now
-            </button>
-        </div>
-    );
-};
-
-const LoadingSkeleton = () => <div className="bg-dark-950/50 rounded-2xl p-5 border border-white/5 animate-pulse h-40"></div>;
-const EmptyState = ({ icon, text }) => <div className="flex flex-col items-center py-10 opacity-50">{icon}<p className="mt-2 font-medium">{text}</p></div>;
+const LoadingSkeleton = () => <div className="seller-order min-h-32 motion-safe:animate-pulse" role="status" aria-label="Loading orders" />;
+const EmptyState = ({ icon, text }) => <div className="flex flex-col items-center gap-2 py-10 text-center text-sm text-ui-muted">{icon}<p className="mt-2 font-medium">{text}</p></div>;

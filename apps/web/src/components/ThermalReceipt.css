@@ -1,0 +1,119 @@
+/* The printable width fits common 80 mm thermal printers. Narrower page
+   settings can shrink the document within the printer's margins. */
+.thermal-receipt {
+    box-sizing: border-box;
+    width: 72mm;
+    max-width: 100%;
+    padding: 3mm;
+    background: white;
+    color: black;
+    font: 10pt / 1.3 Arial, Helvetica, sans-serif;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+.thermal-header {
+    padding: 0 0 2.5mm;
+    text-align: center;
+}
+.thermal-header h1 {
+    margin: 0 0 1mm;
+    font-size: 14pt;
+    font-weight: 800;
+    line-height: 1.15;
+}
+.thermal-header p + p,
+.thermal-section p + p {
+    margin-top: 0.6mm;
+}
+.thermal-section,
+.thermal-brand {
+    padding: 2mm 0;
+    border-top: 1px dashed currentColor;
+}
+.thermal-section h2 {
+    margin-bottom: 1.3mm;
+    font-size: 10pt;
+    font-weight: 800;
+    text-transform: uppercase;
+    break-after: avoid;
+}
+.thermal-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 2mm;
+    align-items: baseline;
+}
+.thermal-row > :last-child {
+    text-align: right;
+}
+.thermal-row + .thermal-row {
+    margin-top: 0.75mm;
+}
+.thermal-order-number,
+.thermal-column-heading {
+    font-weight: 700;
+}
+.thermal-items .thermal-row > :last-child,
+.thermal-total > :last-child {
+    white-space: nowrap;
+}
+.thermal-item {
+    margin-top: 1.25mm;
+    break-inside: avoid;
+}
+.thermal-unit-price,
+.thermal-receipt .thermal-options {
+    padding-left: 2mm;
+    font-size: 8.5pt;
+    color: black;
+}
+.thermal-total {
+    font-size: 12pt;
+    font-weight: 800;
+}
+.thermal-verification,
+.thermal-brand {
+    text-align: center;
+    break-inside: avoid;
+}
+.thermal-verification svg {
+    margin-inline: auto;
+    display: block;
+}
+.thermal-brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1.5mm;
+    padding-bottom: 2mm;
+    font-size: 8.5pt;
+}
+.thermal-brand img {
+    filter: brightness(0);
+    object-fit: contain;
+}
+.thermal-print-paper {
+    display: none;
+}
+
+@media print {
+    html:has(.thermal-print-paper), body:has(> .thermal-print-paper) {
+        display: block !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        background: white !important;
+        scrollbar-gutter: auto;
+    }
+    body:has(> .thermal-print-paper) > #root,
+    body:has(> .thermal-print-paper) > :not(.thermal-print-paper) {
+        display: none !important;
+    }
+    .thermal-print-paper {
+        display: block;
+        margin: 0;
+        padding: 0 0 3mm;
+    }
+    .thermal-print-paper .thermal-receipt {
+        margin-inline: auto;
+    }
+}

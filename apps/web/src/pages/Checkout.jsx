@@ -1,30 +1,67 @@
-import { useState, useEffect } from 'react';
+import { useAvailability } from '../hooks/useBillingLive';
+import { lineKey, unitPrice, optionText, orderLine } from '../utils/productOptions';
+import ProductDetailsModal from '../components/ProductDetailsModal';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import apiClient from '../api/client';
 import { useAppStore } from '../store/useStore';
-import { CreditCard, ShoppingCart, MapPin, Store, Utensils, ArrowLeft, Send, ShoppingBag, Clock } from 'lucide-react';
+import { CreditCard, ShoppingCart, MapPin, Store, Utensils, ArrowLeft, Send, ShoppingBag, Clock, Upload, CheckCircle2, X } from 'lucide-react';
 import { useCurrency } from '../utils/useCurrency';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { triggerHaptic, hapticPatterns } from '../utils/haptics';
 import OptimizedImage from '../components/OptimizedImage';
+import { resolveMediaUrl } from '../utils/imageUtils';
 import { parseLocalPhoneNumber } from '../utils/phone';
 
 const orderSuccessChime = new Audio('/media/sounds/chapuunotification.mp3');
 orderSuccessChime.preload = 'auto';
 orderSuccessChime.volume = 0.25; // Balanced notification volume for order success confirmation
 
-export default function Checkout() {
-    const { cart, selectedStore, clearStoreCart, activeReservation, userRole } = useAppStore();
-    const navigate = useNavigate();
-    const { formatPrice } = useCurrency();
+function CheckoutSwitch({ icon, label, description, checked, onChange, controls }) {
+    return <label className="flex min-h-12 cursor-pointer items-center gap-2 min-[360px]:gap-3">
+        <span className="hidden shrink-0 text-ui-muted min-[360px]:block" aria-hidden="true">{icon}</span>
+        <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold min-[360px]:text-[0.9375rem]">{label}</span>
+            {description && <span className="mt-0.5 block text-sm leading-5 text-ui-muted">{description}</span>}
+        </span>
+        <span className="relative grid size-11 shrink-0 place-items-center">
+            <input type="checkbox" role="switch" aria-label={label} aria-controls={controls}
+                className="peer absolute inset-0 size-full cursor-pointer opacity-0" checked={checked} onChange={onChange} />
+            <span aria-hidden="true" className="pointer-events-none flex h-6 w-10 items-center rounded-full bg-ui-outline p-1 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ui-focus peer-checked:bg-emerald-700">
+                <span className={'size-4 rounded-full bg-white transition-transform motion-reduce:transition-none ' + (checked ? 'translate-x-4' : '')} />
+            </span>
+        </span>
+    </label>;
+}
 
+function localMinute(date) {
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
+const timeField = 'mt-1.5 block min-h-12 w-full min-w-0 max-w-full rounded-xl bg-ui-inset px-3 py-2 text-base font-normal text-ui-text';
+
+export default function Checkout() {
+    const [recommended, setRecommended] = useState(null);
+    const { cart, selectedStore, clearStoreCart, activeReservation: booking, userRole, currentUser } = useAppStore();
+    const navigate = useNavigate();
+    const { formatPrice } = useCurrency('base');
+    const displayCurrency = useCurrency();
+
+    const selectedStoreId = selectedStore?.id;
+    const activeReservation = booking?.store === selectedStoreId && booking?.id ? booking.id : null;
+    const availability = useAvailability();
+    const [unavailable, setUnavailable] = useState(null);
     const isShop = selectedStore?.store_type === 'SHOP';
     const defaultMode = isShop ? 'PICKUP' : (localStorage.getItem('scanned_table_id') ? 'DINE_IN' : 'TAKEAWAY');
     const [fulfillmentMode, setFulfillmentMode] = useState(defaultMode);
     const [tables, setTables] = useState([]);
     const [selectedTable, setSelectedTable] = useState(localStorage.getItem('scanned_table_id') || '');
-    const [customerPhone, setCustomerPhone] = useState('');
+    const [phoneEdit, setPhoneEdit] = useState(null);
+    const [profilePhone, setProfilePhone] = useState(null);
+    const customerPhone = phoneEdit ?? parseLocalPhoneNumber(profilePhone ?? currentUser?.phone_number).replace(/[^0-9]/g, '');
+    const receiptInput = useRef(null);
+    const [receiptError, setReceiptError] = useState('');
     const [deliveryLocation, setDeliveryLocation] = useState('');
     const [deliveryLatitude, setDeliveryLatitude] = useState('');
     const [deliveryLongitude, setDeliveryLongitude] = useState('');
@@ -45,20 +82,14 @@ export default function Checkout() {
     const [recommendations, setRecommendations] = useState([]);
 
     useEffect(() => {
-        apiClient.get('/auth/users/me/')
-            .then(res => {
-                if (res.data && res.data.phone_number) {
-                    setCustomerPhone(parseLocalPhoneNumber(res.data.phone_number));
-                }
+        const controller = new AbortController();
+        apiClient.get('/auth/users/me/', { signal: controller.signal })
+            .then(({ data }) => {
+                if (!controller.signal.aborted) setProfilePhone(data.phone_number ?? '');
             })
-            .catch(err => console.error("Could not load user profile phone number for checkout:", err));
+            .catch(() => { /* The saved profile remains available while offline. */ });
+        return () => controller.abort();
     }, []);
-
-    useEffect(() => {
-        if (isInstantPayment && fulfillmentMode === 'DELIVERY') {
-            setFulfillmentMode(isShop ? 'PICKUP' : 'TAKEAWAY');
-        }
-    }, [isInstantPayment, isShop]);
 
     const triggerGeolocation = () => {
         if (navigator.geolocation) {
@@ -75,19 +106,19 @@ export default function Checkout() {
                         if (res.data && res.data.display_name) {
                             const shortName = res.data.display_name.split(',').slice(0, 3).join(',');
                             setDeliveryLocation(shortName);
-                            toast.success(`Delivery address located: ${shortName}`, { id: toastId });
+                            toast.dismiss(toastId);
                         } else {
                             setDeliveryLocation(`${latitude.toFixed(4)}, ${longitude.toFixed(4)}`);
                             toast.success(`Located at your GPS coordinates`, { id: toastId });
                         }
-                    } catch (err) {
+                    } catch {
                         setDeliveryLocation(`${latitude.toFixed(4)}, ${longitude.toFixed(4)}`);
                         toast.success(`Coordinates fetched successfully!`, { id: toastId });
                     } finally {
                         setIsLocatingCustomer(false);
                     }
                 },
-                (err) => {
+                () => {
                     toast.error("Could not fetch location automatically. Please enable location permissions.", { id: toastId });
                     setIsLocatingCustomer(false);
                 },
@@ -96,49 +127,76 @@ export default function Checkout() {
         }
     };
 
-    useEffect(() => {
-        if (fulfillmentMode === 'DELIVERY' && !deliveryLocation) {
+    const handleFulfillmentMode = (mode) => {
+        setFulfillmentMode(mode);
+        if (mode === 'DELIVERY') setIsInstantPayment(false);
+        if (mode === 'DELIVERY' && fulfillmentMode !== mode && !deliveryLocation) {
             triggerGeolocation();
         }
-    }, [fulfillmentMode]);
+    };
+
+    const handlePaymentMethod = (event) => {
+        const instantPayment = event.target.checked;
+        setIsInstantPayment(instantPayment);
+        if (instantPayment && fulfillmentMode === 'DELIVERY') {
+            setFulfillmentMode(isShop ? 'PICKUP' : 'TAKEAWAY');
+        }
+    };
 
     useEffect(() => {
-        if (selectedStore) {
-            apiClient.get(`/products/recommendations/?store=${selectedStore.id}`)
+        if (selectedStoreId) {
+            apiClient.get(`/products/recommendations/?store=${selectedStoreId}`)
                 .then(res => setRecommendations(Array.isArray(res.data) ? res.data : []))
                 .catch(err => console.error("Could not fetch recommendations", err));
-            apiClient.get(`/stores/${selectedStore.id}/tables/`)
+            apiClient.get(`/stores/${selectedStoreId}/tables/`)
                 .then(res => setTables(Array.isArray(res.data) ? res.data : []))
                 .catch(err => console.error("Could not fetch tables", err));
             
             // Re-fetch store details to get latest payment methods
-            apiClient.get(`/stores/${selectedStore.id}/`)
+            const controller = new AbortController();
+            apiClient.get(`/stores/${selectedStoreId}/`, { signal: controller.signal })
                 .then(res => {
+                    if (controller.signal.aborted) return;
+                    setUnavailable(null);
                     // Update global state if data differs
-                    useAppStore.getState().setSelectedStore(res.data);
+                    const store = useAppStore.getState();
+                    if (store.selectedStore?.id === selectedStoreId) {
+                        store.setSelectedStore(res.data);
+                    }
                 })
-                .catch(err => console.error("Could not refresh store details", err));
+                .catch(err => {
+                    if (!controller.signal.aborted && err.response?.status === 404) setUnavailable(selectedStoreId);
+                });
+            return () => controller.abort();
         }
-    }, [selectedStore?.id]); // Use .id to avoid infinite loops if object reference changes
+    }, [selectedStoreId, availability]);
+
+    if (selectedStoreId && unavailable === selectedStoreId) return (
+        <section role="status" className="mx-auto max-w-md py-16 text-center text-ui-text">
+            <h1 className="text-xl font-bold">This store is currently unavailable</h1>
+            <p className="my-3 text-ui-muted">Your cart is saved. You can check out when the store returns.</p>
+            <button onClick={() => navigate('/')} className="min-h-11 rounded-full bg-ui-primary px-5 text-ui-on-primary">Browse Chapuu</button>
+        </section>
+    );
 
     if (!selectedStore) {
-        return <Navigate to="/stores" />;
+        return <Navigate to="/?view=places" />;
     }
 
     const storeCart = (Array.isArray(cart) ? cart : []).filter(item => item.store?.id === selectedStore?.id);
 
     if (storeCart.length === 0) {
         return (
-            <div className="w-full max-w-4xl mx-auto py-8 text-white min-h-[60vh] flex flex-col items-center justify-center">
-                <ShoppingCart size={64} className="text-slate-600 mb-6" />
+            <div className="w-full max-w-4xl mx-auto py-2 text-ui-text min-h-[60vh] flex flex-col items-center justify-center">
+                <ShoppingCart size={64} className="text-ui-muted mb-6" />
                 <h2 className="text-2xl font-bold mb-2">Your Cart for {selectedStore.name} is Empty</h2>
-                <p className="text-slate-400 mb-6">Looks like you haven't added anything from this store yet.</p>
+                <p className="text-ui-muted mb-6">Looks like you haven't added anything from this store yet.</p>
                 {cart.length > 0 ? (
-                    <button onClick={() => navigate('/cart')} className="bg-primary-500 text-dark-950 font-bold px-6 py-3 rounded-xl transition-transform hover:-translate-y-1">
+                    <button onClick={() => navigate('/cart')} className="bg-ui-primary text-ui-on-primary font-bold px-6 py-3 rounded-full transition-transform hover:-translate-y-1">
                         View Global Cart
                     </button>
                 ) : (
-                    <button onClick={() => navigate('/menu')} className="bg-primary-500 text-dark-950 font-bold px-6 py-3 rounded-xl transition-transform hover:-translate-y-1">
+                    <button onClick={() => navigate('/menu')} className="bg-ui-primary text-ui-on-primary font-bold px-6 py-3 rounded-full transition-transform hover:-translate-y-1">
                         Browse Menu
                     </button>
                 )}
@@ -146,10 +204,13 @@ export default function Checkout() {
         );
     }
 
-    const cartTotal = storeCart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
+    const paymentMethods = Array.isArray(selectedStore.payment_methods) ? selectedStore.payment_methods.filter(method => method.is_active) : [];
+    const cartTotal = storeCart.reduce((sum, item) => sum + unitPrice(item) * item.quantity, 0);
 
-    const handleCheckout = () => {
-        if (fulfillmentMode === 'DINE_IN' && !selectedTable) {
+    const requestRef = useRef(null);
+    const handleCheckout = async () => {
+        if (isCheckingOut) return;
+        if (!activeReservation && fulfillmentMode === 'DINE_IN' && !selectedTable) {
             const tableRequired = selectedStore?.requires_table_for_dine_in !== false;
             if (tableRequired) {
                 toast.error("Please select a table to dine in.");
@@ -164,8 +225,15 @@ export default function Checkout() {
             }
         }
 
+        if (!isInstantPayment && !paymentReceipt) {
+            setReceiptError('Attach a receipt image before placing your order.');
+            receiptInput.current?.focus();
+            receiptInput.current?.scrollIntoView({ block: 'center' });
+            return;
+        }
+
         if (!isInstantPayment && !paymentMessage.trim()) {
-            toast.error("Please provide a Transaction ID or Proof of Payment.");
+            toast.error("Enter your transaction ID or payment message.");
             return;
         }
 
@@ -175,7 +243,7 @@ export default function Checkout() {
                 return;
             }
             const targetDate = new Date(scheduledTime);
-            if (targetDate <= new Date()) {
+            if (!Number.isFinite(targetDate.getTime()) || targetDate <= new Date()) {
                 toast.error("Scheduled time must be in the future.");
                 return;
             }
@@ -185,7 +253,7 @@ export default function Checkout() {
                     return;
                 }
                 const startDate = new Date(scheduledStartTime);
-                if (startDate <= new Date()) {
+                if (!Number.isFinite(startDate.getTime()) || startDate <= new Date()) {
                     toast.error("Preparation start time must be in the future.");
                     return;
                 }
@@ -214,7 +282,7 @@ export default function Checkout() {
             }),
             payment_message: isInstantPayment ? `Instant Payment (Walk-in)` : paymentMessage,
             is_instant_payment: isInstantPayment,
-            items: storeCart.map(i => ({ product: i.product.id, quantity: i.quantity, unit_price: i.product.price })),
+            items: storeCart.map(orderLine),
             ...(isScheduled && {
                 scheduled_time: new Date(scheduledTime).toISOString(),
                 prep_time_option: prepTimeOption,
@@ -226,18 +294,35 @@ export default function Checkout() {
             payload.reservation = activeReservation;
         }
 
-        apiClient.post('/orders/', payload)
-            .then(res => {
-                const orderId = res.data.id;
-
-                if (paymentReceipt) {
-                    const formData = new FormData();
-                    formData.append('payment_receipt', paymentReceipt);
-                    return apiClient.patch(`/orders/${orderId}/`, formData, { headers: { 'Content-Type': 'multipart/form-data' } })
-                        .then(() => res); // pass original response down chain
-                }
-                return res;
-            })
+        // Submit proof with the order. A failed attachment must not leave a created order to retry.
+        let body = payload;
+        if (!isInstantPayment) {
+            body = new FormData();
+            body.append('order_payload', JSON.stringify(payload));
+            body.append('payment_receipt', paymentReceipt);
+        }
+        // Reuse the checkout key across retries, including after a page refresh.
+        // Only the fingerprint and a random identifier are stored in the tab.
+        const slot = 'chapuu-order:' + currentUser?.id + ':' + selectedStore.id;
+        let key;
+        try {
+            const input = new Blob([JSON.stringify(payload), isInstantPayment ? '' : paymentReceipt]);
+            const digest = await crypto.subtle.digest('SHA-256', await input.arrayBuffer());
+            const hash = Array.from(new Uint8Array(digest)).join('-');
+            let previous = requestRef.current;
+            try { previous = JSON.parse(sessionStorage.getItem(slot)) || previous; } catch { /* tab storage disabled */ }
+            key = previous?.hash === hash ? previous.key : crypto.randomUUID();
+            requestRef.current = {hash, key};
+            try { sessionStorage.setItem(slot, JSON.stringify(requestRef.current)); } catch { /* in-memory retry */ }
+        } catch {
+            toast.error('Checkout needs a secure browser connection. Please reload.', { id: toastId });
+            setIsCheckingOut(false);
+            return;
+        }
+        apiClient.post('/orders/', body, { headers: {
+            'Idempotency-Key': key,
+            ...(body instanceof FormData ? { 'Content-Type': 'multipart/form-data' } : {})
+        } })
             .then(res => {
                 try {
                     // Trigger premium mobile haptic success vibration pattern (tactile double-pulse)
@@ -250,88 +335,79 @@ export default function Checkout() {
                 }
 
                 toast.success('Order placed successfully!', { id: toastId });
+                requestRef.current = null;
+                try { sessionStorage.removeItem(slot); } catch { /* tab storage disabled */ }
                 clearStoreCart(selectedStore.id);
                 localStorage.removeItem('scanned_table_id'); // Clear table session on checkout
-                useAppStore.setState({ activeReservation: null }); // Clear active reservation
+                if (activeReservation) useAppStore.getState().clearActiveReservation();
 
-                // Redirect to offline payment confirmation page
                 navigate(`/order/confirmation/${res.data.id}`);
             })
             .catch(err => {
-                console.error("Order creation failed payload:", err.response?.data);
-                const errorMessage = err.response?.data?.detail
-                    || (typeof err.response?.data === 'object' ? JSON.stringify(err.response.data) : err.message);
+                const data = err.response?.data;
+                const messages = data && typeof data === 'object' ? Object.values(data).flat(3) : [];
+                const errorMessage = messages.find(message => typeof message === 'string') || 'Review your cart and try again.';
                 toast.error("Checkout failed: " + errorMessage, { id: toastId, duration: 6000 });
                 setIsCheckingOut(false);
             });
     }
 
     return (
-        <div className="w-full max-w-4xl mx-auto py-8 text-white">
+        <div className="w-full max-w-4xl mx-auto py-2 text-ui-text">
             <div className="flex items-center gap-4 mb-8">
                 <button
                     onClick={() => navigate('/menu')}
-                    className="p-2 bg-white/5 hover:bg-white/10 rounded-xl transition-colors text-slate-400 hover:text-white"
+                    className="grid size-11 shrink-0 place-items-center hover:bg-ui-inset rounded-full transition-colors text-ui-muted hover:text-ui-text"
                 >
                     <ArrowLeft size={20} />
                 </button>
                 <div>
-                    <h1 className="text-3xl font-bold">Checkout</h1>
-                    <p className="text-slate-400 text-sm mt-1">Review your order details</p>
+                    <h1 className="text-2xl sm:text-3xl font-semibold">Checkout</h1>
+                    <p className="text-ui-muted text-sm mt-1">Review your order details</p>
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
                 {/* Order Summary Form */}
                 <div className="space-y-6">
-                    <div className="glass-dark border border-white/10 rounded-3xl p-6 shadow-xl">
+                    <div className="bg-ui-panel rounded-2xl p-4 sm:p-6">
                         <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-                            <Store size={20} className="text-primary-500" /> Options
+                            <Store size={20} className="text-ui-text" /> Options
                         </h2>
 
                         <div className="space-y-4">
-                            {['SELLER', 'ADMIN', 'SUPERUSER', 'ACCOUNTANT', 'CHEF'].includes(userRole) && (
-                                <div className="flex items-center gap-3 p-4 bg-amber-500/10 border border-amber-500/30 rounded-xl">
-                                    <input
-                                        type="checkbox"
-                                        checked={isInstantPayment}
-                                        onChange={(e) => setIsInstantPayment(e.target.checked)}
-                                        className="w-5 h-5 accent-amber-500"
-                                    />
-                                    <div>
-                                        <p className="text-sm font-bold text-amber-400">Walk-In / Pay on Spot</p>
-                                        <p className="text-xs text-slate-400">
-                                            Customer is physically present and paying now. Order goes directly to kitchen.
-                                        </p>
-                                    </div>
-                                </div>
+                            {!activeReservation && ['SELLER', 'ADMIN', 'SUPERUSER', 'ACCOUNTANT', 'CHEF'].includes(userRole) && (
+                                <CheckoutSwitch icon={<CreditCard size={19} />} label="Pay on the spot"
+                                    description="For walk-in customers who have paid in person."
+                                    checked={isInstantPayment} onChange={handlePaymentMethod} />
                             )}
                             <div>
-                                <label className="text-sm font-medium text-slate-400 mb-2 block">Order Method</label>
+                                <label className="text-sm font-semibold mb-2 block">Order method</label>
                                 {activeReservation ? (
-                                    <div className="bg-primary-500/10 border border-primary-500/20 rounded-xl p-4 flex items-center gap-3">
-                                        <div className="w-10 h-10 rounded-full bg-primary-500 flex items-center justify-center text-dark-950">
+                                    <div className="bg-ui-info-bg rounded-xl p-4 flex items-center gap-3">
+                                        <div className="w-10 h-10 rounded-full bg-ui-primary flex items-center justify-center text-ui-on-primary">
                                             <Utensils size={20} />
                                         </div>
                                         <div>
-                                            <p className="text-sm font-bold text-primary-400">Reservation Pre-order</p>
-                                            <p className="text-xs text-slate-400 mt-0.5">Linked to reservation #{activeReservation}</p>
+                                            <p className="text-sm font-bold text-ui-text">Reservation Pre-order</p>
+                                            <p className="text-sm text-ui-muted mt-0.5">Reservation #{activeReservation} · {new Date(booking.arrival).toLocaleString()}. Food is paid separately. The deposit is applied at the table.</p>
+                                            <button type="button" className="mt-2 font-semibold" onClick={()=>useAppStore.getState().clearActiveReservation()}>Use regular checkout</button>
                                         </div>
                                     </div>
                                 ) : (
-                                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                                    <div className={isShop ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-3 gap-1.5 max-sm:[&_svg]:hidden'}>
                                         {isShop ? (
                                             /* Shop modes: Pickup & Delivery */
                                             <>
                                                 <button
-                                                    onClick={() => setFulfillmentMode('PICKUP')}
-                                                    className={`py-3 rounded-xl text-sm font-medium transition-all flex flex-col items-center gap-2 ${fulfillmentMode === 'PICKUP' ? 'bg-primary-500 text-dark-900 shadow-lg shadow-primary-500/20' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
+                                                    aria-pressed={fulfillmentMode === 'PICKUP'} onClick={() => handleFulfillmentMode('PICKUP')}
+                                                    className={`min-h-11 rounded-full text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 ${fulfillmentMode === 'PICKUP' ? 'bg-ui-primary text-ui-on-primary ' : 'bg-ui-inset text-ui-text hover:bg-ui-border'}`}
                                                 >
                                                     <ShoppingBag size={18} /> Pickup
                                                 </button>
                                                 <button
-                                                    onClick={() => setFulfillmentMode('DELIVERY')}
-                                                    className={`py-3 rounded-xl text-sm font-medium transition-all flex flex-col items-center gap-2 ${fulfillmentMode === 'DELIVERY' ? 'bg-primary-500 text-dark-900 shadow-lg shadow-primary-500/20' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
+                                                    aria-pressed={fulfillmentMode === 'DELIVERY'} onClick={() => handleFulfillmentMode('DELIVERY')}
+                                                    className={`min-h-11 rounded-full text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 ${fulfillmentMode === 'DELIVERY' ? 'bg-ui-primary text-ui-on-primary ' : 'bg-ui-inset text-ui-text hover:bg-ui-border'}`}
                                                 >
                                                     <MapPin size={18} /> Delivery
                                                 </button>
@@ -340,20 +416,20 @@ export default function Checkout() {
                                             /* Restaurant modes: Takeaway, Dine In, Delivery */
                                             <>
                                                 <button
-                                                    onClick={() => setFulfillmentMode('TAKEAWAY')}
-                                                    className={`py-3 rounded-xl text-sm font-medium transition-all flex flex-col items-center gap-2 ${fulfillmentMode === 'TAKEAWAY' ? 'bg-primary-500 text-dark-900 shadow-lg shadow-primary-500/20' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
+                                                    aria-pressed={fulfillmentMode === 'TAKEAWAY'} onClick={() => handleFulfillmentMode('TAKEAWAY')}
+                                                    className={`min-h-11 rounded-full text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 ${fulfillmentMode === 'TAKEAWAY' ? 'bg-ui-primary text-ui-on-primary ' : 'bg-ui-inset text-ui-text hover:bg-ui-border'}`}
                                                 >
                                                     <ShoppingCart size={18} /> Takeaway
                                                 </button>
                                                 <button
-                                                    onClick={() => setFulfillmentMode('DINE_IN')}
-                                                    className={`py-3 rounded-xl text-sm font-medium transition-all flex flex-col items-center gap-2 ${fulfillmentMode === 'DINE_IN' ? 'bg-primary-500 text-dark-900 shadow-lg shadow-primary-500/20' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
+                                                    aria-pressed={fulfillmentMode === 'DINE_IN'} onClick={() => handleFulfillmentMode('DINE_IN')}
+                                                    className={`min-h-11 rounded-full text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 ${fulfillmentMode === 'DINE_IN' ? 'bg-ui-primary text-ui-on-primary ' : 'bg-ui-inset text-ui-text hover:bg-ui-border'}`}
                                                 >
                                                     <Utensils size={18} /> Dine In
                                                 </button>
                                                 <button
-                                                    onClick={() => setFulfillmentMode('DELIVERY')}
-                                                    className={`py-3 rounded-xl text-sm font-medium transition-all flex flex-col items-center gap-2 ${fulfillmentMode === 'DELIVERY' ? 'bg-primary-500 text-dark-900 shadow-lg shadow-primary-500/20' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
+                                                    aria-pressed={fulfillmentMode === 'DELIVERY'} onClick={() => handleFulfillmentMode('DELIVERY')}
+                                                    className={`min-h-11 rounded-full text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 ${fulfillmentMode === 'DELIVERY' ? 'bg-ui-primary text-ui-on-primary ' : 'bg-ui-inset text-ui-text hover:bg-ui-border'}`}
                                                 >
                                                     <MapPin size={18} /> Delivery
                                                 </button>
@@ -363,113 +439,57 @@ export default function Checkout() {
                                 )}
                             </div>
 
-                            {/* Scheduled for Later Toggle & Options */}
                             {!activeReservation && (
-                                <div className="pt-4 border-t border-white/5 space-y-4">
-                                    <div className="flex items-center gap-3 p-4 bg-white/5 border border-white/10 rounded-2xl cursor-pointer hover:bg-white/10 transition-colors" onClick={() => setIsScheduled(!isScheduled)}>
-                                        <input
-                                            type="checkbox"
-                                            checked={isScheduled}
-                                            onChange={(e) => setIsScheduled(e.target.checked)}
-                                            onClick={(e) => e.stopPropagation()}
-                                            className="w-5 h-5 accent-primary-500 rounded-md"
-                                        />
-                                        <div className="flex-1">
-                                            <p className="text-sm font-bold text-slate-200 flex items-center gap-2">
-                                                <Clock size={16} className="text-primary-500" /> Schedule Order for Later
-                                            </p>
-                                            <p className="text-xs text-slate-400">
-                                                Place order now and receive/pickup at your preferred time.
-                                            </p>
-                                        </div>
+                                <div className="space-y-3">
+                                    <CheckoutSwitch icon={<Clock size={19} />} label="Schedule order for later"
+                                        controls="order-schedule" checked={isScheduled}
+                                        onChange={e => setIsScheduled(e.target.checked)} />
+                                    <div id="order-schedule" hidden={!isScheduled} className="space-y-4">
+                                        <label className="block min-w-0 text-sm font-semibold">
+                                            {fulfillmentMode === 'DELIVERY' ? 'Delivery time' : fulfillmentMode === 'DINE_IN' ? 'Dining time' : 'Pickup time'}
+                                            <input type="datetime-local" className={timeField}
+                                                min={localMinute(new Date())} value={scheduledTime}
+                                                onChange={e => setScheduledTime(e.target.value)} required={isScheduled} />
+                                        </label>
+                                        <fieldset className="min-w-0">
+                                            <legend className="mb-2 text-sm font-semibold">Preparation start</legend>
+                                            <div className="grid grid-cols-2 gap-2">
+                                                {['DYNAMIC', 'CUSTOM'].map(option => (
+                                                    <button key={option} type="button" aria-pressed={prepTimeOption === option}
+                                                        onClick={() => setPrepTimeOption(option)}
+                                                        className="min-h-11 rounded-full bg-ui-inset px-2 text-sm font-semibold transition-colors aria-pressed:bg-ui-primary aria-pressed:text-ui-on-primary">
+                                                        {option === 'DYNAMIC' ? 'Automatic' : 'Set a time'}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </fieldset>
+                                        {prepTimeOption === 'CUSTOM' ? (
+                                            <label className="block min-w-0 text-sm font-semibold">Start preparing at
+                                                <input type="datetime-local" className={timeField}
+                                                    min={localMinute(new Date())} max={scheduledTime || undefined}
+                                                    value={scheduledStartTime} required={isScheduled}
+                                                    onChange={e => setScheduledStartTime(e.target.value)} />
+                                            </label>
+                                        ) : <p className="text-sm text-ui-muted">Preparation starts automatically based on the items in your order.</p>}
                                     </div>
-
-                                    <AnimatePresence>
-                                        {isScheduled && (
-                                            <motion.div
-                                                initial={{ opacity: 0, height: 0 }}
-                                                animate={{ opacity: 1, height: 'auto' }}
-                                                exit={{ opacity: 0, height: 0 }}
-                                                className="space-y-4 overflow-hidden bg-dark-900/40 p-4 rounded-2xl border border-white/5"
-                                            >
-                                                <div>
-                                                    <label className="text-sm font-medium text-slate-300 block mb-1">Target Delivery/Pickup Time</label>
-                                                    <input
-                                                        type="datetime-local"
-                                                        value={scheduledTime}
-                                                        onChange={(e) => setScheduledTime(e.target.value)}
-                                                        className="w-full bg-dark-950 border border-white/10 rounded-xl px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-primary-500 transition-all"
-                                                        style={{ colorScheme: 'dark' }}
-                                                        required
-                                                    />
-                                                </div>
-
-                                                <div>
-                                                    <label className="text-sm font-medium text-slate-300 block mb-2">Preparation Strategy</label>
-                                                    <div className="grid grid-cols-2 gap-2">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setPrepTimeOption('DYNAMIC')}
-                                                            className={`py-2 px-3 rounded-lg text-xs font-bold transition-all ${prepTimeOption === 'DYNAMIC' ? 'bg-primary-500 text-dark-900 shadow-md' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
-                                                        >
-                                                            Dynamic (System Calcs)
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setPrepTimeOption('CUSTOM')}
-                                                            className={`py-2 px-3 rounded-lg text-xs font-bold transition-all ${prepTimeOption === 'CUSTOM' ? 'bg-primary-500 text-dark-900 shadow-md' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
-                                                        >
-                                                            Custom Start Time
-                                                        </button>
-                                                    </div>
-                                                    <p className="text-[10px] text-slate-400 mt-2">
-                                                        {prepTimeOption === 'DYNAMIC' 
-                                                            ? "The store will automatically start prep based on items' preparation time so it is ready on time."
-                                                            : "Explicitly choose the time when the kitchen should start preparing your order."}
-                                                    </p>
-                                                </div>
-
-                                                <AnimatePresence>
-                                                    {prepTimeOption === 'CUSTOM' && (
-                                                        <motion.div
-                                                            initial={{ opacity: 0, height: 0 }}
-                                                            animate={{ opacity: 1, height: 'auto' }}
-                                                            exit={{ opacity: 0, height: 0 }}
-                                                            className="space-y-1 mt-3"
-                                                        >
-                                                            <label className="text-sm font-medium text-slate-300 block mb-1">Start Prep Time</label>
-                                                            <input
-                                                                type="datetime-local"
-                                                                value={scheduledStartTime}
-                                                                onChange={(e) => setScheduledStartTime(e.target.value)}
-                                                                className="w-full bg-dark-950 border border-white/10 rounded-xl px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-primary-500 transition-all"
-                                                                style={{ colorScheme: 'dark' }}
-                                                                required
-                                                            />
-                                                        </motion.div>
-                                                    )}
-                                                </AnimatePresence>
-                                            </motion.div>
-                                        )}
-                                    </AnimatePresence>
                                 </div>
                             )}
 
                             <AnimatePresence>
-                                {fulfillmentMode === 'DINE_IN' && (
-                                    <motion.div
+                                {!activeReservation && fulfillmentMode === 'DINE_IN' && (
+                                    <Motion.div
                                         initial={{ opacity: 0, height: 0 }}
                                         animate={{ opacity: 1, height: 'auto' }}
                                         exit={{ opacity: 0, height: 0 }}
-                                        className="space-y-2 overflow-hidden mt-4 pt-4 border-t border-white/5"
+                                        className="space-y-2 overflow-hidden mt-4 pt-4 border-t border-ui-border"
                                     >
-                                        <label className="text-sm font-medium text-slate-400">
+                                        <label className="text-sm font-medium text-ui-muted">
                                             {selectedStore.requires_table_for_dine_in !== false ? "Select Table" : "Select Table (Optional)"}
                                         </label>
                                         <select
                                             value={selectedTable}
                                             onChange={(e) => setSelectedTable(e.target.value)}
-                                            className="w-full bg-dark-950 border border-white/10 rounded-xl px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-primary-500 transition-all appearance-none"
+                                            className="w-full bg-ui-canvas rounded-xl px-4 py-3 text-sm text-ui-text focus:outline-none focus:border-ui-focus transition-all appearance-none"
                                         >
                                             {selectedStore.requires_table_for_dine_in !== false ? (
                                                 <option value="" disabled>Choose your table...</option>
@@ -480,81 +500,74 @@ export default function Checkout() {
                                                 <option key={t.id} value={t.id}>Table {t.number} ({t.capacity} seats)</option>
                                             ))}
                                         </select>
-                                    </motion.div>
+                                    </Motion.div>
                                 )}
 
                                 {fulfillmentMode === 'DELIVERY' && (
-                                    <motion.div
+                                    <Motion.div
                                         initial={{ opacity: 0, height: 0 }}
                                         animate={{ opacity: 1, height: 'auto' }}
                                         exit={{ opacity: 0, height: 0 }}
-                                        className="space-y-4 overflow-hidden mt-4 pt-4 border-t border-white/5"
+                                        className="mt-4 space-y-4 overflow-hidden"
                                     >
                                         <div>
-                                            <label className="text-sm font-medium text-slate-400">Phone Number</label>
-                                            <div className="flex gap-2 mt-1">
-                                                <div className="flex items-center px-4 bg-dark-950 border border-white/10 rounded-xl text-sm font-bold text-slate-300">
-                                                    <span>+255</span>
-                                                </div>
-                                                <input
-                                                    type="tel"
-                                                    value={customerPhone}
-                                                    onChange={(e) => {
-                                                        const val = e.target.value.replace(/\D/g, ''); // Digits only
-                                                        if (val.length <= 9) {
-                                                            setCustomerPhone(val);
-                                                        }
+                                            <label htmlFor="delivery-phone" className="text-sm font-semibold">Phone number</label>
+                                            <div className="mt-1.5 flex min-h-12 items-center gap-3 rounded-xl bg-ui-inset px-3 focus-within:outline-2 focus-within:outline-ui-text">
+                                                <span className="text-sm font-medium text-ui-muted">+255</span>
+                                                <input id="delivery-phone" type="tel" inputMode="tel" autoComplete="tel-national"
+                                                    value={customerPhone} required
+                                                    onChange={e => {
+                                                        const digits = e.target.value.replace(/[^0-9]/g, '');
+                                                        const local = digits.startsWith('0') || (digits.startsWith('255') && digits.length > 9)
+                                                            ? parseLocalPhoneNumber(digits) : digits;
+                                                        setPhoneEdit(local.slice(0, 9));
                                                     }}
-                                                    placeholder="e.g. 712345678"
-                                                    className="flex-1 bg-dark-950 border border-white/10 rounded-xl px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-primary-500 transition-all font-mono tracking-wider font-semibold"
-                                                />
+                                                    placeholder="712 345 678"
+                                                    className="min-w-0 flex-1 bg-transparent py-2 text-base tabular-nums focus:outline-none" />
                                             </div>
                                         </div>
                                         <div>
-                                            <div className="flex justify-between items-center mb-1">
-                                                <label className="text-sm font-medium text-slate-400">Delivery Address (GPS Located)</label>
+                                            <div className="flex flex-wrap justify-between items-center gap-1 mb-1">
+                                                <label htmlFor="delivery-address" className="text-sm font-semibold">Delivery address</label>
                                                 <button
                                                     type="button"
                                                     onClick={triggerGeolocation}
-                                                    className="text-xs text-primary-400 hover:underline font-bold bg-transparent border-0 cursor-pointer flex items-center gap-1.5"
+                                                    className="text-sm text-ui-text hover:underline font-bold bg-transparent border-0 cursor-pointer flex items-center gap-1.5"
                                                     disabled={isLocatingCustomer}
                                                 >
                                                     {isLocatingCustomer ? (
                                                         <>
-                                                            <span className="w-3 h-3 border-2 border-primary-500 border-t-transparent rounded-full animate-spin shrink-0"></span>
+                                                            <span className="w-3 h-3 border-2 border-ui-text border-t-transparent rounded-full animate-spin shrink-0"></span>
                                                             <span>Locating...</span>
                                                         </>
                                                     ) : (
                                                         <>
-                                                            <MapPin size={12} className="text-primary-400 shrink-0" />
-                                                            <span>Recenter GPS</span>
+                                                            <MapPin size={12} className="text-ui-text shrink-0" />
+                                                            <span>Refresh GPS</span>
                                                         </>
                                                     )}
                                                 </button>
                                             </div>
                                             <textarea
-                                                value={deliveryLocation}
+                                                id="delivery-address" value={deliveryLocation}
                                                 readOnly={true}
                                                 placeholder={isLocatingCustomer ? "Auto-detecting your coordinates..." : "GPS coordinates required for delivery..."}
                                                 rows="2"
-                                                className="w-full bg-dark-950/60 border border-white/5 rounded-xl px-4 py-3 text-sm text-slate-400 focus:outline-none focus:border-primary-500 transition-all resize-none cursor-not-allowed select-none"
+                                                className="w-full resize-none rounded-xl bg-ui-inset px-3 py-3 text-sm text-ui-muted"
                                             ></textarea>
 
                                         </div>
                                         <div>
-                                            <label className="text-sm font-medium text-slate-400">Delivery Directions & Landmarks</label>
+                                            <label htmlFor="delivery-notes" className="text-sm font-semibold">Directions <span className="font-normal text-ui-muted">(optional)</span></label>
                                             <textarea
-                                                value={deliveryDirections}
+                                                id="delivery-notes" value={deliveryDirections}
                                                 onChange={(e) => setDeliveryDirections(e.target.value)}
                                                 placeholder="e.g. Opposite the main market, green gate, 2nd floor"
                                                 rows="2"
-                                                className="w-full mt-1 bg-dark-950 border border-white/10 rounded-xl px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-primary-500 transition-all resize-none"
+                                                className="mt-1.5 w-full resize-none rounded-xl bg-ui-inset px-3 py-3 text-base text-ui-text focus-visible:outline-2 focus-visible:outline-ui-text"
                                             ></textarea>
-                                            <p className="text-[10px] text-slate-500 mt-1">
-                                                Provide rider instructions, building name, house number, or landmarks to ensure fast delivery.
-                                            </p>
                                         </div>
-                                    </motion.div>
+                                    </Motion.div>
                                 )}
                             </AnimatePresence>
                         </div>
@@ -563,143 +576,159 @@ export default function Checkout() {
 
                 {/* Vertical Cart Items list & Summary */}
                 <div>
-                    <div className="glass-dark border border-white/10 rounded-3xl p-6 shadow-xl sticky top-28">
-                        <h2 className="text-xl font-bold mb-6 flex items-center gap-2 border-b border-white/10 pb-4">
-                            <ShoppingCart size={20} className="text-primary-500" /> Order Summary
+                    <div className="bg-ui-panel rounded-2xl p-4 sm:p-6 lg:sticky lg:top-28">
+                        <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+                            <ShoppingCart size={20} className="text-ui-text" /> Order summary
                         </h2>
 
-                        <div className="space-y-4 max-h-[300px] overflow-y-auto pr-2 mb-6">
+                        <div className="mb-4 max-h-[300px] space-y-3 overflow-y-auto">
                             {storeCart.map((item) => (
-                                <div key={item.product.id} className="flex justify-between items-center text-sm py-2">
-                                    <div className="flex items-center gap-2">
-                                        <span className="font-medium text-white">{item.quantity}x</span>
-                                        <span className="text-slate-300 line-clamp-1">{item.product.name}</span>
+                                <div key={lineKey(item)} className="flex items-baseline justify-between gap-3 text-sm">
+                                    <div className="flex min-w-0 items-baseline gap-2">
+                                        <span className="shrink-0 font-medium text-ui-muted">{item.quantity}×</span>
+                                        <span className="min-w-0 text-ui-text [overflow-wrap:anywhere]">{item.product.name}
+                                            {optionText(item) && <span className="block text-sm text-ui-muted">{optionText(item)}</span>}
+                                        </span>
                                     </div>
-                                    <span className="text-primary-400 font-semibold">{formatPrice(item.product.price * item.quantity)}</span>
+                                    <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums text-ui-text">{formatPrice(unitPrice(item) * item.quantity)}</span>
                                 </div>
                             ))}
                         </div>
 
-                        <div className="pt-4 border-t border-white/10 space-y-3 mb-6">
-                            <div className="flex items-center justify-between text-slate-400 text-sm">
-                                <span>Subtotal</span>
-                                <span>{formatPrice(cartTotal)}</span>
-                            </div>
-                            <div className="flex items-center justify-between text-white font-bold text-xl pt-2 border-t border-white/5">
+                        <div className="mb-6 border-t border-ui-border pt-4">
+                            <div className="flex items-center justify-between gap-2 text-xl font-bold text-ui-text">
                                 <span>Total</span>
                                 <span>{formatPrice(cartTotal)}</span>
                             </div>
+                            {displayCurrency.defaultCurrency.code !== 'TZS' && <p className="mt-1 text-right text-sm text-ui-muted">
+                                ≈ {displayCurrency.formatPrice(cartTotal)} · Pay in TZS
+                            </p>}
+                            {fulfillmentMode === 'DELIVERY' && <p className="mt-1 text-sm text-ui-muted">The store confirms the delivery fee separately.</p>}
                         </div>
 
-                        <div className="mb-6 pt-4 border-t border-white/10">
+                        <div className="mb-6">
                             {isInstantPayment ? (
-                                <div className="p-4 bg-green-500/10 border border-green-500/30 rounded-2xl flex items-center gap-3">
-                                    <div className="w-10 h-10 rounded-full bg-green-500 flex items-center justify-center text-dark-950">
+                                <div className="p-4 bg-ui-success-bg rounded-2xl flex items-center gap-3">
+                                    <div className="w-10 h-10 rounded-full bg-emerald-700 flex items-center justify-center text-white">
                                         <CreditCard size={20} />
                                     </div>
                                     <div>
-                                        <p className="text-sm font-bold text-green-400">Paid in Person</p>
-                                        <p className="text-xs text-slate-400">This order will be marked as PAID immediately.</p>
+                                        <p className="text-sm font-bold text-ui-success-text">Paid in Person</p>
+                                        <p className="text-sm text-ui-muted">This order will be marked as PAID immediately.</p>
                                     </div>
                                 </div>
                             ) : (
                                 <>
-                                    <h3 className="text-base font-bold mb-3 text-slate-200">Proof of Payment (Offline)</h3>
+                                    <h3 className="text-base font-bold mb-3 text-ui-text">Proof of payment</h3>
                                     
-                                    {Array.isArray(selectedStore.payment_methods) && selectedStore.payment_methods.length > 0 ? (
-                                        <div className="mb-6 space-y-4">
-                                            <p className="text-xs text-slate-400">Transfer the total to a provider below, then upload proof.</p>
-                                            
-                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                                {selectedStore.payment_methods.map(pm => pm.is_active && (
-                                                    <div key={pm.id} className="bg-dark-900/50 border border-white/10 rounded-2xl p-4 flex flex-col items-center text-center shadow-xl">
-                                                        {(pm.image_url || pm.image) && (
-                                                            <div className="w-24 h-24 mb-3 rounded-xl bg-white flex items-center justify-center p-2 shrink-0 overflow-hidden shadow-inner">
-                                                                <OptimizedImage 
-                                                                    src={pm.image_url || pm.image} 
-                                                                    alt={pm.provider} 
-                                                                    className="w-full h-full object-contain"
-                                                                    wrapperClassName="w-full h-full"
-                                                                    eager
-                                                                />
-                                                            </div>
-                                                        )}
-                                                        
-                                                        <h4 className="text-sm font-black text-primary-400 uppercase tracking-tighter mb-1">{pm.provider}</h4>
-                                                        
-                                                        {pm.account_name && (
-                                                            <p className="text-[10px] text-slate-300 font-bold line-clamp-1 mb-2">{pm.account_name}</p>
-                                                        )}
-                                                        
-                                                        {pm.account_number && (
-                                                            <div className="w-full bg-dark-950 px-2 py-2 rounded-xl border border-white/5 mt-auto">
-                                                                <p className="text-lg font-black font-mono text-white select-all tracking-tight leading-none">{pm.account_number}</p>
-                                                                <p className="text-[8px] text-slate-500 uppercase font-black tracking-widest mt-1">Lipa Number</p>
-                                                            </div>
-                                                        )}
-
-                                                        {pm.instructions && (
-                                                            <p className="text-[9px] text-slate-500 mt-2 italic line-clamp-2">{pm.instructions}</p>
-                                                        )}
+                                    {paymentMethods.length > 0 ? (
+                                        <div className="mb-5 space-y-4">
+                                            <p className="text-sm text-ui-muted">Pay using one of these methods, then attach your receipt.</p>
+                                            {paymentMethods.map(pm => (
+                                                <div key={pm.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm [overflow-wrap:anywhere]">
+                                                    {(pm.image_url || pm.image) && (
+                                                        <a href={resolveMediaUrl(pm.image_url || pm.image)} target="_blank" rel="noopener noreferrer"
+                                                            aria-label={'View ' + pm.provider + ' payment image'}
+                                                            className="shrink-0 rounded-lg">
+                                                            <img src={resolveMediaUrl(pm.image_url || pm.image)} alt=""
+                                                                onError={e => { e.currentTarget.parentElement.hidden = true; }}
+                                                                className="size-11 rounded-lg bg-white object-contain p-1" />
+                                                        </a>
+                                                    )}
+                                                    <div className="min-w-0 flex-1">
+                                                        <h4 className="font-semibold">{pm.provider}</h4>
+                                                        {pm.account_name && <p className="text-ui-muted">{pm.account_name}</p>}
                                                     </div>
-                                                ))}
-                                            </div>
+                                                    {pm.account_number && (
+                                                        <div className="ml-auto max-w-full text-right">
+                                                            <p className="text-xs text-ui-muted">Lipa number</p>
+                                                            <p className="select-all text-base font-semibold tabular-nums">{pm.account_number}</p>
+                                                        </div>
+                                                    )}
+                                                    {pm.instructions && <p className="w-full text-ui-muted">{pm.instructions}</p>}
+                                                </div>
+                                            ))}
                                         </div>
                                     ) : (
-                                        <p className="text-xs text-slate-400 mb-4">Please transfer the Total amount to the restaurant natively (M-Pesa, Bank, Cash) and provide proof here to speed up approval.</p>
+                                        <p className="mb-4 text-sm text-ui-muted">Pay the store directly, then enter the payment reference and attach your receipt.</p>
                                     )}
 
-                                    <label className="text-sm font-medium text-slate-400 mb-1 block mt-2">Transaction ID / Message</label>
+                                    <label htmlFor="payment-reference" className="mb-1.5 mt-2 block text-sm font-semibold">Transaction ID or message</label>
                                     <textarea
-                                        value={paymentMessage}
+                                        id="payment-reference" required value={paymentMessage}
                                         onChange={(e) => setPaymentMessage(e.target.value)}
                                         placeholder="e.g. Paid via M-Pesa. Ref: ABCD123456"
                                         rows="2"
-                                        className="w-full mb-3 bg-dark-950 border border-white/10 rounded-xl px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-primary-500 transition-all resize-none"
+                                        className="mb-3 w-full resize-none rounded-xl bg-ui-inset px-3 py-3 text-base text-ui-text focus-visible:outline-2 focus-visible:outline-ui-text"
                                     ></textarea>
 
-                                    <label className="text-sm font-medium text-slate-400 mb-1 block">Payment Receipt (Optional Image)</label>
-                                    <input
-                                        type="file"
-                                        accept="image/*"
-                                        onChange={(e) => setPaymentReceipt(e.target.files[0])}
-                                        className="w-full bg-dark-950 border border-white/10 rounded-xl px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-primary-500 transition-all file:mr-4 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-primary-500/10 file:text-primary-500 hover:file:bg-primary-500/20"
-                                    />
+                                    <div className="mb-1.5 flex items-center justify-between text-sm">
+                                        <label htmlFor="checkout-receipt" className="font-semibold">Payment receipt</label>
+                                        <span className="text-ui-muted">Required</span>
+                                    </div>
+                                    <div className="flex min-h-12 items-center gap-2 rounded-xl bg-ui-inset px-3">
+                                        <label className="flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-2 text-sm font-medium focus-within:underline">
+                                            <input ref={receiptInput} id="checkout-receipt" type="file" required={!paymentReceipt} accept="image/*"
+                                                className="sr-only" aria-invalid={!!receiptError} aria-label={paymentReceipt ? "Replace receipt image" : "Upload receipt image"}
+                                                aria-describedby={receiptError ? 'receipt-error' : undefined}
+                                                onChange={e => {
+                                                    const file = e.target.files?.[0];
+                                                    if (!file) return;
+                                                    e.target.value = '';
+                                                    if (file.size > 5 * 1024 * 1024 || !file.type.startsWith('image/')) {
+                                                        setPaymentReceipt(null);
+                                                        setReceiptError('Choose a receipt image up to 5 MiB.');
+                                                        return;
+                                                    }
+                                                    setReceiptError('');
+                                                    setPaymentReceipt(file);
+                                                }} />
+                                            {paymentReceipt ? <CheckCircle2 size={18} className="shrink-0 text-ui-success-text" /> : <Upload size={18} />}
+                                            <span className="truncate">{paymentReceipt?.name || 'Upload receipt image'}</span>
+                                        </label>
+                                        {paymentReceipt && <button type="button" aria-label="Remove receipt"
+                                            onClick={() => setPaymentReceipt(null)}
+                                            className="grid size-11 shrink-0 place-items-center rounded-full text-ui-muted hover:text-ui-text">
+                                            <X size={18} />
+                                        </button>}
+                                    </div>
+                                    {receiptError && <p role="alert" id="receipt-error" className="mt-1.5 text-sm text-ui-error-text">{receiptError}</p>}
                                 </>
                             )}
                         </div>
 
                         {/* AI Recommendations Section */}
                         {recommendations.length > 0 && (
-                            <div className="mb-6 pt-4 border-t border-white/10">
-                                <h3 className="text-sm font-bold mb-3 text-primary-400 flex items-center gap-2">
-                                    <Utensils size={16} /> Frequently Bought Together
+                            <div className="mb-6 pt-4 border-t border-ui-border">
+                                <h3 className="text-sm font-bold mb-3 text-ui-text flex items-center gap-2">
+                                    <Utensils size={16} /> Frequently bought together
                                 </h3>
                                 <div className="space-y-3">
                                     {recommendations.map(rec => (
-                                        <div key={rec.id} className="flex justify-between items-center bg-dark-950/50 p-3 rounded-xl border border-white/5 group">
-                                            <div className="flex items-center gap-3">
+                                        <div key={rec.id} className="flex justify-between items-center gap-3">
+                                            <div className="flex min-w-0 items-center gap-3">
                                                 {rec.image_url ? (
-                                                    <OptimizedImage src={rec.image_url} alt={rec.name} className="w-10 h-10 rounded-lg object-cover" wrapperClassName="w-10 h-10 rounded-lg" eager />
+                                                    <OptimizedImage src={rec.image_url} alt={rec.name} className="w-10 h-10 rounded-lg object-cover" wrapperClassName="size-10 shrink-0 rounded-lg" eager />
                                                 ) : (
-                                                    <div className="w-10 h-10 rounded-lg bg-dark-900 border border-white/5 flex items-center justify-center">
-                                                        <Utensils size={16} className="text-white/20" />
+                                                    <div className="size-10 shrink-0 rounded-lg bg-ui-inset flex items-center justify-center">
+                                                        <Utensils size={16} className="text-ui-muted" />
                                                     </div>
                                                 )}
-                                                <div>
-                                                    <p className="text-sm text-white font-medium line-clamp-1">{rec.name}</p>
-                                                    <p className="text-xs text-primary-500 font-bold">{formatPrice(rec.price)}</p>
+                                                <div className="min-w-0">
+                                                    <p className="text-sm text-ui-text font-medium line-clamp-2">{rec.name}</p>
+                                                    <p className="text-sm text-ui-text font-bold">{formatPrice(rec.price)}</p>
                                                 </div>
                                             </div>
                                             <button
                                                 onClick={() => {
                                                     triggerHaptic(hapticPatterns.light);
                                                     apiClient.get(`/products/${rec.id}/`).then(res => { // fetch full product if needed
-                                                        useAppStore.getState().addToCart(res.data, 1);
+                                                        if (res.data.options?.length) return setRecommended(res.data);
+                                                        if (!useAppStore.getState().addToCart(res.data, 1, selectedStore)) return;
                                                         toast.success(`Added ${res.data.name} to cart`);
-                                                    })
+                                                    }).catch(() => toast.error('Could not load this product. Try again.'));
                                                 }}
-                                                className="px-3 py-1.5 text-xs font-bold bg-white/10 hover:bg-primary-500 hover:text-dark-900 text-white rounded-lg transition-colors"
+                                                className="min-h-10 shrink-0 whitespace-nowrap px-4 text-sm font-semibold bg-ui-inset hover:bg-ui-primary hover:text-ui-on-primary text-ui-text rounded-full transition-colors"
                                             >
                                                 Add
                                             </button>
@@ -715,7 +744,7 @@ export default function Checkout() {
                                 handleCheckout();
                             }}
                             disabled={isCheckingOut}
-                            className="w-full bg-gradient-to-r from-primary-500 to-primary-600 hover:from-primary-400 hover:to-primary-500 text-dark-950 font-bold py-4 px-6 rounded-xl flex items-center justify-center gap-2 transition-all hover:shadow-xl hover:shadow-primary-500/20 disabled:opacity-50 transform hover:-translate-y-0.5 active:translate-y-0"
+                            className="w-full bg-ui-primary hover:opacity-90 text-ui-on-primary font-bold py-4 px-6 rounded-full flex items-center justify-center gap-2 transition-all hover:shadow-xl hover:shadow-primary-500/20 disabled:opacity-50 transform hover:-translate-y-0.5 active:translate-y-0"
                         >
                             {isCheckingOut ? (
                                 <span className="w-5 h-5 border-2 border-dark-900 border-t-transparent rounded-full animate-spin"></span>
@@ -725,12 +754,14 @@ export default function Checkout() {
                                 </>
                             )}
                         </button>
-                        <p className="mt-4 text-center text-xs text-slate-500">
-                            By placing this order, you will be redirected to confirm your payment directly with the restaurant.
+                        <p className="mt-4 text-center text-sm text-ui-muted">
+                            You can track this order and its payment status in Orders.
                         </p>
                     </div>
                 </div>
             </div>
+            {recommended && <ProductDetailsModal product={recommended} store={selectedStore}
+                onClose={() => setRecommended(null)} formatPrice={formatPrice} />}
         </div>
     );
 }

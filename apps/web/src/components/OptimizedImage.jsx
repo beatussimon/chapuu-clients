@@ -36,16 +36,23 @@ export default function OptimizedImage({
   // Robustly resolve the source URL
   const resolvedSrc = resolveMediaUrl(src, version);
 
-  const isInitiallyLoaded = resolvedSrc ? loadedImagesCache.has(resolvedSrc) : false;
-  const [isInView, setIsInView] = useState(eager || isInitiallyLoaded);
-  const [isLoaded, setIsLoaded] = useState(isInitiallyLoaded);
-  const [hasError, setHasError] = useState(false);
-  const imgRef = useRef(null);
+  const [isInView, setIsInView] = useState(false);
+  const [outcome, setOutcome] = useState({ src: resolvedSrc, status: 'pending' });
   const wrapperRef = useRef(null);
+
+  if (outcome.src !== resolvedSrc) {
+    setOutcome({ src: resolvedSrc, status: 'pending' });
+  }
+
+  const isCached = loadedImagesCache.has(resolvedSrc);
+  const shouldLoad = eager || isInView || isCached;
+  const status = outcome.src === resolvedSrc ? outcome.status : 'pending';
+  const isLoaded = status === 'loaded' || isCached;
+  const hasError = status === 'error' || (shouldLoad && !resolvedSrc);
 
   // IntersectionObserver for lazy loading
   useEffect(() => {
-    if (eager || isInView) return;
+    if (shouldLoad) return;
 
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -62,36 +69,15 @@ export default function OptimizedImage({
     }
 
     return () => observer.disconnect();
-  }, [eager, isInView]);
-
-  // Reset states if src or version changes
-  useEffect(() => {
-    const isCacheLoaded = resolvedSrc ? loadedImagesCache.has(resolvedSrc) : false;
-    setIsLoaded(isCacheLoaded);
-    setHasError(false);
-    if (isCacheLoaded) {
-      setIsInView(true);
-    }
-  }, [src, version, resolvedSrc]);
-
-  // Handle case where image enters view but has no valid src
-  useEffect(() => {
-    if (isInView && !resolvedSrc) {
-      setHasError(true);
-      setIsLoaded(true); // Stop skeleton animation
-    }
-  }, [isInView, resolvedSrc]);
+  }, [shouldLoad]);
 
   const handleLoad = () => {
-    setIsLoaded(true);
-    if (resolvedSrc) {
-      loadedImagesCache.add(resolvedSrc);
-    }
+    loadedImagesCache.add(resolvedSrc);
+    setOutcome({ src: resolvedSrc, status: 'loaded' });
   };
 
   const handleError = () => {
-    setHasError(true);
-    setIsLoaded(true); // Stop skeleton animation
+    setOutcome({ src: resolvedSrc, status: 'error' });
   };
 
   return (
@@ -99,10 +85,10 @@ export default function OptimizedImage({
       ref={wrapperRef}
       className={`${wrapperClassName} relative overflow-hidden`}
     >
-      {/* Skeleton pulse placeholder */}
+      {/* Loading placeholder */}
       {!isLoaded && !hasError && (
         <div
-          className="absolute inset-0 bg-white/5 animate-pulse flex items-center justify-center"
+          className="absolute inset-0 bg-white/5 flex items-center justify-center"
           style={{ borderRadius: 'inherit' }}
         >
           {placeholderType === 'store' && <Store size={32} className="text-white/10" />}
@@ -121,15 +107,15 @@ export default function OptimizedImage({
       )}
 
       {/* Actual image — only rendered once in viewport */}
-      {isInView && resolvedSrc && !hasError && (
+      {shouldLoad && resolvedSrc && !hasError && (
         <img
-          ref={imgRef}
+          key={resolvedSrc}
           src={resolvedSrc}
           alt={alt}
           decoding="async"
           onLoad={handleLoad}
           onError={handleError}
-          className={`${className} transition-opacity duration-300 ${
+          className={`${className} ${
             isLoaded ? 'opacity-100' : 'opacity-0'
           }`}
           {...rest}

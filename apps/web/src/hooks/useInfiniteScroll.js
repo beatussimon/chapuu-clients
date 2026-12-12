@@ -1,110 +1,80 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import apiClient from '../api/client';
 
-export default function useInfiniteScroll(endpoint, params = {}) {
-    const [items, setItems] = useState([]);
-    const [page, setPage] = useState(1);
-    const [hasMore, setHasMore] = useState(false);
-    const [isLoading, setIsLoading] = useState(false);
-    const [isLoadingMore, setIsLoadingMore] = useState(false);
-    const [error, setError] = useState(null);
+const emptyPage = { items: [], count: null, page: 0, hasMore: false, error: null, isLoadingMore: false };
 
-    const prevParamsStrRef = useRef('');
-    const prevEndpointRef = useRef('');
-    const hasInitialFetchedRef = useRef(false);
+export default function useInfiniteScroll(endpoint, params = {}, enabled = true) {
+    const [result, setResult] = useState(null);
+    const [revision, setRevision] = useState(0);
+    const activeRequest = useRef(null);
+    const paramsKey = JSON.stringify(params);
+    const query = useMemo(() => ({ endpoint, paramsKey, revision, enabled }), [endpoint, paramsKey, revision, enabled]);
 
-    const reset = useCallback(() => {
-        setItems([]);
-        setPage(1);
-        setHasMore(false);
-        setError(null);
-        hasInitialFetchedRef.current = false;
+    const fetchPage = useCallback((request, page, previous = emptyPage) => {
+        const { query, controller } = request;
+        request.pending = true;
+
+        apiClient.get(query.endpoint, {
+            params: { ...JSON.parse(query.paramsKey), page },
+            signal: controller.signal,
+        }).then(({ data }) => {
+            if (controller.signal.aborted) return;
+
+            const results = data?.results ?? data;
+            const items = Array.isArray(results) ? results : [];
+            setResult({
+                query,
+                page,
+                items: [...previous.items, ...items],
+                count: data?.count ?? previous.items.length + items.length,
+                hasMore: Boolean(data?.next),
+                error: null,
+                isLoadingMore: false,
+            });
+        }).catch(error => {
+            if (controller.signal.aborted) return;
+
+            // DRF uses 404 for an out-of-range page.
+            const failure = page > 1 && error.response?.status === 404 ? null : error;
+            setResult({ ...previous, query, hasMore: false, error: failure, isLoadingMore: false });
+        }).finally(() => {
+            request.pending = false;
+        });
     }, []);
 
-    const paramsStr = JSON.stringify(params);
-
-    // Reset when endpoint or parameters change
     useEffect(() => {
-        if (prevEndpointRef.current !== endpoint || prevParamsStrRef.current !== paramsStr) {
-            prevEndpointRef.current = endpoint;
-            prevParamsStrRef.current = paramsStr;
-            reset();
-        }
-    }, [endpoint, paramsStr, reset]);
+        if (!query.enabled) return;
+        const request = { query, controller: new AbortController(), pending: false };
+        activeRequest.current = request;
+        fetchPage(request, 1);
 
-    const fetchPage = useCallback(async (pageToFetch, isLoadMore = false) => {
-        if (isLoadMore) {
-            setIsLoadingMore(true);
-        } else {
-            setIsLoading(true);
-        }
-        setError(null);
+        return () => {
+            request.controller.abort();
+            activeRequest.current = null;
+        };
+    }, [query, fetchPage]);
 
-        try {
-            const response = await apiClient.get(endpoint, {
-                params: {
-                    ...params,
-                    page: pageToFetch
-                }
-            });
-
-            // Handle both paginated response structure and raw arrays (for fallback)
-            const data = response.data;
-            let newItems = [];
-            let nextHasMore = false;
-
-            if (data && typeof data === 'object' && 'results' in data) {
-                newItems = Array.isArray(data.results) ? data.results : [];
-                nextHasMore = !!data.next;
-            } else if (Array.isArray(data)) {
-                newItems = data;
-                nextHasMore = false;
-            }
-
-            setItems(prev => isLoadMore ? [...prev, ...newItems] : newItems);
-            setHasMore(nextHasMore);
-            setPage(pageToFetch);
-        } catch (err) {
-            if (err.response && err.response.status === 404) {
-                // In DRF pagination, 404 indicates out-of-range page (end of list)
-                setHasMore(false);
-                setError(null);
-            } else {
-                setError(err);
-                setHasMore(false);
-                console.error('Error fetching page ' + pageToFetch + ' from ' + endpoint + ':', err);
-            }
-        } finally {
-            setIsLoading(false);
-            setIsLoadingMore(false);
-        }
-    }, [endpoint, paramsStr, params]);
-
-    // Trigger initial load when reset clears items or on mount
-    useEffect(() => {
-        if (!hasInitialFetchedRef.current && !isLoading && !isLoadingMore && !error) {
-            hasInitialFetchedRef.current = true;
-            fetchPage(1, false);
-        }
-    }, [isLoading, isLoadingMore, error, fetchPage]);
-
+    const current = enabled && result?.query === query ? result : emptyPage;
     const loadMore = useCallback(() => {
-        if (hasMore && !isLoading && !isLoadingMore && !error) {
-            fetchPage(page + 1, true);
+        const request = activeRequest.current;
+        if (request?.query === query && !request.pending && current.hasMore) {
+            setResult({ ...current, isLoadingMore: true });
+            fetchPage(request, current.page + 1, current);
         }
-    }, [hasMore, isLoading, isLoadingMore, error, page, fetchPage]);
+    }, [query, current, fetchPage]);
 
     const refresh = useCallback(() => {
-        reset();
-    }, [reset]);
+        setRevision(previous => previous + 1);
+    }, []);
 
     return {
-        items,
+        items: current.items,
+        count: current.count,
         loadMore,
-        hasMore,
-        isLoading,
-        isLoadingMore,
-        error,
-        refresh
+        hasMore: current.hasMore,
+        isLoading: enabled && current === emptyPage,
+        isLoadingMore: current.isLoadingMore,
+        error: current.error,
+        refresh,
     };
 }

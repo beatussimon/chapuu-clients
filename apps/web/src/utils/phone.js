@@ -1,7 +1,7 @@
 export const parseLocalPhoneNumber = (fullPhone) => {
     if (!fullPhone) return '';
     // Remove any formatting, country prefixes, or whitespace
-    const clean = fullPhone.replace(/[\s\-\(\)\+]/g, '');
+    const clean = fullPhone.replace(/[\s()+-]/g, '');
     
     if (clean.startsWith('255')) {
         return clean.substring(3);

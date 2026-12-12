@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import apiClient from '../api/client';
+import { useAppStore } from '../store/useStore';
 
 export interface Currency {
     code: string;
@@ -8,89 +9,86 @@ export interface Currency {
     is_default?: boolean;
 }
 
-let _currencyCache: Currency[] | null = null;
-let _fetchPromise: Promise<Currency[]> | null = null;
+export const region = [
+    ['TZ', 'Tanzania', 'TZS', 'TSh'],
+    ['KE', 'Kenya', 'KES', 'KSh'],
+    ['UG', 'Uganda', 'UGX', 'USh'],
+    ['RW', 'Rwanda', 'RWF', 'RWF'],
+    ['BI', 'Burundi', 'BIF', 'BIF'],
+    ['CD', 'Democratic Republic of the Congo', 'CDF', 'CDF'],
+    ['SS', 'South Sudan', 'SSP', 'SSP'],
+    ['SO', 'Somalia', 'SOS', 'SOS'],
+    ['ET', 'Ethiopia', 'ETB', 'ETB'],
+];
 
-export function useCurrency() {
-    const [currencies, setCurrencies] = useState<Currency[]>(_currencyCache || []);
-    const [ready, setReady] = useState(!!_currencyCache);
-
-    useEffect(() => {
-        if (_currencyCache) {
-            setCurrencies(_currencyCache);
-            setReady(true);
-            return;
-        }
-
-        if (!_fetchPromise) {
-            _fetchPromise = apiClient.get('/currencies/')
-                .then(res => {
-                    const data = Array.isArray(res.data) ? res.data : [];
-                    _currencyCache = data;
-                    return data;
-                })
-                .catch(err => {
-                    console.error("Failed to load currencies", err);
-                    _fetchPromise = null;
-                    const fallback: Currency[] = [{ code: 'TZS', symbol: 'TSh', rate_to_base: '1.000000', is_default: true }];
-                    return fallback;
-                });
-        }
-
-        let isMounted = true;
-        _fetchPromise.then(data => {
-            if (isMounted) {
-                const safeData = Array.isArray(data) ? data : [];
-                setCurrencies(safeData);
-                setReady(true);
-            }
-        });
-
-        return () => { isMounted = false; };
-    }, []);
-
-    const currenciesArray = Array.isArray(currencies) ? currencies : [];
-    const defaultCurrency: Currency = currenciesArray.find(c => c.is_default) || currenciesArray[0] || { code: 'TZS', symbol: 'TSh', rate_to_base: '1.000000' };
-
-    const formatPrice = useCallback((amount: number | string | null | undefined, currencyCode?: string): string => {
-        const num = Number(amount);
-        if (isNaN(num)) return `${defaultCurrency.symbol} 0`;
-
-        const target = currencyCode
-            ? currenciesArray.find(c => c.code === currencyCode)
-            : defaultCurrency;
-
-        if (!target) return `TSh ${num.toLocaleString()}`;
-
-        const rate = Number(target.rate_to_base);
-        const converted = rate > 0 ? num / rate : num;
-        const decimals = rate >= 10 ? 2 : 0;
-
-        return `${target.symbol} ${converted.toLocaleString(undefined, {
-            minimumFractionDigits: decimals,
-            maximumFractionDigits: decimals
-        })}`;
-    }, [currencies, defaultCurrency]);
-
-    return { currencies, defaultCurrency, formatPrice, ready };
+const base: Currency = { code: 'TZS', symbol: 'TSh', rate_to_base: '1', is_default: true };
+const listeners = new Set<() => void>();
+let state = { currencies: [base], ready: false, date: '' };
+let expires = 0;
+let fetching = false;
+const snapshot = () => state;
+function subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => { listeners.delete(listener); };
 }
 
-export function formatPriceStatic(amount: number | string | null | undefined): string {
-    const num = Number(amount);
-    if (isNaN(num)) return 'TSh 0';
-
-    if (_currencyCache) {
-        const def = _currencyCache.find(c => c.is_default) || _currencyCache[0];
-        if (def) {
-            const rate = Number(def.rate_to_base);
-            const converted = rate > 0 ? num / rate : num;
-            const decimals = rate >= 10 ? 2 : 0;
-            return `${def.symbol} ${converted.toLocaleString(undefined, {
-                minimumFractionDigits: decimals,
-                maximumFractionDigits: decimals
-            })}`;
+async function loadRates() {
+    if (fetching || Date.now() < expires) return;
+    fetching = true;
+    try {
+        const { data } = await apiClient.get('/currencies/regional/');
+        const currencies = [base];
+        for (const [, , code, symbol] of region.slice(1)) {
+            const multiplier = Number(data.per_tzs?.[code]);
+            if (Number.isFinite(multiplier) && multiplier > 0) {
+                currencies.push({ code, symbol, rate_to_base: String(1 / multiplier) });
+            }
         }
+        state = { currencies, ready: true, date: data.date || '' };
+    } catch {
+        state = { currencies: [base], ready: true, date: '' };
+    } finally {
+        fetching = false;
+        expires = Date.now() + (state.date ? 3600000 : 60000);
+        listeners.forEach(listener => listener());
     }
+}
 
-    return `TSh ${num.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+function display(amount: number | string | null | undefined, currency: Currency) {
+    const price = Number(amount) / Number(currency.rate_to_base);
+    const decimals = ['KES', 'ETB', 'CDF', 'SSP'].includes(currency.code) ? 2 : 0;
+    return currency.symbol + ' ' + (Number.isFinite(price) ? price : 0).toLocaleString(undefined, {
+        minimumFractionDigits: decimals, maximumFractionDigits: decimals,
+    });
+}
+
+function localCode(location: { country?: string; countryCode?: string } | null) {
+    const code = location?.countryCode?.toUpperCase();
+    const name = location?.country?.trim().toLowerCase();
+    return region.find(([iso]) => iso === code)?.[2] ||
+        region.find(([iso, country]) => country.toLowerCase() === name || iso.toLowerCase() === name)?.[2] || 'TZS';
+}
+
+export function useCurrency(mode?: 'base') {
+    const detected = useAppStore(s => localCode(s.userLocation));
+    const preference = useAppStore(s => s.currencyPreference || 'auto');
+    const requested = mode === 'base' ? 'TZS' : preference === 'auto' ? detected : preference;
+    const { currencies, ready, date } = useSyncExternalStore(subscribe, snapshot);
+    const defaultCurrency = currencies.find(c => c.code === requested) || base;
+    useEffect(() => {
+        if (requested === 'TZS') return;
+        loadRates();
+        window.addEventListener('focus', loadRates);
+        return () => window.removeEventListener('focus', loadRates);
+    }, [requested]);
+    const formatPrice = useCallback((amount: number | string | null | undefined, code?: string) =>
+        display(amount, code ? currencies.find(c => c.code === code) || base : defaultCurrency),
+    [currencies, defaultCurrency]);
+    return { currencies, defaultCurrency, formatPrice, ready: requested === 'TZS' || ready,
+        preference, requested, detected, date };
+}
+
+// Static calls are seller operations and use the ledger amount.
+export function formatPriceStatic(amount: number | string | null | undefined) {
+    return display(amount, base);
 }

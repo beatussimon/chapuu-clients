@@ -1,111 +1,231 @@
-import React, { useState, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import apiClient from '../api/client';
-import { motion, AnimatePresence } from 'framer-motion';
-import {
-    ShoppingBag, ArrowRight, ArrowLeft, Calendar, Clock, AlertCircle,
-    CheckCircle2, Phone, RotateCcw, Star, ChevronRight, HelpCircle,
-    Bike, ChefHat, Check, Utensils, Receipt, Sparkles, Navigation
-} from 'lucide-react';
+import { ShoppingBag, ArrowRight, ArrowLeft, Calendar, Phone, RotateCcw, ChevronRight, HelpCircle, Utensils, Receipt } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { useCurrency } from '../utils/useCurrency';
 import toast from 'react-hot-toast';
 import useInfiniteScroll from '../hooks/useInfiniteScroll';
 import InfiniteScrollTrigger from '../components/InfiniteScrollTrigger';
 import { useAppStore } from '../store/useStore';
-import { Order, Reservation } from '../types';
+import OrderOptions from '../components/OrderOptions';
+import OptimizedImage from '../components/OptimizedImage';
+import { Order, OrderItem, Product } from '../types';
+import { orderItemName } from '../utils/orderItems';
+import { mergeCart, validOptions } from '../utils/productOptions';
 import { triggerHaptic, hapticPatterns } from '../utils/haptics';
+import { ReviewRatingPicker, ReviewStar } from '../components/ReviewStars';
+import './CustomerOrderPages.css';
+
+function statusTone(state: string) {
+    if (['CANCELLED', 'REJECTED', 'EXPIRED', 'REFUNDED'].includes(state)) return 'text-ui-error-text';
+    if (['AWAITING_PAYMENT', 'PENDING'].includes(state)) return 'text-ui-warning-text';
+    if (['READY', 'COMPLETED', 'DELIVERED', 'CONFIRMED'].includes(state)) return 'text-ui-success-text';
+    return 'text-ui-muted';
+}
+
+function getStatusLabel(state: string) {
+    switch (state) {
+        case 'AWAITING_PAYMENT': return 'Payment verification';
+        case 'QUEUED': return 'In queue';
+        case 'CREATED':
+        case 'PENDING': return 'Order received';
+        case 'CONFIRMED': return 'Confirmed';
+        case 'PREPARING': return 'Preparing';
+        case 'OUT_FOR_DELIVERY':
+        case 'IN_DELIVERY': return 'Out for delivery';
+        default: return state ? state[0] + state.slice(1).toLowerCase().replace(/_/g, ' ') : 'Active';
+    }
+}
+
+function OrderItems({ items, fallback }: { items?: OrderItem[]; fallback: string }) {
+    if (!Array.isArray(items) || !items.length) return <p className="text-sm text-ui-muted">{fallback}</p>;
+
+    return (
+        <ul className="space-y-1 text-sm text-ui-muted [overflow-wrap:anywhere]">
+            {items.map(item => (
+                <li key={item.id}>
+                    {item.quantity}× {orderItemName(item)}
+                    <OrderOptions summary={item.option_summary} />
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+function StoreAvatar({ order }: { order: Order }) {
+    const store = typeof order.store === 'object' ? order.store : undefined;
+    const image = order.store_image || store?.image_url || store?.image;
+    return (
+        <div className="customer-order-icon size-11" aria-hidden="true">
+            {image
+                ? <OptimizedImage src={image} alt="" wrapperClassName="size-full" className="size-full object-cover" placeholderType="store" />
+                : <Utensils size={19} />}
+        </div>
+    );
+}
+
+function OrderStatus({ state }: { state: string }) {
+    return (
+        <span className={'customer-order-status ' + statusTone(state)}>
+            <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
+            {getStatusLabel(state)}
+        </span>
+    );
+}
+
+const tabs = [
+    { id: 'ACTIVE', label: 'Active' },
+    { id: 'PAST', label: 'Past' },
+    { id: 'RESERVATIONS', label: 'Reservations' },
+] as const;
+
+function EmptyOrders({ icon: Icon, title, action }: { icon: LucideIcon; title: string; action?: React.ReactNode }) {
+    return (
+        <section className="flex min-h-56 flex-col items-center justify-center gap-3 text-center">
+            <span className="text-ui-muted" aria-hidden="true"><Icon size={28} /></span>
+            <h2 className="customer-order-heading">{title}</h2>
+            {action}
+        </section>
+    );
+}
 
 export default function CustomerOrders() {
-    const [selectedTab, setSelectedTab] = useState<'ACTIVE' | 'PAST' | 'RESERVATIONS'>('ACTIVE');
+    const [searchParams, setSearchParams] = useSearchParams();
+    const selectedTab = tabs.find(({ id }) => id.toLowerCase() === searchParams.get('tab'))?.id ?? 'ACTIVE';
     const [ratingModalOrder, setRatingModalOrder] = useState<Order | null>(null);
-    const [ratingScore, setRatingScore] = useState<number>(5);
+    const [ratingScore, setRatingScore] = useState(0);
     const [ratingComment, setRatingComment] = useState<string>('');
+    const [submittedOrderIds, setSubmittedOrderIds] = useState<Set<number>>(() => new Set());
+    const [submittingRating, setSubmittingRating] = useState(false);
 
     const navigate = useNavigate();
-    const { formatPrice } = useCurrency();
+    const { formatPrice } = useCurrency('base');
     const { addToCart } = useAppStore();
 
-    // Use infinite scroll hooks
-    const {
-        items: orders,
-        loadMore: loadMoreOrders,
-        hasMore: hasMoreOrders,
-        isLoading: ordersLoadingInit,
-        isLoadingMore: ordersLoadingMore,
-    } = useInfiniteScroll('/orders/');
+    const active = useInfiniteScroll('/orders/', { exclude_inactive: true });
+    const past = useInfiniteScroll('/orders/', { history: true });
+    const { refresh: refreshActive } = active;
+    const { refresh: refreshPast } = past;
+    useEffect(() => {
+        const refreshOrders = () => {
+            refreshActive();
+            refreshPast();
+        };
+        window.addEventListener('chapuu:orders', refreshOrders);
+        return () => window.removeEventListener('chapuu:orders', refreshOrders);
+    }, [refreshActive, refreshPast]);
 
-    const {
-        items: reservations,
-        loadMore: loadMoreReservations,
-        hasMore: hasMoreReservations,
-        isLoading: reservationsLoadingInit,
-        isLoadingMore: reservationsLoadingMore,
-        refresh: refreshReservations
-    } = useInfiniteScroll('/reservations/');
+    const booking = useInfiniteScroll('/reservations/', { mine: 1 });
+    const { items: reservations, refresh: refreshReservations } = booking;
+    useEffect(() => {
+        if (selectedTab !== 'RESERVATIONS') return;
+        const reload = () => refreshReservations();
+        window.addEventListener('chapuu:reservations', reload);
+        const timer = setInterval(reload, 30000);
+        return () => {
+            window.removeEventListener('chapuu:reservations', reload);
+            clearInterval(timer);
+        };
+    }, [selectedTab, refreshReservations]);
+    const current = selectedTab === 'ACTIVE' ? active : selectedTab === 'PAST' ? past : booking;
+    const [thisMonthOrdersCount, setThisMonthOrdersCount] = useState<number | null>(null);
 
-    // Separate orders into active vs past
-    const activeOrders = useMemo(() => {
-        return orders.filter(o => {
-            const status = o.status?.toUpperCase();
-            return status === 'PENDING' || status === 'CONFIRMED' || status === 'PREPARING' || status === 'IN_DELIVERY' || status === 'READY';
-        });
-    }, [orders]);
+    useEffect(() => {
+        const controller = new AbortController();
+        apiClient.get('/orders/', { params: { this_month: true, page_size: 1 }, signal: controller.signal })
+            .then(({ data }) => {
+                if (!controller.signal.aborted) setThisMonthOrdersCount(data?.count ?? data?.length ?? null);
+            })
+            .catch(() => { /* Leave the optional summary hidden if unavailable. */ });
+        return () => controller.abort();
+    }, []);
 
-    const pastOrders = useMemo(() => {
-        return orders.filter(o => {
-            const status = o.status?.toUpperCase();
-            return status === 'COMPLETED' || status === 'DELIVERED' || status === 'CANCELLED' || status === 'REJECTED';
-        });
-    }, [orders]);
+    // Older order responses used status instead of state.
+    const stateOf = (order: Order) => (order.state || order.status || '').toUpperCase();
+    const isPast = (order: Order) => ['COMPLETED', 'DELIVERED', 'CANCELLED', 'REJECTED', 'EXPIRED', 'REFUNDED'].includes(stateOf(order));
+    const orders = selectedTab === 'ACTIVE'
+        ? active.items.filter(order => !isPast(order))
+        : past.items.filter(isPast);
 
-    // Count this month
-    const thisMonthOrdersCount = useMemo(() => {
-        const now = new Date();
-        return orders.filter(o => {
-            if (!o.created_at) return false;
-            const d = new Date(o.created_at);
-            return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-        }).length;
-    }, [orders]);
-
-    const handleReorder = (order: Order, e?: React.MouseEvent) => {
-        if (e) e.stopPropagation();
+    const handleReorder = async (order: Order) => {
         if (!order.items || order.items.length === 0) {
             toast.error("No items available to reorder");
             return;
         }
         triggerHaptic(hapticPatterns.medium);
-        order.items.forEach(item => {
-            if (item.product) {
-                addToCart(item.product, item.quantity);
+        const storeId = typeof order.store === 'object' ? order.store?.id : order.store ?? order.store_id;
+        if (!storeId) return toast.error('Store details are unavailable.');
+        const notice = toast.loading('Checking current menu…');
+        try {
+            // Order history only includes product IDs and names. Get current prices and inventory.
+            const [store, menu] = await Promise.all([
+                apiClient.get(`/stores/${storeId}/`),
+                apiClient.get('/products/', { params: { store: storeId } }),
+            ]);
+            const products = menu.data?.results ?? menu.data;
+            if (!Array.isArray(products)) throw new Error('Current menu is unavailable');
+            const items = order.items.map(item => ({
+                product: products.find((product: Product) => product.id === item.product?.id),
+                quantity: item.quantity,
+                selection: item.selected_options ?? {},
+                hasSavedOptions: Boolean(item.option_summary?.length),
+            }));
+            if (items.some(({ product }) => !product || product.is_active === false || product.price == null ||
+                (product.requires_inventory && product.stock_quantity === 0))) {
+                toast.error('Some items are unavailable. Please review the current menu.', { id: notice });
+                return;
             }
-        });
-        toast.success("Items added to cart!");
-        navigate('/cart');
+            if (items.some(({ product, selection, hasSavedOptions }) =>
+                (!Object.keys(selection).length && hasSavedOptions) || !validOptions(product, selection)
+            )) {
+                toast.error('Some choices are unavailable. Please review the current menu.', { id: notice });
+                return;
+            }
+            let availableCart = useAppStore.getState().cart;
+            for (const { product, quantity, selection } of items) {
+                const updated = mergeCart(availableCart, { product, quantity, selected_options: selection });
+                if (!updated) {
+                    toast.error('Some quantities are no longer in stock. Please review the current menu.', { id: notice });
+                    return;
+                }
+                availableCart = updated;
+            }
+            items.forEach(({ product, quantity, selection }) => addToCart(product, quantity, store.data, selection));
+            toast.success('Items added to cart!', { id: notice });
+            navigate('/cart');
+        } catch {
+            toast.error('Could not load the current menu. Try again.', { id: notice });
+        }
     };
 
-    const handleOpenRating = (order: Order, e?: React.MouseEvent) => {
-        if (e) e.stopPropagation();
+    const handleOpenRating = (order: Order) => {
         triggerHaptic(hapticPatterns.light);
         setRatingModalOrder(order);
-        setRatingScore(5);
+        setRatingScore(0);
         setRatingComment('');
     };
 
     const handleSubmitRating = async () => {
-        if (!ratingModalOrder) return;
+        if (!ratingModalOrder || submittingRating) return;
+        if (ratingScore === 0) {
+            toast.error('Please select a star rating.');
+            return;
+        }
         if (!ratingComment.trim()) {
             toast.error("Please add a comment to your review.");
             return;
         }
+        setSubmittingRating(true);
         const toastId = toast.loading("Submitting your review...");
         try {
             await apiClient.post('/reviews/', {
-                store: ratingModalOrder.store,
+                store: typeof ratingModalOrder.store === 'object' ? ratingModalOrder.store?.id : ratingModalOrder.store ?? ratingModalOrder.store_id,
                 order: ratingModalOrder.id,
                 rating: ratingScore,
                 comment: ratingComment.trim()
             });
+            setSubmittedOrderIds(previous => new Set(previous).add(ratingModalOrder.id));
             triggerHaptic(hapticPatterns.success);
             toast.success(`Thank you for reviewing ${ratingModalOrder.store_name || "your order"}!`, { id: toastId });
             setRatingModalOrder(null);
@@ -113,6 +233,8 @@ export default function CustomerOrders() {
         } catch (err: any) {
             const errorMsg = err.response?.data?.detail || err.response?.data?.comment || "Failed to submit review";
             toast.error(typeof errorMsg === "string" ? errorMsg : "Failed to submit review", { id: toastId });
+        } finally {
+            setSubmittingRating(false);
         }
     };
 
@@ -130,540 +252,202 @@ export default function CustomerOrders() {
             });
     };
 
-    // Calculate progress step (0 to 3) for the 4-step stepper
-    const getProgressStep = (status: string) => {
-        switch (status?.toUpperCase()) {
-            case 'PENDING':
-                return 0; // Confirmed / Received
-            case 'CONFIRMED':
-            case 'PREPARING':
-                return 1; // Kitchen preparing
-            case 'READY':
-            case 'IN_DELIVERY':
-                return 2; // Rider on the way
-            case 'COMPLETED':
-            case 'DELIVERED':
-                return 3; // Delivered
-            default:
-                return 1;
-        }
-    };
-
-    const getStatusLabel = (status: string) => {
-        switch (status?.toUpperCase()) {
-            case 'PENDING':
-                return 'Order Received';
-            case 'CONFIRMED':
-            case 'PREPARING':
-                return 'Preparing in Kitchen';
-            case 'READY':
-                return 'Ready for Pickup';
-            case 'IN_DELIVERY':
-                return 'Rider on the Way';
-            case 'COMPLETED':
-            case 'DELIVERED':
-                return 'Delivered';
-            case 'CANCELLED':
-            case 'REJECTED':
-                return 'Cancelled';
-            default:
-                return status || 'Active';
-        }
-    };
-
     return (
-        <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 text-neutral-900 dark:text-neutral-100">
-            {/* Header with Navigation and Summary */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-neutral-200 dark:border-neutral-800 pb-5">
-                <div className="flex items-center gap-3">
-                    <button
-                        onClick={() => navigate(-1)}
-                        className="p-2.5 rounded-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600 text-neutral-800 dark:text-neutral-200 transition-colors cursor-pointer shadow-xs"
-                        title="Back"
-                    >
-                        <ArrowLeft size={18} />
-                    </button>
-                    <div>
-                        <h1 className="text-2xl sm:text-3xl font-black text-neutral-900 dark:text-white tracking-tight">
-                            Orders
-                        </h1>
-                        <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 flex items-center gap-2">
-                            <span>{activeOrders.length} active</span>
-                            <span>•</span>
-                            <span>{thisMonthOrdersCount} this month</span>
+        <div className="customer-order-page space-y-4">
+            <header className="flex items-start gap-2">
+                <button type="button" onClick={() => navigate(-1)} aria-label="Go back" className="customer-order-button customer-order-button-quiet size-11 !p-0">
+                    <ArrowLeft size={19} aria-hidden="true" />
+                </button>
+                <div className="min-w-0">
+                    <h1 className="customer-order-title">Orders</h1>
+                    {(active.count != null || thisMonthOrdersCount != null) && (
+                        <p className="mt-1 flex flex-wrap gap-x-3 text-sm text-ui-muted">
+                            {active.count != null && <span>{active.count} active</span>}
+                            {thisMonthOrdersCount != null && <span>{thisMonthOrdersCount} this month</span>}
                         </p>
-                    </div>
+                    )}
                 </div>
+            </header>
 
-                {/* 3-Tab Segmented Switcher (Active, Past, Reservations) */}
-                <div className="flex bg-neutral-100 dark:bg-neutral-800/80 p-1 rounded-full border border-neutral-200 dark:border-neutral-700/60 self-start sm:self-auto shadow-inner">
-                    <button
+            <div role="group" aria-label="Order categories" className="flex items-center gap-5 sm:gap-8">
+                {tabs.map(({ id, label }) => (
+                    <button key={id} type="button" aria-pressed={selectedTab === id}
                         onClick={() => {
                             triggerHaptic(hapticPatterns.light);
-                            setSelectedTab('ACTIVE');
+                            setSearchParams(previous => {
+                                const next = new URLSearchParams(previous);
+                                if (id === 'ACTIVE') next.delete('tab');
+                                else next.set('tab', id.toLowerCase());
+                                return next;
+                            }, { replace: true });
                         }}
-                        className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                            selectedTab === 'ACTIVE'
-                                ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950 shadow-xs'
-                                : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white'
-                        }`}
+                        className="customer-order-tab"
                     >
-                        <span>Active</span>
-                        {activeOrders.length > 0 && (
-                            <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                        )}
+                        {label}
                     </button>
-
-                    <button
-                        onClick={() => {
-                            triggerHaptic(hapticPatterns.light);
-                            setSelectedTab('PAST');
-                        }}
-                        className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
-                            selectedTab === 'PAST'
-                                ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950 shadow-xs'
-                                : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white'
-                        }`}
-                    >
-                        Past ({pastOrders.length})
-                    </button>
-
-                    <button
-                        onClick={() => {
-                            triggerHaptic(hapticPatterns.light);
-                            setSelectedTab('RESERVATIONS');
-                        }}
-                        className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
-                            selectedTab === 'RESERVATIONS'
-                                ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950 shadow-xs'
-                                : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white'
-                        }`}
-                    >
-                        Reservations ({reservations.length})
-                    </button>
-                </div>
+                ))}
             </div>
 
-            {/* TAB CONTENT */}
-            {selectedTab === 'ACTIVE' && (
-                <div className="space-y-6">
-                    {activeOrders.length === 0 ? (
-                        <div className="text-center py-16 px-4 bg-white dark:bg-neutral-900 rounded-3xl border border-neutral-200 dark:border-neutral-800 space-y-4 shadow-xs">
-                            <div className="w-14 h-14 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center mx-auto text-neutral-400">
-                                <ShoppingBag size={24} />
-                            </div>
-                            <div>
-                                <h3 className="text-base font-bold text-neutral-900 dark:text-white">
-                                    No active orders right now
-                                </h3>
-                                <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1 max-w-sm mx-auto">
-                                    When you place an order, live tracking, preparation milestones, and rider status will show here.
-                                </p>
-                            </div>
-                            <button
-                                onClick={() => navigate('/')}
-                                className="px-5 py-2.5 rounded-full bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 font-bold text-xs hover:opacity-90 transition-opacity cursor-pointer shadow-md"
-                            >
-                                Explore Menus & Dishes
-                            </button>
-                        </div>
-                    ) : (
-                        activeOrders.map(order => {
-                            const step = getProgressStep(order.status);
-                            const itemsText = order.items?.map(i => `${i.quantity}x ${i.product_name || i.product?.name}`).join(', ') || 'Custom order';
+            {current.isLoading && <p role="status" className="py-8 text-center text-ui-muted">Loading…</p>}
+            {current.error && (
+                <div role="alert" className="customer-order-panel flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <span>Could not load {selectedTab === 'RESERVATIONS' ? 'reservations' : 'orders'}.</span>
+                    <button type="button" onClick={current.refresh} className="customer-order-button">Retry</button>
+                </div>
+            )}
 
-                            return (
-                                <div
-                                    key={order.id}
-                                    className="bg-neutral-950 text-white rounded-3xl p-5 sm:p-6 border border-neutral-800 shadow-xl space-y-5 relative overflow-hidden"
-                                >
-                                    {/* Top Row: Status pill & Order ID */}
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex items-center gap-2">
-                                            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
-                                            <span className="text-xs font-black uppercase tracking-wider text-emerald-400">
-                                                {getStatusLabel(order.status)}
-                                            </span>
+            {!current.isLoading && (!current.error || current.items.length > 0) && (
+                selectedTab === 'RESERVATIONS' ? (
+                    reservations.length ? (
+                        <div className="space-y-3">
+                            {reservations.map(res => (
+                                <article key={res.id} className="customer-order-panel space-y-4">
+                                    <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
+                                        <div className="flex min-w-0 gap-3">
+                                            <span className="customer-order-icon size-11" aria-hidden="true"><Calendar size={19} /></span>
+                                            <div className="min-w-0">
+                                                <h2 className="customer-order-heading">{res.store_name || res.store?.name || 'Restaurant table'}</h2>
+                                                <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-ui-muted">
+                                                    <span>{res.reservation_date || new Date(res.reservation_time).toLocaleDateString()}</span>
+                                                    <span>{res.reservation_date ? res.reservation_time : new Date(res.reservation_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                                                    <span>{res.guest_count ?? res.party_size} guests</span>
+                                                </p>
+                                            </div>
                                         </div>
-                                        <span className="text-xs font-mono font-bold text-neutral-400">
-                                            Order #{order.id}
+                                        <span className={'customer-order-status capitalize ' + statusTone(res.status)}>
+                                            <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
+                                            {res.status.toLowerCase().replace(/_/g, ' ')}
                                         </span>
                                     </div>
 
-                                    {/* Store Info & ETA */}
-                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
-                                        <div className="flex items-center gap-3.5">
-                                            <div className="w-12 h-12 rounded-2xl bg-neutral-800 flex items-center justify-center text-[#EB4D2D] font-black text-base shrink-0 overflow-hidden border border-neutral-700">
-                                                {order.store?.logo ? (
-                                                    <img src={order.store.logo} alt="" className="w-full h-full object-cover" />
-                                                ) : (
-                                                    <Utensils size={20} />
+                                    {Boolean(res.linked_order?.items?.length) && (
+                                        <div className="space-y-1">
+                                            <p className="text-sm font-semibold">Meal preorder</p>
+                                            <OrderItems items={res.linked_order?.items} fallback="Meal preorder" />
+                                        </div>
+                                    )}
+                                    {res.deposit_amount > 0 && <div className="flex flex-wrap gap-2 [&>p]:w-full">
+                                        <p>Table {res.table_number} · TSh {Number(res.deposit_amount).toLocaleString()} deposit</p>
+                                        <p>{res.outcome?.toLowerCase().replace(/^./, (c:string) => c.toUpperCase()) || (res.status === 'PENDING' ? (res.reference ? 'Payment under review' : 'Awaiting deposit') :
+                                            ['CANCELLED','NO_SHOW'].includes(res.status) ? (res.reference ? 'Awaiting deposit decision' : 'Hold released') : 'Deposit verified')}</p>
+                                        {res.status === 'CONFIRMED' && res.verified_at && !res.linked_order && new Date(res.reservation_time).getTime() > Date.now() && (
+                                            <Link className="customer-order-button customer-order-button-primary" to={'/menu?store='+res.store}
+                                                onClick={() => useAppStore.getState().setActiveReservation({id:res.id, store:res.store, arrival:res.reservation_time})}>
+                                                Pre-order food
+                                            </Link>
+                                        )}
+                                        {res.receipt_order && <Link className="customer-order-button" to={'/orders/'+res.receipt_order+'/receipt'}>View receipt</Link>}
+                                        {res.outcome_note && <p>{res.outcome_note}</p>}
+                                        {res.status === 'PENDING' && !res.reference && <Link className="customer-order-button customer-order-button-primary" to={'/reserve?store='+res.store+'&booking='+res.id}>Pay deposit</Link>}
+                                        {res.can_modify && !res.linked_order && res.reference && <Link className="customer-order-button" to={'/reserve?store='+res.store+'&move='+res.id}>Reschedule</Link>}
+                                    </div>}
+                                    {res.can_modify && (
+                                        <button type="button" onClick={() => handleCancelReservation(res.id)}
+                                            className="customer-order-button customer-order-button-quiet !text-ui-error-text">
+                                            Cancel reservation
+                                        </button>
+                                    )}
+                                </article>
+                            ))}
+                        </div>
+                    ) : (
+                        <EmptyOrders icon={Calendar} title="No reservations yet" action={<Link to="/?view=restaurants" className="customer-order-button customer-order-button-primary">Find a restaurant</Link>} />
+                    )
+                ) : orders.length ? (
+                    <div className="space-y-3">
+                        {orders.map(order => {
+                            const state = stateOf(order);
+                            const phone = order.store_phone || order.store?.phone;
+                            const date = order.created_at && new Date(order.created_at).toLocaleDateString(undefined, {
+                                month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+                            });
+
+                            return (
+                                <article key={order.id} className="customer-order-panel space-y-3">
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="flex min-w-0 gap-3">
+                                            <StoreAvatar order={order} />
+                                            <div className="min-w-0">
+                                                <h2 className="customer-order-heading">{order.store_name || order.store?.name || 'Restaurant'}</h2>
+                                                <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-ui-muted">
+                                                    <span>Order #{order.id}</span>
+                                                    {date && <span>{date}</span>}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <div className="max-w-[40%] shrink-0"><OrderStatus state={state} /></div>
+                                    </div>
+
+                                    <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-2">
+                                        <OrderItems items={order.items} fallback="Custom order" />
+                                        <p aria-label="Order total" className="text-base font-semibold tabular-nums">{formatPrice(order.total_amount)}</p>
+                                    </div>
+
+                                    <div className="customer-order-actions flex flex-wrap items-center gap-2">
+                                        {selectedTab === 'ACTIVE' ? (
+                                            <>
+                                                <Link to={'/order/track/' + order.id} className="customer-order-button customer-order-button-primary">
+                                                    Track order <ArrowRight size={16} aria-hidden="true" />
+                                                </Link>
+                                                {phone && <a href={'tel:' + phone} className="customer-order-button">
+                                                    <Phone size={16} aria-hidden="true" /> Call store
+                                                </a>}
+                                                <Link to="/faq" aria-label="Get help" title="Get help" className="customer-order-button customer-order-button-quiet min-w-11">
+                                                    <HelpCircle size={17} aria-hidden="true" /><span className="hidden sm:inline">Get help</span>
+                                                </Link>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <button type="button" onClick={() => handleReorder(order)} className="customer-order-button customer-order-button-primary">
+                                                    <RotateCcw size={16} aria-hidden="true" /> Reorder
+                                                </button>
+                                                {['COMPLETED', 'DELIVERED'].includes(state) && !order.has_review && !submittedOrderIds.has(order.id) && (
+                                                    <button type="button" onClick={() => handleOpenRating(order)} className="customer-order-button">
+                                                        <ReviewStar size={16} /> Rate
+                                                    </button>
                                                 )}
-                                            </div>
-                                            <div>
-                                                <h3 className="text-base sm:text-lg font-black tracking-tight text-white">
-                                                    {order.store_name || order.store?.name || 'Restaurant'}
-                                                </h3>
-                                                <p className="text-xs text-neutral-400 line-clamp-1 max-w-md">
-                                                    {itemsText}
-                                                </p>
-                                            </div>
-                                        </div>
-
-                                        <div className="text-left sm:text-right">
-                                            <div className="text-xs text-neutral-400">Estimated Delivery</div>
-                                            <div className="text-base sm:text-lg font-black text-emerald-400 flex items-center sm:justify-end gap-1.5 mt-0.5">
-                                                <Clock size={15} />
-                                                <span>25 - 35 mins</span>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    {/* 4-Step Interactive Progress Stepper */}
-                                    <div className="pt-2 pb-1">
-                                        <div className="relative">
-                                            {/* Progress connecting bar */}
-                                            <div className="absolute top-3.5 left-6 right-6 h-0.5 bg-neutral-800 -z-0" />
-                                            <div
-                                                className="absolute top-3.5 left-6 h-0.5 bg-emerald-500 transition-all duration-700 -z-0"
-                                                style={{ width: `${(step / 3) * 100}%` }}
-                                            />
-
-                                            {/* Step nodes */}
-                                            <div className="grid grid-cols-4 relative z-10 text-center">
-                                                {/* Step 1: Confirmed */}
-                                                <div className="flex flex-col items-center">
-                                                    <div className={`w-7 h-7 rounded-full flex items-center justify-center transition-all ${
-                                                        step >= 0 ? 'bg-emerald-500 text-neutral-950 font-bold shadow-md' : 'bg-neutral-800 text-neutral-500'
-                                                    }`}>
-                                                        <Check size={14} />
-                                                    </div>
-                                                    <span className={`text-[10px] sm:text-xs mt-2 font-bold ${
-                                                        step >= 0 ? 'text-white' : 'text-neutral-500'
-                                                    }`}>
-                                                        Confirmed
-                                                    </span>
-                                                </div>
-
-                                                {/* Step 2: Kitchen */}
-                                                <div className="flex flex-col items-center">
-                                                    <div className={`w-7 h-7 rounded-full flex items-center justify-center transition-all ${
-                                                        step >= 1 ? 'bg-emerald-500 text-neutral-950 font-bold shadow-md' : 'bg-neutral-800 text-neutral-500'
-                                                    }`}>
-                                                        {step > 1 ? <Check size={14} /> : <ChefHat size={14} />}
-                                                    </div>
-                                                    <span className={`text-[10px] sm:text-xs mt-2 font-bold ${
-                                                        step >= 1 ? 'text-white' : 'text-neutral-500'
-                                                    }`}>
-                                                        Kitchen
-                                                    </span>
-                                                </div>
-
-                                                {/* Step 3: Rider */}
-                                                <div className="flex flex-col items-center">
-                                                    <div className={`w-7 h-7 rounded-full flex items-center justify-center transition-all ${
-                                                        step >= 2 ? 'bg-emerald-500 text-neutral-950 font-bold shadow-md' : 'bg-neutral-800 text-neutral-500'
-                                                    }`}>
-                                                        {step > 2 ? <Check size={14} /> : <Bike size={14} />}
-                                                    </div>
-                                                    <span className={`text-[10px] sm:text-xs mt-2 font-bold ${
-                                                        step >= 2 ? 'text-white' : 'text-neutral-500'
-                                                    }`}>
-                                                        Rider
-                                                    </span>
-                                                </div>
-
-                                                {/* Step 4: Delivered */}
-                                                <div className="flex flex-col items-center">
-                                                    <div className={`w-7 h-7 rounded-full flex items-center justify-center transition-all ${
-                                                        step >= 3 ? 'bg-emerald-500 text-neutral-950 font-bold shadow-md' : 'bg-neutral-800 text-neutral-500'
-                                                    }`}>
-                                                        <CheckCircle2 size={14} />
-                                                    </div>
-                                                    <span className={`text-[10px] sm:text-xs mt-2 font-bold ${
-                                                        step >= 3 ? 'text-white' : 'text-neutral-500'
-                                                    }`}>
-                                                        Delivered
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    {/* Action Buttons: Track & Call */}
-                                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-neutral-800/80">
-                                        <div className="flex items-center gap-2">
-                                            <button
-                                                onClick={() => navigate(`/order/track/${order.id}`)}
-                                                className="px-5 py-2.5 rounded-full bg-white text-neutral-950 font-black text-xs hover:bg-neutral-200 transition-colors flex items-center gap-2 shadow-sm cursor-pointer"
-                                            >
-                                                <Navigation size={14} />
-                                                <span>Track Order</span>
-                                            </button>
-
-                                            <a
-                                                href={`tel:${order.store?.phone || '+255700000000'}`}
-                                                className="px-4 py-2.5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-neutral-300 font-bold text-xs border border-neutral-700 transition-colors flex items-center gap-1.5 cursor-pointer"
-                                            >
-                                                <Phone size={13} />
-                                                <span>Call Store</span>
-                                            </a>
-                                        </div>
-
-                                        <Link
-                                            to="/faq"
-                                            className="text-xs text-neutral-400 hover:text-white flex items-center gap-1 transition-colors"
-                                        >
-                                            <HelpCircle size={13} />
-                                            <span>Something wrong? Get help &gt;</span>
-                                        </Link>
-                                    </div>
-                                </div>
-                            );
-                        })
-                    )}
-                </div>
-            )}
-
-            {/* PAST ORDERS TAB */}
-            {selectedTab === 'PAST' && (
-                <div className="space-y-4">
-                    {pastOrders.length === 0 ? (
-                        <div className="text-center py-16 px-4 bg-white dark:bg-neutral-900 rounded-3xl border border-neutral-200 dark:border-neutral-800 space-y-3 shadow-xs">
-                            <Receipt size={24} className="mx-auto text-neutral-400" />
-                            <h3 className="text-sm font-bold text-neutral-900 dark:text-white">
-                                No past orders yet
-                            </h3>
-                            <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                                Your past meals, receipts, and reorder options will appear here.
-                            </p>
-                        </div>
-                    ) : (
-                        <>
-                            <div className="space-y-3">
-                                {pastOrders.map(order => {
-                                    const itemsSummary = order.items?.map(i => `${i.quantity}x ${i.product_name || i.product?.name}`).join(', ') || 'Delivered dishes';
-                                    const formattedDate = order.created_at
-                                        ? new Date(order.created_at).toLocaleDateString(undefined, {
-                                            month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
-                                        })
-                                        : 'Recent';
-
-                                    return (
-                                        <div
-                                            key={order.id}
-                                            className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-4 sm:p-5 transition-all shadow-xs hover:shadow-md space-y-3"
-                                        >
-                                            <div className="flex items-start justify-between gap-3">
-                                                <div className="flex items-center gap-3 min-w-0">
-                                                    <div className="w-12 h-12 rounded-2xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-600 dark:text-neutral-300 font-bold shrink-0 overflow-hidden border border-neutral-200 dark:border-neutral-700">
-                                                        {order.store?.logo ? (
-                                                            <img src={order.store.logo} alt="" className="w-full h-full object-cover" />
-                                                        ) : (
-                                                            <Utensils size={18} />
-                                                        )}
-                                                    </div>
-                                                    <div className="min-w-0">
-                                                        <h4 className="text-sm sm:text-base font-black text-neutral-900 dark:text-white truncate">
-                                                            {order.store_name || order.store?.name || 'Restaurant'}
-                                                        </h4>
-                                                        <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate mt-0.5">
-                                                            {itemsSummary}
-                                                        </p>
-                                                        <p className="text-[11px] text-neutral-400 mt-0.5">
-                                                            {formattedDate} • Order #{order.id}
-                                                        </p>
-                                                    </div>
-                                                </div>
-
-                                                <div className="text-right shrink-0">
-                                                    <div className="text-xs sm:text-sm font-mono font-black text-neutral-900 dark:text-white">
-                                                        {formatPrice(order.total_amount)}
-                                                    </div>
-                                                    <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400">
-                                                        {order.status}
-                                                    </span>
-                                                </div>
-                                            </div>
-
-                                            {/* Action Buttons: Reorder & Rate */}
-                                            <div className="flex items-center justify-between pt-2 border-t border-neutral-100 dark:border-neutral-800">
-                                                <div className="flex items-center gap-2">
-                                                    <button
-                                                        onClick={(e) => handleReorder(order, e)}
-                                                        className="px-3.5 py-1.5 rounded-full bg-neutral-950 text-white dark:bg-white dark:text-neutral-950 text-xs font-bold hover:opacity-90 transition-all flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95"
-                                                    >
-                                                        <RotateCcw size={12} />
-                                                        <span>Reorder</span>
-                                                    </button>
-
-                                                    <button
-                                                        onClick={(e) => handleOpenRating(order, e)}
-                                                        className="px-3 py-1.5 rounded-full bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer"
-                                                    >
-                                                        <Star size={12} className="text-amber-500 fill-amber-500" />
-                                                        <span>Rate</span>
-                                                    </button>
-                                                </div>
-
-                                                <button
-                                                    onClick={() => navigate(`/order/confirmation/${order.id}`)}
-                                                    className="text-xs font-bold text-neutral-500 hover:text-neutral-900 dark:hover:text-white flex items-center gap-0.5"
-                                                >
-                                                    <span>View details</span>
-                                                    <ChevronRight size={13} />
-                                                </button>
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-
-                            <InfiniteScrollTrigger
-                                loadMore={loadMoreOrders}
-                                hasMore={hasMoreOrders}
-                                isLoading={ordersLoadingInit}
-                                isLoadingMore={ordersLoadingMore}
-                            />
-                        </>
-                    )}
-                </div>
-            )}
-
-            {/* RESERVATIONS TAB */}
-            {selectedTab === 'RESERVATIONS' && (
-                <div className="space-y-4">
-                    {reservations.length === 0 ? (
-                        <div className="text-center py-16 px-4 bg-white dark:bg-neutral-900 rounded-3xl border border-neutral-200 dark:border-neutral-800 space-y-3 shadow-xs">
-                            <Calendar size={24} className="mx-auto text-neutral-400" />
-                            <h3 className="text-sm font-bold text-neutral-900 dark:text-white">
-                                No table reservations yet
-                            </h3>
-                            <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                                You can reserve VIP tables, outdoor seats, or dining spots in advance.
-                            </p>
-                            <button
-                                onClick={() => navigate('/reserve')}
-                                className="px-5 py-2.5 rounded-full bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 font-bold text-xs hover:opacity-90 transition-opacity cursor-pointer shadow-md"
-                            >
-                                Book a Table Now
-                            </button>
-                        </div>
-                    ) : (
-                        <>
-                            <div className="space-y-3">
-                                {reservations.map(res => (
-                                    <div
-                                        key={res.id}
-                                        className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-5 shadow-xs space-y-3"
-                                    >
-                                        <div className="flex items-center justify-between">
-                                            <div>
-                                                <h4 className="font-bold text-base text-neutral-900 dark:text-white">
-                                                    {res.store?.name || 'Restaurant Table'}
-                                                </h4>
-                                                <p className="text-xs text-neutral-500 dark:text-neutral-400 flex items-center gap-2 mt-0.5">
-                                                    <span className="flex items-center gap-1">
-                                                        <Calendar size={12} />
-                                                        {res.reservation_date}
-                                                    </span>
-                                                    <span>•</span>
-                                                    <span className="flex items-center gap-1">
-                                                        <Clock size={12} />
-                                                        {res.reservation_time}
-                                                    </span>
-                                                    <span>•</span>
-                                                    <span>{res.party_size} guests</span>
-                                                </p>
-                                            </div>
-
-                                            <span className={`px-2.5 py-1 rounded-full text-xs font-black uppercase ${
-                                                res.status === 'CONFIRMED'
-                                                    ? 'bg-emerald-500/10 text-emerald-600'
-                                                    : 'bg-amber-500/10 text-amber-600'
-                                            }`}>
-                                                {res.status}
-                                            </span>
-                                        </div>
-
-                                        {res.status !== 'CANCELLED' && (
-                                            <div className="flex justify-end pt-2 border-t border-neutral-100 dark:border-neutral-800">
-                                                <button
-                                                    onClick={() => handleCancelReservation(res.id)}
-                                                    className="text-xs font-bold text-rose-600 hover:underline cursor-pointer"
-                                                >
-                                                    Cancel Reservation
-                                                </button>
-                                            </div>
+                                                <Link to={'/order/details/' + order.id} className="customer-order-button customer-order-button-quiet">
+                                                    View details <ChevronRight size={16} aria-hidden="true" />
+                                                </Link>
+                                            </>
                                         )}
                                     </div>
-                                ))}
-                            </div>
-
-                            <InfiniteScrollTrigger
-                                loadMore={loadMoreReservations}
-                                hasMore={hasMoreReservations}
-                                isLoading={reservationsLoadingInit}
-                                isLoadingMore={reservationsLoadingMore}
-                            />
-                        </>
-                    )}
-                </div>
+                                </article>
+                            );
+                        })}
+                    </div>
+                ) : selectedTab === 'ACTIVE' ? (
+                    <EmptyOrders icon={ShoppingBag} title="No active orders" action={<Link to="/" className="customer-order-button customer-order-button-primary">Explore menus</Link>} />
+                ) : (
+                    <EmptyOrders icon={Receipt} title="No past orders yet" />
+                )
             )}
 
-            {/* RATING MODAL */}
+            {current.hasMore && (
+                <InfiniteScrollTrigger loadMore={current.loadMore} hasMore={current.hasMore}
+                    isLoading={current.isLoading} isLoadingMore={current.isLoadingMore} />
+            )}
+
             {ratingModalOrder && (
-                <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-                    <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl">
-                        <div className="text-center space-y-1">
-                            <h3 className="text-base font-bold text-neutral-900 dark:text-white">
-                                Rate your order
-                            </h3>
-                            <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4">
+                    <div role="dialog" aria-modal="true" aria-labelledby="customer-order-rating-title"
+                        className="customer-order-panel max-h-[calc(100dvh-2rem)] w-full max-w-sm space-y-4 overflow-y-auto">
+                        <div>
+                            <h2 id="customer-order-rating-title" className="customer-order-heading">Rate your order</h2>
+                            <p className="mt-1 text-sm text-ui-muted">
                                 How was your food from {ratingModalOrder.store_name || 'the restaurant'}?
                             </p>
                         </div>
-
-                        {/* Star Rating Select */}
-                        <div className="flex items-center justify-center gap-2 py-2">
-                            {[1, 2, 3, 4, 5].map(star => (
-                                <button
-                                    key={star}
-                                    onClick={() => {
-                                        triggerHaptic(hapticPatterns.light);
-                                        setRatingScore(star);
-                                    }}
-                                    className="p-1 cursor-pointer transition-transform hover:scale-110"
-                                >
-                                    <Star
-                                        size={28}
-                                        className={star <= ratingScore ? "text-amber-500 fill-amber-500" : "text-neutral-300 dark:text-neutral-700"}
-                                    />
-                                </button>
-                            ))}
-                        </div>
-
-                        <textarea
-                            value={ratingComment}
-                            onChange={(e) => setRatingComment(e.target.value)}
-                            placeholder="Add a comment about the dishes, taste, or delivery speed..."
-                            className="w-full p-3 rounded-xl bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-xs text-neutral-900 dark:text-white placeholder-neutral-400 focus:outline-hidden"
-                            rows={3}
-                        />
-
-                        <div className="flex gap-2 pt-2">
-                            <button
-                                onClick={() => setRatingModalOrder(null)}
-                                className="flex-1 py-2 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 text-xs font-bold hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors"
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                onClick={handleSubmitRating}
-                                className="flex-1 py-2 rounded-xl bg-neutral-900 text-white dark:bg-white dark:text-neutral-950 text-xs font-bold hover:opacity-90 transition-opacity shadow-xs"
-                            >
-                                Submit Rating
-                            </button>
+                        <ReviewRatingPicker value={ratingScore} onChange={score => {
+                            triggerHaptic(hapticPatterns.light);
+                            setRatingScore(score);
+                        }} />
+                        <textarea value={ratingComment} onChange={(e) => setRatingComment(e.target.value)}
+                            aria-label="Review comment" placeholder="Add a comment"
+                            className="customer-order-input" rows={3} />
+                        <div className="customer-review-actions">
+                            <button type="button" onClick={() => setRatingModalOrder(null)} className="customer-order-button">Cancel</button>
+                            <button type="button" onClick={handleSubmitRating} disabled={submittingRating} className="customer-order-button customer-order-button-primary">Submit review</button>
                         </div>
                     </div>
                 </div>

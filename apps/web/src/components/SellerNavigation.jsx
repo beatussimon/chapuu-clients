@@ -1,0 +1,186 @@
+import { useEffect, useRef, useState } from 'react';
+import { LayoutDashboard, ListOrdered, Menu, PanelLeftClose, PanelLeftOpen, RefreshCw, Store, X } from 'lucide-react';
+import './SellerNavigation.css';
+
+const navigationButton = 'seller-nav-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-[var(--ui-text)] hover:bg-[var(--ui-inset)]';
+
+function SellerNavigationList({ activeView, collapsed = false, items, onSelect }) {
+    return (
+        <nav aria-label="Seller sections" className="grid gap-1">
+            {items.map(({ id, label, icon, badge, badgeLabel }) => {
+                const Icon = icon;
+                const current = activeView === id;
+
+                return (
+                    <button
+                        key={id}
+                        type="button"
+                        aria-current={current ? 'page' : undefined}
+                        aria-label={badge > 0 ? `${label}, ${badge} ${badgeLabel}` : label}
+                        onClick={() => onSelect(id)}
+                        className={`seller-nav-focus seller-nav-item relative flex min-h-11 items-center gap-3 rounded-full text-left text-[0.9375rem] transition-colors ${collapsed ? 'justify-center' : 'px-3'} ${current ? 'bg-[var(--ui-inset)] font-semibold text-[var(--ui-text)]' : 'text-[var(--ui-muted)] hover:bg-[var(--ui-inset)] hover:text-[var(--ui-text)]'}`}
+                    >
+                        <Icon size={19} aria-hidden="true" className="shrink-0" />
+                        {!collapsed && <span className="flex-1">{label}</span>}
+                        {badge > 0 && (
+                            <span aria-hidden="true" className={`seller-nav-badge ${collapsed ? 'absolute -right-1 -top-0.5' : ''}`}>
+                                {collapsed && badge > 99 ? '99+' : badge}
+                            </span>
+                        )}
+                        {collapsed && <span className="seller-nav-tooltip" aria-hidden="true">{label}</span>}
+                    </button>
+                );
+            })}
+        </nav>
+    );
+}
+
+export default function SellerNavigation({
+    children, items, activeView, onSelect, storeDetails, userProfile, wsConnected, orderSyncFailed, canLaunchPos, onRefresh,
+}) {
+    const [collapsed, setCollapsed] = useState(false);
+    const [drawerOpen, setDrawerOpen] = useState(false);
+    const drawerRef = useRef(null);
+    const triggerRef = useRef(null);
+    const current = items.find(item => item.id === activeView);
+    const storeType = storeDetails?.store_type === 'SHOP' ? 'Shop' : 'Restaurant';
+
+    useEffect(() => {
+        const desktop = window.matchMedia('(min-width: 64rem)');
+        const handleDrawerOpen = (event) => {
+            if (event.detail === 'more') drawerRef.current?.close();
+        };
+        const handleResize = (event) => {
+            if (event.matches) drawerRef.current?.close();
+        };
+
+        window.addEventListener('app:drawer-open', handleDrawerOpen);
+        desktop.addEventListener('change', handleResize);
+        return () => {
+            window.removeEventListener('app:drawer-open', handleDrawerOpen);
+            desktop.removeEventListener('change', handleResize);
+        };
+    }, []);
+
+    const openDrawer = () => {
+        const drawer = drawerRef.current;
+        if (!drawer || drawer.open) return;
+
+        window.dispatchEvent(new CustomEvent('app:drawer-open', { detail: 'seller' }));
+        drawer.showModal();
+        setDrawerOpen(true);
+    };
+
+    return (
+        <div className={items.length > 1 ? "seller-shell no-print grid w-full gap-4 lg:gap-10" : "no-print w-full"} data-collapsed={collapsed}>
+            {items.length > 1 && <aside className="seller-sidebar hidden self-start lg:block" aria-label="Seller dashboard">
+                <div className={`mb-2 flex items-center gap-2 pb-2 ${collapsed ? 'justify-center' : 'justify-between pl-3'}`}>
+                    {!collapsed && <span className="text-sm font-semibold">Seller dashboard</span>}
+                    <button
+                        type="button"
+                        aria-controls="seller-desktop-sections"
+                        aria-expanded={!collapsed}
+                        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                        onClick={() => setCollapsed(value => !value)}
+                        className={`seller-nav-item relative ${navigationButton}`}
+                    >
+                        {collapsed ? <PanelLeftOpen size={19} aria-hidden="true" /> : <PanelLeftClose size={19} aria-hidden="true" />}
+                        <span className="seller-nav-tooltip" aria-hidden="true">{collapsed ? 'Expand sidebar' : 'Collapse sidebar'}</span>
+                    </button>
+                </div>
+                <div id="seller-desktop-sections">
+                    <SellerNavigationList items={items} activeView={activeView} collapsed={collapsed} onSelect={onSelect} />
+                </div>
+            </aside>}
+
+            <div className="min-w-0">
+                <header className="mb-4 lg:mb-6 lg:flex lg:items-center lg:justify-between lg:gap-4">
+                    <div className="flex min-w-0 items-center gap-3">
+                        {items.length > 1 && <button
+                            type="button"
+                            aria-haspopup="dialog"
+                            aria-controls="seller-mobile-sections"
+                            aria-expanded={drawerOpen}
+                            aria-label="Open Seller navigation"
+                            className="seller-floating-menu lg:hidden"
+                            onClick={openDrawer}
+                            ref={triggerRef}
+                        >
+                            <Menu size={20} aria-hidden="true" />
+                        </button>}
+                        <div className="min-w-0 flex-1">
+                            <h1 className="break-words text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{current?.label ?? 'Seller dashboard'}</h1>
+                            {storeDetails?.name && (
+                                <p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-[var(--ui-muted)]">
+                                    <Store size={14} aria-hidden="true" className="shrink-0" />
+                                    <span className="truncate">{storeDetails.name}</span>
+                                    {storeDetails.store_type && <span className="hidden shrink-0 sm:inline">· {storeType}</span>}
+                                </p>
+                            )}
+                        </div>
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center gap-2 lg:mt-0 lg:justify-end">
+                        <span className="seller-nav-connection mr-auto sm:mr-1" data-live={wsConnected && !orderSyncFailed} role="status">
+                            <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
+                            {orderSyncFailed ? 'Sync failed' : wsConnected ? 'Live' : 'Offline'}
+                        </span>
+                        {canLaunchPos && (
+                            <a href="/seller/pos" className="seller-nav-focus inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--ui-primary)] px-3 text-sm font-semibold text-[var(--ui-on-primary)] hover:opacity-85 sm:px-4">
+                                <ListOrdered size={17} aria-hidden="true" />
+                                Launch POS
+                            </a>
+                        )}
+                        <button type="button" aria-label="Refresh dashboard" title="Refresh dashboard" className={`${navigationButton} shrink-0`} onClick={onRefresh}>
+                            <RefreshCw size={17} aria-hidden="true" />
+                        </button>
+                    </div>
+                </header>
+
+                {children}
+            </div>
+
+            <dialog
+                id="seller-mobile-sections"
+                ref={drawerRef}
+                aria-labelledby="seller-navigation-title"
+                className="seller-nav-drawer"
+                onClose={() => {
+                    setDrawerOpen(false);
+                    if (triggerRef.current?.getClientRects().length) triggerRef.current.focus();
+                }}
+                onClick={(event) => {
+                    if (event.target === event.currentTarget) event.currentTarget.close();
+                }}
+            >
+                <div className="flex min-h-full flex-col p-4">
+                    <div className="mb-3 flex items-center justify-between gap-3 border-b border-[var(--ui-border)] pb-3">
+                        <div className="flex min-w-0 items-center gap-2">
+                            <LayoutDashboard size={19} className="shrink-0" aria-hidden="true" />
+                            <h2 id="seller-navigation-title" className="text-base font-semibold">Seller dashboard</h2>
+                        </div>
+                        <button
+                            type="button"
+                            aria-label="Close Seller navigation"
+                            onClick={() => drawerRef.current?.close()}
+                            className={`${navigationButton} shrink-0`}
+                        >
+                            <X size={19} aria-hidden="true" />
+                        </button>
+                    </div>
+                    <SellerNavigationList items={items} activeView={activeView} onSelect={(id) => {
+                        onSelect(id);
+                        drawerRef.current?.close();
+                    }} />
+                    {(storeDetails?.name || userProfile?.username) && (
+                        <div className="mt-auto pt-4">
+                            <div className="break-words border-t border-[var(--ui-border)] p-3 text-sm text-[var(--ui-muted)]">
+                                {storeDetails?.name && <p className="mb-1 font-semibold text-[var(--ui-text)]">{storeDetails.name}</p>}
+                                {userProfile?.username && <p>{userProfile.role} · @{userProfile.username}</p>}
+                            </div>
+                        </div>
+                    )}
+                </div>
+            </dialog>
+        </div>
+    );
+}

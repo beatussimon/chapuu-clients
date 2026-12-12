@@ -1,44 +1,74 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import apiClient from '../../api/client';
 import { useAppStore } from '../../store/useStore';
-import { MapPin, Phone, CheckCircle, Clock, Package, Navigation, LogOut, X, Truck } from 'lucide-react';
+import { MapPin, Phone, CheckCircle, Clock, Package, Navigation, X, Truck } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { motion, AnimatePresence } from 'framer-motion';
+import OrderOptions from '../../components/OrderOptions';
+import { orderItemName } from '../../utils/orderItems';
+
+const phases = [
+    { state: 'READY', label: 'Ready', color: 'text-ui-success-text bg-ui-success-bg' },
+    { state: 'OUT_FOR_DELIVERY', label: 'In transit', color: 'text-ui-info-text bg-ui-info-bg' },
+];
 
 export default function DeliveryDashboard() {
-    const { userRole, clearAuth } = useAppStore();
+    const { userRole, currentUser } = useAppStore();
+    const missingBranch = userRole === 'DELIVERY' && currentUser?.employed_store === null;
+    const [storeName, setStoreName] = useState('');
     const navigate = useNavigate();
+    const [stage, setStage] = useState('');
+    const [failed, setFailed] = useState(false);
+    const dialog = useRef(null);
     const [orders, setOrders] = useState([]);
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(!missingBranch);
 
     const [selectedOrderForPin, setSelectedOrderForPin] = useState(null);
     const [pin, setPin] = useState('');
     const [confirmingPin, setConfirmingPin] = useState(false);
 
-    const fetchOrders = () => {
-        apiClient.get('/orders/?no_pagination=true&exclude_inactive=true')
-            .then(res => {
-                // Handle both paginated and non-paginated responses
-                let data = [];
-                if (res.data && typeof res.data === 'object' && 'results' in res.data) {
-                    data = Array.isArray(res.data.results) ? res.data.results : [];
-                } else {
-                    data = Array.isArray(res.data) ? res.data : [];
-                }
+    const [unassigned, setUnassigned] = useState(missingBranch);
+    const [dispatching, setDispatching] = useState(null);
+    const [pinError, setPinError] = useState('');
+    const currentRequest = useRef(null);
 
-                const deliveryOrders = data.filter(o =>
-                    o.fulfillment_mode === 'DELIVERY' &&
-                    ['PREPARING', 'READY', 'OUT_FOR_DELIVERY'].includes(o.state)
-                );
-                setOrders(deliveryOrders);
-                setLoading(false);
-            })
-            .catch(err => {
-                console.error("Failed to load delivery orders", err);
-                setLoading(false);
-            });
-    };
+    const fetchOrders = useCallback(() => {
+        currentRequest.current?.abort();
+        if (missingBranch) return;
+        const controller = new AbortController();
+        currentRequest.current = controller;
+        const { signal } = controller;
+        let checkingStore = userRole === 'DELIVERY';
+        const load = async () => {
+            const params = { no_pagination: true, exclude_inactive: true };
+            if (checkingStore) {
+                const { data: store } = await apiClient.get('/stores/my_store/', { signal });
+                if (!store?.id) throw new Error('Missing store');
+                if (!signal.aborted) setStoreName(store.name);
+                params.store = store.id;
+                checkingStore = false;
+            }
+            const res = await apiClient.get('/orders/', { params, signal });
+            const data = res.data?.results ?? res.data;
+            if (!Array.isArray(data)) throw new Error('Invalid delivery list');
+            return data.filter(order => order.fulfillment_mode === 'DELIVERY' &&
+                phases.some(phase => phase.state === order.state));
+        };
+        return load().then(deliveries => {
+            if (signal.aborted) return;
+            setOrders(deliveries);
+            setUnassigned(false);
+            setFailed(false);
+        }).catch(error => {
+            if (signal.aborted) return;
+            const missing = checkingStore && error.response?.status === 404;
+            setOrders([]);
+            setUnassigned(missing);
+            setFailed(!missing);
+        }).finally(() => {
+            if (!signal.aborted) setLoading(false);
+        });
+    }, [userRole, missingBranch]);
 
     useEffect(() => {
         if (userRole !== 'DELIVERY' && userRole !== 'ADMIN' && userRole !== 'SUPERUSER') {
@@ -48,8 +78,13 @@ export default function DeliveryDashboard() {
 
         fetchOrders();
         const interval = setInterval(fetchOrders, 30000);
-        return () => clearInterval(interval);
-    }, [userRole, navigate]);
+        window.addEventListener('chapuu:orders', fetchOrders);
+        return () => {
+            window.removeEventListener('chapuu:orders', fetchOrders);
+            clearInterval(interval);
+            currentRequest.current?.abort();
+        };
+    }, [userRole, navigate, fetchOrders]);
 
     // Sync active deliveries count to native shell
     useEffect(() => {
@@ -62,16 +97,18 @@ export default function DeliveryDashboard() {
     }, [orders]);
 
     const handleStartDelivery = (orderId) => {
+        if (dispatching !== null) return;
+        setDispatching(orderId);
         apiClient.post(`/orders/${orderId}/advance_state/`, { state: 'OUT_FOR_DELIVERY' })
             .then(() => {
-                toast.success("Order is now Out for Delivery!");
-                fetchOrders();
+                setStage(current => current === 'READY' ? 'OUT_FOR_DELIVERY' : current);
+                setOrders(previous => previous.map(o => o.id === orderId ? { ...o, state: 'OUT_FOR_DELIVERY' } : o));
+                return fetchOrders();
             })
             .catch(err => {
-                console.error("Failed to start delivery", err);
                 const msg = err.response?.data?.error || "Failed to start delivery.";
                 toast.error(msg);
-            });
+            }).finally(() => setDispatching(null));
     };
 
     const handleConfirmDeliveryCode = () => {
@@ -79,171 +116,130 @@ export default function DeliveryDashboard() {
             toast.error("Please enter a 6-digit PIN.");
             return;
         }
+        if (confirmingPin) return;
+        setPinError('');
         setConfirmingPin(true);
         apiClient.post(`/orders/${selectedOrderForPin}/confirm_delivery/`, { code: pin })
             .then(() => {
                 toast.success("Order delivered and completed!");
                 setPin('');
+                setOrders(previous => previous.filter(o => o.id !== selectedOrderForPin));
                 setSelectedOrderForPin(null);
                 fetchOrders();
             })
             .catch(err => {
-                console.error("Failed to confirm delivery", err);
                 const msg = err.response?.data?.error || "Failed to verify code.";
-                toast.error(msg);
+                setPinError(msg);
             })
             .finally(() => {
                 setConfirmingPin(false);
             });
     };
 
-    if (loading) {
-        return (
-            <div className="w-full max-w-6xl mx-auto py-8 text-white px-4 animate-pulse">
-                {/* Header Skeleton */}
-                <div className="flex items-center justify-between mb-8">
-                    <div className="space-y-2">
-                        <div className="h-9 w-60 bg-white/5 rounded-lg"></div>
-                        <div className="h-4 w-40 bg-white/5 rounded"></div>
-                    </div>
-                </div>
+    useEffect(() => {
+        if (selectedOrderForPin) dialog.current?.showModal();
+    }, [selectedOrderForPin]);
 
-                {/* Dispatch Grid Skeleton */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {[1, 2, 3].map(i => (
-                        <div key={i} className="glass-dark border border-white/10 rounded-3xl p-6 shadow-xl relative overflow-hidden flex flex-col h-[360px]">
-                            <div className="flex justify-between items-start mb-4">
-                                <div className="space-y-2 flex-1">
-                                    <div className="h-3 w-1/4 bg-white/5 rounded"></div>
-                                    <div className="h-6 w-3/4 bg-white/5 rounded-md"></div>
-                                </div>
-                                <div className="h-6 w-16 bg-white/5 rounded-lg shrink-0"></div>
-                            </div>
-                            
-                            <div className="bg-dark-900/50 p-4 rounded-xl border border-white/5 space-y-3 mb-6 flex-grow">
-                                <div className="space-y-1.5">
-                                    <div className="h-3 w-16 bg-white/5 rounded"></div>
-                                    <div className="h-4 w-full bg-white/5 rounded"></div>
-                                </div>
-                                <div className="space-y-1.5">
-                                    <div className="h-3 w-20 bg-white/5 rounded"></div>
-                                    <div className="h-4 w-1/2 bg-white/5 rounded"></div>
-                                </div>
-                            </div>
-
-                            <div className="h-14 w-full bg-white/5 rounded-xl mt-auto"></div>
-                        </div>
-                    ))}
-                </div>
-            </div>
-        );
-    }
+    const visibleOrders = stage ? orders.filter(order => order.state === stage) : orders;
+    if (unassigned) return (
+        <section className="mx-auto max-w-xl py-10 text-ui-text">
+            <h1 className="text-2xl font-semibold">No store assigned</h1>
+            <p className="my-3 text-ui-muted">Ask an administrator to assign your store before starting deliveries.</p>
+            <button className="min-h-11 rounded-full bg-ui-primary px-4 font-semibold text-ui-on-primary" onClick={missingBranch ? () => useAppStore.getState().refreshUserRole() : fetchOrders}>Check again</button>
+        </section>
+    );
+    if (loading) return <p role="status" className="py-10 text-center text-ui-muted">Loading deliveries…</p>;
 
     return (
-        <div className="w-full max-w-6xl mx-auto py-8 text-white px-4">
-            <div className="flex items-center justify-between mb-8 webview-hide-header">
+        <div className="w-full max-w-6xl mx-auto text-ui-text [overflow-wrap:anywhere]">
+            <div className="flex items-center justify-between mb-5">
                 <div>
-                    <h1 className="text-3xl font-bold flex items-center gap-3">
-                        <Navigation size={32} className="text-primary-500" />
-                        Delivery Dispatch
+                    <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">
+                        Delivery queue
                     </h1>
-                    <p className="text-slate-400 mt-1">Manage active delivery orders</p>
+                    <p className="text-ui-muted mt-1">{storeName && <span>{storeName} · </span>}{orders.length} active {orders.length === 1 ? 'delivery' : 'deliveries'}</p>
                 </div>
-                {userRole === 'DELIVERY' && (
-                    <button
-                        onClick={() => { clearAuth(); navigate('/login'); }}
-                        className="flex items-center gap-2 p-2 bg-red-500/10 text-red-500 hover:bg-red-500/20 rounded-xl transition-colors font-medium"
-                    >
-                        <LogOut size={20} /> <span className="hidden sm:inline">Sign Out</span>
-                    </button>
-                )}
             </div>
 
-            {orders.length === 0 ? (
-                <div className="glass-dark border border-white/10 rounded-3xl p-16 text-center">
-                    <Package size={48} className="mx-auto text-slate-600 mb-4" />
-                    <h2 className="text-2xl font-bold mb-2">No Active Deliveries</h2>
-                    <p className="text-slate-400">Waiting for new delivery orders to be ready...</p>
+            {failed && <p role="alert" className="mb-5 text-ui-error-text">Delivery updates unavailable. <button onClick={fetchOrders} className="underline">Retry</button></p>}
+            {(!failed || orders.length > 0) && (
+                <div className="grid grid-cols-2 gap-2 sm:gap-4 mb-6" role="group" aria-label="Filter deliveries">
+                    {phases.map(phase => (
+                        <button key={phase.state} aria-pressed={stage === phase.state}
+                            onClick={() => setStage(stage === phase.state ? '' : phase.state)}
+                            className={`flex min-h-12 items-center justify-between rounded-full px-5 text-left aria-pressed:underline underline-offset-4 ${phase.color}`}>
+                            <span className="block text-sm font-medium">{phase.label}</span>
+                            <strong className="text-lg tabular-nums">{orders.filter(order => order.state === phase.state).length}</strong>
+                        </button>
+                    ))}
+                </div>
+            )}
+            {stage && <button className="mb-4 min-h-11 text-sm font-semibold underline" onClick={() => setStage('')}>Show all deliveries</button>}
+            {visibleOrders.length === 0 ? (
+                !failed && <div className="py-14 text-center">
+                    <Package size={36} className="mx-auto text-ui-muted mb-4" />
+                    <h2 className="text-lg font-semibold">{stage ? 'No deliveries at this stage' : 'No active deliveries'}</h2>
                 </div>
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {orders.map(order => (
-                        <motion.div
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                    {visibleOrders.map(order => (
+                        <article
                             key={order.id}
-                            initial={{ opacity: 0, scale: 0.95 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            className={`glass-dark border rounded-3xl p-6 shadow-xl relative overflow-hidden flex flex-col ${order.state === 'READY' || order.state === 'OUT_FOR_DELIVERY' ? 'border-primary-500/50' : 'border-white/10'}`}
+                            className="bg-ui-panel rounded-2xl p-4 sm:p-5 flex flex-col min-w-0"
                         >
-                            {(order.state === 'READY' || order.state === 'OUT_FOR_DELIVERY') && (
-                                <div className="absolute top-0 left-0 w-full h-1 bg-primary-500 shadow-[0_0_10px_rgba(249,115,22,0.8)]"></div>
-                            )}
-
-                            <div className="flex justify-between items-start mb-4">
+                            <div className="flex flex-wrap gap-2 justify-between items-start mb-4">
                                 <div>
-                                    <span className="text-xs font-bold tracking-wider text-slate-500 uppercase">Order #{order.id}</span>
-                                    <h3 className="text-xl font-bold">{order.store_name || `Store #${order.store}`}</h3>
+                                    <h3 className="text-lg font-semibold">Order #{order.id}</h3>
+                                    {!storeName && <p className="text-sm text-ui-muted">{order.store_name}</p>}
                                 </div>
-                                <span className={`px-3 py-1 rounded-lg text-xs font-bold ${
-                                    order.state === 'READY' ? 'bg-primary-500/20 text-primary-400' : 
-                                    order.state === 'OUT_FOR_DELIVERY' ? 'bg-cyan-500/20 text-cyan-400' : 
-                                    'bg-white/10 text-slate-300'
-                                }`}>
-                                    {order.state === 'READY' ? 'Ready' : 
-                                     order.state === 'OUT_FOR_DELIVERY' ? 'In Transit' : 
-                                     'Preparing'}
+                                <span role="status" className={`shrink-0 px-2 py-1 rounded-full text-sm font-semibold ${phases.find(phase => phase.state === order.state)?.color}`}>
+                                    {phases.find(phase => phase.state === order.state)?.label}
                                 </span>
                             </div>
 
                             <div className="space-y-4 flex-grow mb-6">
-                                <div className="bg-dark-900/50 p-4 rounded-xl border border-white/5">
+                                <div className="py-1">
                                     <div className="flex items-start gap-3 mb-3">
-                                        <MapPin size={18} className="text-slate-400 mt-0.5 shrink-0" />
+                                        <MapPin size={18} className="text-ui-muted mt-0.5 shrink-0" />
                                         <div className="flex-1 min-w-0">
-                                            <div className="flex justify-between items-start">
-                                                <p className="text-xs text-slate-500 uppercase font-semibold mb-1">Deliver To</p>
-                                                <a 
-                                                    href={
-                                                        order.delivery_latitude && order.delivery_longitude
-                                                            ? `https://www.google.com/maps/dir/?api=1&destination=${order.delivery_latitude},${order.delivery_longitude}`
-                                                            : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(order.delivery_location || '')}`
-                                                    } 
-                                                    target="_blank" 
-                                                    rel="noopener noreferrer"
-                                                    className="text-[10px] text-primary-400 hover:underline font-bold flex items-center gap-0.5 shrink-0 cursor-pointer"
-                                                >
-                                                    <Navigation size={10} /> Open Directions
-                                                </a>
-                                            </div>
+                                            <div className="flex flex-wrap gap-2 justify-between items-start">
+                                                <p className="text-sm text-ui-muted font-medium mb-1">Deliver to</p>
+                                                </div>
                                             <p className="text-sm font-medium break-words">{order.delivery_location || 'No location provided'}</p>
                                             {order.delivery_directions && (
-                                                <p className="text-[11px] text-amber-400 bg-amber-500/5 border border-amber-500/10 rounded-lg p-1.5 mt-1.5 leading-normal">
+                                                <p className="text-sm text-ui-muted mt-1.5 leading-normal">
                                                     Directions: {order.delivery_directions}
                                                 </p>
                                             )}
                                         </div>
                                     </div>
                                     <div className="flex items-start gap-3">
-                                        <Phone size={18} className="text-slate-400 mt-0.5 shrink-0" />
+                                        <Phone size={18} className="text-ui-muted mt-0.5 shrink-0" />
                                         <div>
-                                            <p className="text-xs text-slate-500 uppercase font-semibold mb-1">Customer Phone</p>
-                                            <a href={`tel:${order.customer_phone}`} className="text-sm font-medium text-slate-200 hover:text-white hover:underline">{order.customer_phone || 'No phone provided'}</a>
+                                            <p className="text-sm text-ui-muted font-medium mb-1">Customer phone</p>
+                                            {order.customer_phone
+                                                ? <a href={`tel:${order.customer_phone}`} className="text-sm font-medium text-ui-text hover:underline">{order.customer_phone}</a>
+                                                : <span className="text-sm text-ui-muted">No phone provided</span>}
                                         </div>
                                     </div>
                                 </div>
 
                                 <div>
-                                    <p className="text-xs text-slate-500 uppercase font-semibold mb-2">Order Items</p>
-                                    <div className="text-sm text-slate-300 space-y-1">
-                                        {order.items.map(item => (
-                                            <div key={item.id} className="flex justify-between border-b border-white/5 pb-1">
-                                                <span>{item.quantity}x {item.product.name}</span>
+                                    {order.items?.length > 0 && <>
+                                    <p className="text-sm text-ui-muted font-medium mb-2">Order items</p>
+                                    <div className="text-sm text-ui-text space-y-1">
+                                        {(Array.isArray(order.items) ? order.items : []).map(item => (
+                                            <div key={item.id} className="pb-1">
+                                                <span>{item.quantity}× {orderItemName(item)}</span>
+                                                <OrderOptions summary={item.option_summary} className="text-ui-muted" />
                                             </div>
                                         ))}
                                     </div>
+                                </>}
                                 </div>
                             </div>
 
-                            {['READY', 'OUT_FOR_DELIVERY'].includes(order.state) && (
+                            {(order.delivery_location || (order.delivery_latitude && order.delivery_longitude)) && (
                                 <a
                                     href={
                                         order.delivery_latitude && order.delivery_longitude
@@ -252,92 +248,83 @@ export default function DeliveryDashboard() {
                                     }
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="w-full py-3 mb-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all bg-indigo-600 hover:bg-indigo-500 text-white shadow-md hover:-translate-y-0.5 text-sm cursor-pointer"
+                                    className="w-full py-3 mb-3 rounded-full font-semibold flex items-center justify-center gap-2 transition-all bg-ui-info-bg hover:opacity-90 text-ui-info-text text-sm cursor-pointer"
                                 >
-                                    <Navigation size={16} /> Start Navigation
+                                    <Navigation size={16} /> Directions
                                 </a>
                             )}
 
                             {order.state === 'READY' ? (
                                 <button
-                                    onClick={() => handleStartDelivery(order.id)}
-                                    className="w-full py-4 rounded-xl font-bold flex items-center justify-center gap-2 transition-all bg-primary-500 hover:bg-primary-400 text-dark-900 shadow-[0_0_15px_rgba(249,115,22,0.3)] hover:-translate-y-1"
+                                    disabled={dispatching !== null} onClick={() => handleStartDelivery(order.id)}
+                                    className="w-full py-3 rounded-full font-semibold flex items-center justify-center gap-2 transition-all bg-ui-primary hover:opacity-90 text-ui-on-primary text-sm"
                                 >
-                                    <Truck size={20} /> Out For Delivery
+                                    <Truck size={20} /> {dispatching === order.id ? 'Starting…' : 'Start delivery'}
                                 </button>
                             ) : order.state === 'OUT_FOR_DELIVERY' ? (
                                 <button
-                                    onClick={() => setSelectedOrderForPin(order.id)}
-                                    className="w-full py-4 rounded-xl font-bold flex items-center justify-center gap-2 transition-all bg-green-500 hover:bg-green-400 text-dark-900 shadow-[0_0_15px_rgba(34,197,94,0.3)] hover:-translate-y-1"
+                                    onClick={() => { setPinError(''); setSelectedOrderForPin(order.id); }}
+                                    className="w-full py-3 rounded-full font-semibold flex items-center justify-center gap-2 transition-all bg-emerald-700 hover:bg-emerald-800 text-white text-sm"
                                 >
-                                    <CheckCircle size={20} /> Mark Delivered (Enter Code)
+                                    <CheckCircle size={20} /> Confirm delivery
                                 </button>
                             ) : (
                                 <button
                                     disabled
-                                    className="w-full py-4 rounded-xl font-bold flex items-center justify-center gap-2 transition-all bg-white/5 text-slate-500 cursor-not-allowed"
+                                    className="w-full py-3 rounded-full font-semibold flex items-center justify-center gap-2 transition-all bg-ui-inset text-ui-muted cursor-not-allowed"
                                 >
-                                    <Clock size={20} /> Kitchen Preparing...
+                                    <Clock size={20} /> Preparing order
                                 </button>
                             )}
-                        </motion.div>
+                        </article>
                     ))}
                 </div>
             )}
 
             {/* PIN Entry Modal */}
-            <AnimatePresence>
-                {selectedOrderForPin && (
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-dark-950/80 backdrop-blur-sm"
-                    >
-                        <motion.div
-                            initial={{ scale: 0.95, y: 20 }}
-                            animate={{ scale: 1, y: 0 }}
-                            exit={{ scale: 0.95, y: 20 }}
-                            className="bg-dark-900 border border-white/10 rounded-3xl p-6 max-w-sm w-full shadow-2xl relative"
-                        >
+            {selectedOrderForPin && (
+                <dialog ref={dialog} aria-labelledby="handoff-title"
+                    className="m-auto w-[min(24rem,92vw)] max-h-[90dvh] overflow-y-auto rounded-2xl bg-ui-panel text-ui-text p-6 backdrop:bg-black/55"
+                    onCancel={event => { if (confirmingPin) event.preventDefault(); }}
+                    onClose={() => { setSelectedOrderForPin(null); setPin(''); }}>
                             <button
-                                onClick={() => { setSelectedOrderForPin(null); setPin(''); }}
-                                className="absolute top-4 right-4 p-1.5 bg-white/5 hover:bg-white/10 rounded-lg text-slate-400 hover:text-white transition-colors"
+                                aria-label="Close" disabled={confirmingPin} onClick={() => dialog.current.close()}
+                                className="absolute top-2 right-2 p-3 bg-ui-inset hover:bg-ui-border rounded-full text-ui-muted hover:text-ui-text transition-colors"
                             >
                                 <X size={18} />
                             </button>
 
-                            <h3 className="text-xl font-bold text-white mb-2 text-center">Fulfillment Handoff</h3>
-                            <p className="text-xs text-slate-400 text-center mb-6">
+                            <h3 id="handoff-title" className="text-xl font-bold text-ui-text mb-2 text-center">Confirm delivery</h3>
+                            <p className="text-sm text-ui-muted text-center mb-6">
                                 Enter the 6-digit confirmation code provided by the customer for Order #{selectedOrderForPin}.
                             </p>
 
                             <div className="flex justify-center mb-6">
                                 <input
                                     type="text"
-                                    maxLength="6"
+                                    aria-label="Delivery code" autoComplete="one-time-code" disabled={confirmingPin} inputMode="numeric" maxLength={6}
                                     value={pin}
                                     onChange={(e) => {
                                         const val = e.target.value.replace(/\D/g, '');
+                                        setPinError('');
                                         setPin(val);
                                     }}
                                     placeholder="000000"
-                                    className="bg-dark-950 border border-white/10 rounded-xl px-4 py-3 text-center text-3xl font-black font-mono tracking-widest text-primary-500 focus:outline-none focus:border-primary-500 w-48 transition-all"
+                                    className="bg-ui-canvas rounded-xl px-4 py-3 text-center text-3xl font-black font-mono tracking-widest text-ui-text focus:outline-none focus:border-ui-focus w-48 transition-all"
                                     autoFocus
                                 />
                             </div>
 
+                            {pinError && <p role="alert" className="mb-4 text-sm text-ui-error-text">{pinError}</p>}
                             <button
                                 onClick={handleConfirmDeliveryCode}
                                 disabled={confirmingPin || pin.length !== 6}
-                                className="w-full bg-primary-500 hover:bg-primary-400 disabled:opacity-50 text-dark-950 font-bold py-3 rounded-xl shadow-lg transition-all"
+                                className="w-full bg-ui-primary hover:opacity-90 disabled:opacity-50 text-ui-on-primary font-semibold py-3 rounded-full transition-all"
                             >
                                 {confirmingPin ? 'Verifying...' : 'Verify & Complete'}
                             </button>
-                        </motion.div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
+                </dialog>
+            )}
         </div>
     );
 }

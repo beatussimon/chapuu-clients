@@ -8,6 +8,7 @@ interface LocationItem {
     district?: string;
     region?: string;
     country?: string;
+    countryCode?: string;
     subtitle?: string;
     lat: number;
     lng: number;
@@ -15,6 +16,7 @@ interface LocationItem {
 
 interface LocationModalProps {
     isOpen: boolean;
+    defaultNearby?: boolean;
     onClose: () => void;
 }
 
@@ -42,6 +44,7 @@ function saveRecentLocation(area: LocationItem) {
             district: area.district || '',
             region: area.region || '',
             country: area.country || '',
+            countryCode: area.countryCode || '',
             subtitle: area.subtitle || [area.street, area.district, area.region].filter(Boolean).join('; '),
             lat: area.lat,
             lng: area.lng
@@ -50,8 +53,11 @@ function saveRecentLocation(area: LocationItem) {
     } catch {}
 }
 
-export const LocationModal: React.FC<LocationModalProps> = ({ isOpen, onClose }) => {
-    const { location, radius, setRadius, requestLocation, setManualLocation, searchLocations } = useLocation();
+export const LocationModal: React.FC<LocationModalProps> = ({ isOpen, onClose, defaultNearby = false }) => {
+    const { location, radius: savedRadius, setRadius: saveRadius, requestLocation, setManualLocation, searchLocations } = useLocation();
+    const [nearbyRadius, setNearbyRadius] = useState<number | null>(5);
+    const radius = defaultNearby ? nearbyRadius : savedRadius;
+    const setRadius = defaultNearby ? setNearbyRadius : saveRadius;
     const [searchQuery, setSearchQuery] = useState('');
     const [searchResults, setSearchResults] = useState<LocationItem[]>([]);
     const [isSearchingLoading, setIsSearchingLoading] = useState(false);
@@ -64,10 +70,15 @@ export const LocationModal: React.FC<LocationModalProps> = ({ isOpen, onClose })
 
     useEffect(() => {
         if (isOpen) {
+            if (defaultNearby) setNearbyRadius(savedRadius || 5);
             setSearchQuery('');
             setSearchResults([]);
             setIsSearchingLoading(false);
             setRecentLocations(getRecentLocations());
+            const initialRadius = defaultNearby ? savedRadius || 5 : savedRadius;
+            const custom = initialRadius != null && ![1, 5, 10, 15, 20, 30, 50, 100, 500].includes(initialRadius);
+            setIsCustomRadius(custom);
+            setCustomRadiusInput(custom ? String(initialRadius) : '');
             setTimeout(() => inputRef.current?.focus(), 100);
         }
     }, [isOpen]);
@@ -100,6 +111,7 @@ export const LocationModal: React.FC<LocationModalProps> = ({ isOpen, onClose })
             setIsLocating(true);
             const loc = await requestLocation(false);
             if (loc) {
+                if (defaultNearby) saveRadius(nearbyRadius);
                 saveRecentLocation(loc as LocationItem);
             }
             onClose();
@@ -112,6 +124,7 @@ export const LocationModal: React.FC<LocationModalProps> = ({ isOpen, onClose })
 
     const handleSelectLocation = (item: LocationItem) => {
         saveRecentLocation(item);
+        if (defaultNearby) saveRadius(nearbyRadius);
         setManualLocation(item);
         onClose();
     };
@@ -138,7 +151,7 @@ export const LocationModal: React.FC<LocationModalProps> = ({ isOpen, onClose })
     return (
         <div 
             ref={backdropRef}
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm animate-fadeIn"
+            className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm"
             onClick={(e) => { if (e.target === backdropRef.current) onClose(); }}
         >
             <div 
@@ -152,7 +165,7 @@ export const LocationModal: React.FC<LocationModalProps> = ({ isOpen, onClose })
                     </h3>
                     <button 
                         onClick={onClose}
-                        className="p-1.5 -mr-1.5 rounded-lg text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer"
+                        className="p-1.5 -mr-1.5 rounded-full text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer"
                         aria-label="Close"
                     >
                         <X className="w-5 h-5" />
@@ -162,14 +175,14 @@ export const LocationModal: React.FC<LocationModalProps> = ({ isOpen, onClose })
                 {/* Search */}
                 <div className="px-6 pb-3">
                     <div className="relative flex items-center">
-                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400 dark:text-neutral-500 w-4 h-4 pointer-events-none" />
+                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ui-muted w-4 h-4 pointer-events-none" />
                         <input
                             ref={inputRef}
                             type="text"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder="Search street, district, region..."
-                            className="w-full pl-10 pr-10 py-2.5 bg-neutral-100 dark:bg-neutral-800 rounded-xl text-sm text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none transition-all"
+                            className="w-full pl-10 pr-10 py-2.5 bg-neutral-100 dark:bg-neutral-800 rounded-full text-sm text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none transition-all"
                         />
                         <div className="absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center">
                             {isSearchingLoading ? (
@@ -201,10 +214,13 @@ export const LocationModal: React.FC<LocationModalProps> = ({ isOpen, onClose })
                         </span>
                     </button>
 
-                    {/* Location Radius Selector below Use Current Location */}
+                    {location?.name && <p className="px-6 pb-2 text-sm text-ui-muted">
+                        {location.subtitle || location.name}
+                        {!location.isManual && location.accuracy > 0 && ' · GPS ±' + Math.round(location.accuracy) + ' m'}
+                    </p>}
                     <div className="px-6 py-2.5 space-y-2">
-                        <div className="flex items-center justify-between text-xs font-bold">
-                            <span className="text-[11px] font-black uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
+                        <div className="flex items-center justify-between text-sm font-bold">
+                            <span className="text-xs font-black uppercase tracking-wider text-ui-muted">
                                 Location Radius
                             </span>
                             <span className="font-semibold text-neutral-900 dark:text-neutral-200">
@@ -212,7 +228,7 @@ export const LocationModal: React.FC<LocationModalProps> = ({ isOpen, onClose })
                             </span>
                         </div>
 
-                        <select
+                        <select aria-label="Location radius"
                             value={isCustomRadius ? 'custom' : (radius == null ? 'any' : String(radius))}
                             onChange={(e) => {
                                 const val = e.target.value;
@@ -226,7 +242,7 @@ export const LocationModal: React.FC<LocationModalProps> = ({ isOpen, onClose })
                                     setIsCustomRadius(false);
                                 }
                             }}
-                            className="w-full px-3 py-2.5 bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl text-xs font-semibold text-neutral-900 dark:text-white focus:outline-none cursor-pointer"
+                            className="w-full pl-4 pr-6 py-2.5 bg-ui-inset rounded-full text-sm font-semibold text-ui-text cursor-pointer"
                         >
                             <option value="any">Everywhere (Any distance)</option>
                             <option value="1">Within 1 km</option>
@@ -242,32 +258,20 @@ export const LocationModal: React.FC<LocationModalProps> = ({ isOpen, onClose })
                         </select>
 
                         {isCustomRadius && (
-                            <div className="flex items-center gap-1.5 pt-0.5">
+                            <div className="space-y-1 pt-1">
                                 <input
-                                    type="number"
+                                    type="number" step="any" aria-label="Custom radius in kilometres"
                                     min="1"
                                     max="2000"
                                     placeholder="Radius in km"
                                     value={customRadiusInput}
-                                    onChange={(e) => setCustomRadiusInput(e.target.value)}
-                                    onKeyDown={(e) => {
-                                        if (e.key === 'Enter') {
-                                            const val = parseFloat(customRadiusInput);
-                                            if (!isNaN(val) && val > 0) setRadius(val);
-                                        }
+                                    onChange={(event) => {
+                                        setCustomRadiusInput(event.target.value);
+                                        if (event.target.checkValidity() && event.target.value) setRadius(event.target.valueAsNumber);
                                     }}
-                                    className="flex-1 min-w-0 px-2.5 py-1.5 bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-xs text-neutral-900 dark:text-white focus:outline-none"
+                                    className="min-h-11 w-full rounded-full bg-ui-inset px-3 text-base text-ui-text"
                                 />
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        const val = parseFloat(customRadiusInput);
-                                        if (!isNaN(val) && val > 0) setRadius(val);
-                                    }}
-                                    className="px-3 py-1.5 bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-100 text-xs font-bold rounded-lg transition-colors cursor-pointer shrink-0"
-                                >
-                                    Apply
-                                </button>
+                                <p className="text-xs text-ui-muted">Enter a distance from 1 to 2,000 km.</p>
                             </div>
                         )}
                     </div>
@@ -275,7 +279,7 @@ export const LocationModal: React.FC<LocationModalProps> = ({ isOpen, onClose })
                     {isSearching ? (
                         /* Search results with street, district, region breakdown */
                         searchResults.length === 0 ? (
-                            <div className="px-6 py-8 text-center text-neutral-400 dark:text-neutral-500 text-sm">
+                            <div className="px-6 py-8 text-center text-ui-muted text-sm">
                                 {isSearchingLoading ? 'Searching locations...' : `No results for "${searchQuery}"`}
                             </div>
                         ) : (
@@ -298,7 +302,7 @@ export const LocationModal: React.FC<LocationModalProps> = ({ isOpen, onClose })
                                                 {area.name}
                                             </span>
                                             {subtitle && (
-                                                <span className="text-xs text-neutral-500 dark:text-neutral-400 truncate mt-0.5">
+                                                <span className="text-sm text-neutral-500 dark:text-neutral-400 truncate mt-0.5">
                                                     {subtitle}
                                                 </span>
                                             )}
@@ -315,13 +319,13 @@ export const LocationModal: React.FC<LocationModalProps> = ({ isOpen, onClose })
                         recentLocations.length > 0 ? (
                             <div>
                                 <div className="flex items-center justify-between px-6 pt-3 pb-1">
-                                    <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
+                                    <span className="text-xs font-bold uppercase tracking-wider text-ui-muted">
                                         Recent
                                     </span>
                                     <button
                                         type="button"
                                         onClick={handleClearRecent}
-                                        className="text-[11px] font-bold text-neutral-400 hover:text-[#EB4D2D] dark:hover:text-[#EB4D2D] transition-colors cursor-pointer"
+                                        className="text-xs font-bold text-neutral-400 hover:text-[#EB4D2D] dark:hover:text-[#EB4D2D] transition-colors cursor-pointer"
                                     >
                                         Clear
                                     </button>
@@ -341,13 +345,13 @@ export const LocationModal: React.FC<LocationModalProps> = ({ isOpen, onClose })
                                             }`}
                                         >
                                             <div className="flex items-center gap-3 min-w-0 pr-3">
-                                                <Clock className="w-3.5 h-3.5 text-neutral-400 dark:text-neutral-500 shrink-0" />
+                                                <Clock className="w-3.5 h-3.5 text-ui-muted shrink-0" />
                                                 <div className="flex flex-col min-w-0">
                                                     <span className={`text-sm truncate ${isSelected ? 'font-semibold text-neutral-900 dark:text-white' : 'font-medium text-neutral-900 dark:text-neutral-100'}`}>
                                                         {area.name}
                                                     </span>
                                                     {subtitle && (
-                                                        <span className="text-xs text-neutral-500 dark:text-neutral-400 truncate mt-0.5">
+                                                        <span className="text-sm text-neutral-500 dark:text-neutral-400 truncate mt-0.5">
                                                             {subtitle}
                                                         </span>
                                                     )}

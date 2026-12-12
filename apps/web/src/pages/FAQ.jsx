@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown, HelpCircle, Mail, Phone, MessageSquare } from 'lucide-react';
 import apiClient from '../api/client';
 
@@ -31,86 +31,87 @@ export default function FAQ() {
     ];
 
     return (
-        <div className="w-full max-w-4xl mx-auto py-12 px-4 min-h-[70vh]">
-            <div className="text-center mb-16">
+        <div className="w-full max-w-4xl mx-auto py-8 sm:py-12 px-4 [overflow-wrap:anywhere] min-h-[70vh]">
+            <div className="text-center mb-10">
                 <div className="inline-flex items-center justify-center p-4 bg-primary-500/10 rounded-full mb-6 relative">
                     <div className="absolute inset-0 bg-primary-500/20 blur-xl rounded-full"></div>
-                    <HelpCircle size={48} className="text-primary-400 relative z-10" />
+                    <HelpCircle size={48} className="text-ui-info-text relative z-10" />
                 </div>
-                <h1 className="text-4xl md:text-5xl font-black text-white mb-4">Frequently Asked Questions</h1>
-                <p className="text-lg text-slate-400 max-w-2xl mx-auto">Got questions? We've got answers. Everything you need to know about the Chapuu platform.</p>
+                <h1 className="text-2xl sm:text-3xl font-bold text-ui-text mb-4">Frequently Asked Questions</h1>
+                <p className="text-base text-ui-muted leading-relaxed max-w-2xl mx-auto">Got questions? We've got answers. Everything you need to know about the Chapuu platform.</p>
             </div>
 
             <div className="space-y-4">
                 {faqs.map((faq, idx) => (
-                    <div key={idx} className="glass-dark border border-white/5 rounded-2xl overflow-hidden transition-all duration-300 hover:border-primary-500/30 shadow-lg">
+                    <div key={idx} className="bg-ui-panel rounded-2xl overflow-hidden">
                         <button
+                            type="button"
+                            aria-expanded={openFaq === idx}
                             onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
-                            className="w-full px-6 py-5 flex items-center justify-between text-left focus:outline-none"
+                            className="w-full px-4 sm:px-6 py-4 flex items-center justify-between gap-3 text-left hover:bg-ui-inset focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-focus"
                         >
-                            <span className="text-lg font-bold text-slate-200">{faq.q}</span>
-                            <motion.div animate={{ rotate: openFaq === idx ? 180 : 0 }}>
-                                <ChevronDown className="text-primary-500" />
-                            </motion.div>
+                            <span className="text-lg font-semibold text-ui-text">{faq.q}</span>
+                            <Motion.div className="shrink-0" animate={{ rotate: openFaq === idx ? 180 : 0 }}>
+                                <ChevronDown className="text-ui-text" />
+                            </Motion.div>
                         </button>
 
                         <AnimatePresence>
                             {openFaq === idx && (
-                                <motion.div
+                                <Motion.div
                                     initial={{ height: 0, opacity: 0 }}
                                     animate={{ height: 'auto', opacity: 1 }}
                                     exit={{ height: 0, opacity: 0 }}
                                     className="overflow-hidden"
                                 >
-                                    <div className="px-6 pb-6 pt-0 text-slate-400 border-t border-white/5 mt-2 pt-4 leading-relaxed">
+                                    <div className="px-4 sm:px-6 pb-5 pt-2 text-ui-text leading-relaxed max-w-[65ch]">
                                         {faq.a}
                                     </div>
-                                </motion.div>
+                                </Motion.div>
                             )}
                         </AnimatePresence>
                     </div>
                 ))}
             </div>
 
-            <div className="mt-16 text-center glass-dark border border-primary-500/20 rounded-3xl p-8 relative overflow-hidden">
-                <div className="absolute inset-0 bg-gradient-to-br from-primary-500/5 to-transparent"></div>
-                <h3 className="text-2xl font-bold text-white mb-2 relative z-10">Report an Issue or Get Support</h3>
-                <p className="text-slate-400 mb-8 max-w-lg mx-auto relative z-10">
+            <div className="mt-10 text-center bg-ui-panel rounded-3xl p-4 sm:p-8">
+                <h2 className="text-xl sm:text-2xl font-bold text-ui-text mb-2">Report an Issue or Get Support</h2>
+                <p className="text-ui-muted mb-6 max-w-[65ch] mx-auto leading-relaxed">
                     If you face any delivery issues, reckless service, or policy violations, please report it immediately. Our support team is available 24/7.
                 </p>
                 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 relative z-10">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-3">
                     <a 
                         href={`tel:${supportConfig.support_phone}`} 
-                        className="flex flex-col items-center justify-center p-6 bg-slate-900/60 border border-white/5 rounded-2xl hover:border-primary-500/40 hover:bg-slate-900/80 transition-all duration-300 group shadow-md"
+                        className="flex flex-col min-w-0 items-center justify-center p-4 bg-ui-inset rounded-xl hover:bg-ui-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus"
                     >
-                        <div className="w-12 h-12 rounded-full bg-primary-500/10 flex items-center justify-center text-primary-400 group-hover:scale-110 transition-transform mb-4">
+                        <div className="w-12 h-12 rounded-full bg-ui-panel flex items-center justify-center text-ui-info-text mb-3">
                             <Phone size={24} />
                         </div>
-                        <span className="text-lg font-bold text-slate-200 mb-1">Call Us</span>
-                        <span className="text-sm text-slate-400">{supportConfig.support_phone}</span>
+                        <span className="text-lg font-semibold text-ui-text mb-1">Call Us</span>
+                        <span className="text-base text-ui-muted underline underline-offset-2">{supportConfig.support_phone}</span>
                     </a>
 
                     <a 
                         href={`mailto:${supportConfig.support_email}?subject=Report%20an%20Issue`} 
-                        className="flex flex-col items-center justify-center p-6 bg-slate-900/60 border border-white/5 rounded-2xl hover:border-primary-500/40 hover:bg-slate-900/80 transition-all duration-300 group shadow-md"
+                        className="flex flex-col min-w-0 items-center justify-center p-4 bg-ui-inset rounded-xl hover:bg-ui-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus"
                     >
-                        <div className="w-12 h-12 rounded-full bg-primary-500/10 flex items-center justify-center text-primary-400 group-hover:scale-110 transition-transform mb-4">
+                        <div className="w-12 h-12 rounded-full bg-ui-panel flex items-center justify-center text-ui-info-text mb-3">
                             <Mail size={24} />
                         </div>
-                        <span className="text-lg font-bold text-slate-200 mb-1">Email Support</span>
-                        <span className="text-sm text-slate-400">{supportConfig.support_email}</span>
+                        <span className="text-lg font-semibold text-ui-text mb-1">Email Support</span>
+                        <span className="text-base text-ui-muted underline underline-offset-2">{supportConfig.support_email}</span>
                     </a>
 
                     <a 
                         href={`sms:${supportConfig.support_sms}?body=I%20want%20to%20report%20an%20issue%20with%20my%20order`} 
-                        className="flex flex-col items-center justify-center p-6 bg-slate-900/60 border border-white/5 rounded-2xl hover:border-primary-500/40 hover:bg-slate-900/80 transition-all duration-300 group shadow-md"
+                        className="flex flex-col min-w-0 items-center justify-center p-4 bg-ui-inset rounded-xl hover:bg-ui-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus"
                     >
-                        <div className="w-12 h-12 rounded-full bg-primary-500/10 flex items-center justify-center text-primary-400 group-hover:scale-110 transition-transform mb-4">
+                        <div className="w-12 h-12 rounded-full bg-ui-panel flex items-center justify-center text-ui-info-text mb-3">
                             <MessageSquare size={24} />
                         </div>
-                        <span className="text-lg font-bold text-slate-200 mb-1">SMS Support</span>
-                        <span className="text-sm text-slate-400">{supportConfig.support_sms}</span>
+                        <span className="text-lg font-semibold text-ui-text mb-1">SMS Support</span>
+                        <span className="text-base text-ui-muted underline underline-offset-2">{supportConfig.support_sms}</span>
                     </a>
                 </div>
             </div>

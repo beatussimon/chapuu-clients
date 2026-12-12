@@ -1,3 +1,4 @@
+import toast from 'react-hot-toast';
 import axios from 'axios';
 
 // In development, always use the Vite proxy so local frontend and backend stay on one origin.
@@ -106,9 +107,7 @@ apiClient.interceptors.response.use((response) => {
         if (!isHandling401 && !isAlreadyOnLoginPage) {
             isHandling401 = true;
             
-            import('react-hot-toast').then(({ default: toast }) => {
-                toast.error('Session expired. Please log in again.');
-            });
+            toast.error('Session expired. Please log in again.');
 
             setTimeout(() => { 
                 isHandling401 = false; 

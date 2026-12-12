@@ -1,55 +1,63 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { workspaceLinks } from './workspaceLinks';
+import { useLocation as useSignOutLocation } from 'react-router-dom';
+import React, { useState, useRef, useEffect, useId } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../store/useStore';
-import { 
-  User, 
-  ShoppingBag, 
-  TerminalSquare, 
-  Shield, 
-  LogOut, 
-  ChevronDown, 
-  Heart, 
-  Award,
-  Sparkles,
-  ClipboardList
+import {
+  ShoppingBag, LogOut, ChevronDown, User,
+  CircleHelp, FileText, Store,
 } from 'lucide-react';
-import toast from 'react-hot-toast';
+import { resolveMediaUrl } from '../utils/imageUtils';
 
 interface ProfileDropdownProps {
-  isLight?: boolean;
+  themeControl?: React.ReactNode;
+  storeName?: string;
+  storeId?: number | null;
 }
 
-export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({ isLight = false }) => {
+export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({ themeControl, storeName, storeId }) => {
   const { userRole, currentUser, clearAuth } = useAppStore();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const signOutLocation = useSignOutLocation();
   const navigate = useNavigate();
 
-  // Close on outside click
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  const picture = resolveMediaUrl(currentUser?.profile_picture);
+  const [failedPicture, setFailedPicture] = useState('');
+
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
+    if (!isOpen) return;
+    const desktop = window.matchMedia('(min-width: 64rem)');
+    const close = () => setIsOpen(false);
+    const outside = (event: Event) => {
+      if (!dropdownRef.current?.contains(event.target as Node)) close();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        close();
+        trigger.current?.focus();
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  // Close on Escape
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsOpen(false);
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('focusin', outside);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('popstate', close);
+    desktop.addEventListener('change', close);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('focusin', outside);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('popstate', close);
+      desktop.removeEventListener('change', close);
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [isOpen]);
 
   const handleLogout = () => {
     setIsOpen(false);
-    clearAuth();
-    toast.success('Signed out successfully');
-    navigate('/login');
+    clearAuth(signOutLocation.key);
+    navigate('/signed-out', { replace: true });
   };
 
   const displayName = currentUser?.first_name || currentUser?.last_name
@@ -58,172 +66,77 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({ isLight = fals
 
   const username = currentUser?.username ? `@${currentUser.username}` : '@member';
   const roleLabel = userRole || 'CUSTOMER';
-  const loyaltyPoints = currentUser?.loyalty_points ?? 0;
   const initial = displayName.charAt(0).toUpperCase();
 
-  const isStaffOrSeller = ['SELLER', 'CHEF', 'DELIVERY', 'ACCOUNTANT', 'CHAPUUSTAFF', 'ADMIN', 'SUPERUSER'].includes(roleLabel);
-  const isAdmin = ['ADMIN', 'SUPERUSER'].includes(roleLabel);
+  const workspace = workspaceLinks(roleLabel, storeId);
+  const sections = [
+    { title: 'Workspace', items: workspace },
+    { title: 'Account', items: roleLabel === 'SELLER' ? [{ path: '/profile', label: 'Profile & settings', Icon: User }] : [
+      { path: '/profile', label: 'Profile & settings', Icon: User },
+      { path: '/orders', label: 'Orders & tracking', Icon: ShoppingBag },
+    ] },
+    ...(currentUser?.billing_paused ? [{ title: 'Seller account', items: [{ path: '/renew', label: 'Renew seller access', Icon: Store }] }] : []),
+    { title: 'Help', items: [
+      { path: '/faq', label: 'Help & support', Icon: CircleHelp },
+      { path: '/terms', label: 'Terms & conditions', Icon: FileText },
+    ] },
+  ];
+
+  const avatar = picture && picture !== failedPicture
+    ? <img src={picture} alt="" onError={() => setFailedPicture(picture)} className="size-full rounded-full object-cover" />
+    : initial;
 
   return (
-    <div className="relative" ref={dropdownRef}>
-      {/* Trigger Button: Clean rounded-full pill with user initial/avatar */}
+    <div className="relative flex items-center" ref={dropdownRef}>
       <button
-        onClick={() => setIsOpen(!isOpen)}
-        className={`flex items-center gap-2 pl-1.5 pr-3 py-1.5 rounded-full border transition-all cursor-pointer ${
-          isOpen
-            ? 'ring-2 ring-emerald-500/30 border-emerald-500/50'
-            : isLight
-              ? 'bg-neutral-50 border-neutral-200 hover:bg-neutral-100 text-neutral-800'
-              : 'bg-neutral-900 border-neutral-800 hover:bg-neutral-800 text-neutral-200'
-        }`}
-        title="Account & Settings"
+        ref={trigger}
+        type="button"
+        aria-label="Account options"
+        aria-controls={isOpen ? panelId : undefined}
         aria-expanded={isOpen}
+        onClick={() => setIsOpen(open => !open)}
+        className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-2 py-1.5 text-ui-text hover:bg-ui-inset aria-expanded:bg-ui-inset"
       >
-        <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center text-xs font-bold shadow-xs">
-          {currentUser?.profile_picture ? (
-            <img 
-              src={currentUser.profile_picture} 
-              alt={displayName} 
-              className="w-full h-full rounded-full object-cover" 
-            />
-          ) : (
-            initial
-          )}
-        </div>
-        <div className="text-left hidden md:block">
-          <p className="text-xs font-bold text-neutral-900 dark:text-white leading-none truncate max-w-[110px]">
-            {displayName}
-          </p>
-          <p className="text-[10px] text-stone-400 leading-none mt-0.5 truncate max-w-[110px]">
-            {username}
-          </p>
-        </div>
-        <ChevronDown size={14} className={`text-neutral-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-ui-primary text-sm font-bold text-ui-on-primary">
+          {avatar}
+        </span>
+        <span className="max-w-[clamp(7rem,14vw,16rem)] truncate text-sm font-semibold" title={storeName || displayName}>
+          {storeName || displayName}
+        </span>
+        <ChevronDown size={14} aria-hidden="true" className={isOpen ? 'rotate-180' : undefined} />
       </button>
 
-      {/* Dropdown Menu */}
       {isOpen && (
-        <div 
-          className={`absolute right-0 mt-2.5 w-72 rounded-3xl shadow-2xl border backdrop-blur-xl z-50 overflow-hidden animate-fadeIn ${
-            isLight
-              ? 'bg-white/95 border-neutral-200 text-neutral-800 shadow-neutral-300/50'
-              : 'bg-[#141414]/95 border-white/10 text-white shadow-black/80'
-          }`}
-        >
-          {/* User Profile Header */}
-          <div className="p-4 border-b border-white/10 dark:border-white/5 bg-gradient-to-b from-white/5 to-transparent">
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-400 text-white flex items-center justify-center text-base font-bold shadow-md">
-                {currentUser?.profile_picture ? (
-                  <img 
-                    src={currentUser.profile_picture} 
-                    alt={displayName} 
-                    className="w-full h-full rounded-full object-cover" 
-                  />
-                ) : (
-                  initial
-                )}
-              </div>
-              <div className="flex-1 min-w-0">
-                <h4 className="text-sm font-bold text-neutral-900 dark:text-white truncate">
-                  {displayName}
-                </h4>
-                <p className="text-xs text-stone-400 truncate">
-                  {username}
-                </p>
-                <div className="flex items-center gap-2 mt-1.5">
-                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 uppercase tracking-wider">
-                    <Sparkles size={10} />
-                    {roleLabel}
-                  </span>
-                  {loyaltyPoints > 0 && (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-400">
-                      <Award size={11} />
-                      {loyaltyPoints} pts
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Quick Links List */}
-          <div className="p-2 space-y-1 text-xs font-medium">
-            <Link
-              to="/profile"
-              onClick={() => setIsOpen(false)}
-              className="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl hover:bg-white/5 text-neutral-700 dark:text-neutral-300 hover:text-white transition-colors"
-            >
-              <div className="p-1.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300">
-                <User size={15} />
-              </div>
-              <div>
-                <div className="font-semibold text-neutral-900 dark:text-white">Profile & Settings</div>
-                <div className="text-[10px] text-stone-400">Personal info, delivery addresses & saved spots</div>
-              </div>
+        <div id={panelId} className="absolute right-0 top-full z-50 mt-2 w-80 max-w-[94vw] max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-2xl bg-ui-panel text-ui-text shadow-xl p-2">
+          <div className="flex items-center gap-1">
+            <Link to="/profile" aria-label={`View profile for ${displayName}`} onClick={() => setIsOpen(false)}
+              className="flex min-w-0 flex-1 items-center gap-3 rounded-full p-2 hover:bg-ui-inset">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ui-primary font-semibold text-ui-on-primary">
+                {avatar}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{displayName}</span>
+                <span className="block truncate text-sm text-ui-muted">{username}</span>
+                {currentUser?.billing_paused && <span className="block text-sm text-ui-error-text">Seller account expired</span>}
+              </span>
             </Link>
-
-            <Link
-              to="/orders"
-              onClick={() => setIsOpen(false)}
-              className="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl hover:bg-white/5 text-neutral-700 dark:text-neutral-300 hover:text-white transition-colors"
-            >
-              <div className="p-1.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300">
-                <ShoppingBag size={15} />
-              </div>
-              <div>
-                <div className="font-semibold text-neutral-900 dark:text-white">My Orders & Tracking</div>
-                <div className="text-[10px] text-stone-400">Active deliveries & past orders history</div>
-              </div>
-            </Link>
-
-            {/* Portal link for Staff & Merchants */}
-            {isStaffOrSeller && (
-              <Link
-                to={roleLabel === 'CHAPUUSTAFF' ? '/staff-portal' : '/seller'}
-                onClick={() => setIsOpen(false)}
-                className="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl hover:bg-amber-500/10 text-amber-500 transition-colors"
-              >
-                <div className="p-1.5 rounded-xl bg-amber-500/15 text-amber-400">
-                  <TerminalSquare size={15} />
-                </div>
-                <div>
-                  <div className="font-semibold text-neutral-900 dark:text-white">Merchant / Staff Portal</div>
-                  <div className="text-[10px] text-stone-400">Manage orders, kitchen line & menu</div>
-                </div>
-              </Link>
-            )}
-
-            {/* Admin Dashboard for Admins */}
-            {isAdmin && (
-              <Link
-                to="/admin"
-                onClick={() => setIsOpen(false)}
-                className="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl hover:bg-purple-500/10 text-purple-400 transition-colors"
-              >
-                <div className="p-1.5 rounded-xl bg-purple-500/15 text-purple-400">
-                  <Shield size={15} />
-                </div>
-                <div>
-                  <div className="font-semibold text-neutral-900 dark:text-white">Admin Dashboard</div>
-                  <div className="text-[10px] text-stone-400">System oversight, users & store approval</div>
-                </div>
-              </Link>
-            )}
+            {themeControl}
           </div>
-
-          {/* Sign Out Button */}
-          <div className="p-2 border-t border-white/10 dark:border-white/5">
-            <button
-              onClick={handleLogout}
-              className="w-full flex items-center gap-3 px-3.5 py-2 rounded-2xl text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer text-left"
-            >
-              <div className="p-1.5 rounded-xl bg-red-500/15 text-red-400">
-                <LogOut size={15} />
-              </div>
-              <span className="font-semibold">Sign Out</span>
-            </button>
-          </div>
+          {sections.filter(s => s.items.length).map(section => (
+            <section key={section.title} aria-label={section.title} className="mt-3">
+              <h3 className="text-sm px-3 font-semibold text-ui-muted">{section.title}</h3>
+              {section.items.map(({ path, label, Icon }) => (
+                <Link key={path} to={path} onClick={() => setIsOpen(false)}
+                  className="flex min-h-11 items-center gap-3 rounded-full px-3 text-sm font-medium hover:bg-ui-inset">
+                  <Icon size={18} className="text-ui-muted" aria-hidden="true" />
+                  {label}
+                </Link>
+              ))}
+            </section>
+          ))}
+          <button onClick={handleLogout} className="mt-2 flex min-h-11 w-full items-center gap-3 rounded-full px-3 text-sm font-medium text-ui-error-text hover:bg-ui-error-bg">
+            <LogOut size={18} /> Sign out
+          </button>
         </div>
       )}
     </div>

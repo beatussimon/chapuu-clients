@@ -16,7 +16,7 @@ export default function ScanHandler() {
     useEffect(() => {
         if (!storeId) {
             toast.error("Invalid QR code — no store specified.");
-            navigate('/stores');
+            navigate('/?view=places');
             return;
         }
 
@@ -47,7 +47,7 @@ export default function ScanHandler() {
                         break;
                     case 'reserve':
                         toast.success(`Make a reservation at ${res.data.name}!`);
-                        navigate('/reserve');
+                        navigate('/menu?store=' + res.data.id);
                         break;
                     default:
                         toast.success(`Welcome to ${res.data.name}!`);
@@ -55,9 +55,9 @@ export default function ScanHandler() {
                         break;
                 }
             })
-            .catch(err => {
+            .catch(() => {
                 toast.error("Could not load store from QR code.");
-                navigate('/stores');
+                navigate('/?view=places');
             });
     }, [storeId, tableId, action, navigate, setSelectedStore]);
 

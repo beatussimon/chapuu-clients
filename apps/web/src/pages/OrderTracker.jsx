@@ -1,78 +1,90 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useParams, Link } from 'react-router-dom';
 import apiClient, { getWebSocketURL } from '../api/client';
-import { motion, AnimatePresence } from 'framer-motion';
-import { ChefHat, CheckCircle2, Clock, CreditCard, ShoppingBag, ArrowLeft, RefreshCw, Truck, Package, Star, X, Calendar, Users, AlertCircle, Navigation, Phone } from 'lucide-react';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
+import { ChefHat, Check, Clock, CreditCard, ShoppingBag, ArrowLeft, RefreshCw, Truck, Package, X, Calendar, Navigation, Phone } from 'lucide-react';
 import toast from 'react-hot-toast';
+import OrderOptions from '../components/OrderOptions';
 import { useCurrency } from '../utils/useCurrency';
+import { orderItemName, orderItemPrice } from '../utils/orderItems';
+import { ReviewRatingPicker, ReviewStar } from '../components/ReviewStars';
+import './CustomerOrderPages.css';
 
-const CountdownTimer = ({ targetTime, prefix = "Arriving in " }) => {
-    const [timeLeft, setTimeLeft] = useState('');
-
-    useEffect(() => {
-        const updateTimer = () => {
-            const diff = new Date(targetTime) - new Date();
-            if (diff <= 0) {
-                setTimeLeft('Expected now');
-                return;
-            }
-            const hours = Math.floor(diff / 3600000);
-            const minutes = Math.floor((diff % 3600000) / 60000);
-            const seconds = Math.floor((diff % 60000) / 1000);
-            
-            const hStr = hours > 0 ? `${hours}h ` : '';
-            const mStr = minutes > 0 || hours > 0 ? `${minutes}m ` : '';
-            setTimeLeft(`${prefix}${hStr}${mStr}${seconds}s`);
-        };
-
-        updateTimer();
-        const timer = setInterval(updateTimer, 1000);
-        return () => clearInterval(timer);
-    }, [targetTime, prefix]);
-
-    return <span className="font-mono">{timeLeft}</span>;
+const reservationInstructions = {
+    PENDING: 'The restaurant is verifying your deposit.',
+    CONFIRMED: 'Show this booking at reception when you arrive.',
+    ACTIVE: 'Your dining session is active. Ask the restaurant staff if you need anything.',
+    COMPLETED: 'Your dining session is complete.',
+    CANCELLED: 'Contact the restaurant if you have questions about your deposit.',
 };
 
-export default function OrderTracker() {
+function TrackingStatus({ state }) {
+    const status = state || 'PENDING';
+    let tone = 'text-ui-muted';
+    if (['CONFIRMED', 'AGREED', 'APPROVED', 'COMPLETED', 'DELIVERED'].includes(status)) tone = 'text-ui-success-text';
+    if (['PENDING', 'RENEGOTIATE'].includes(status)) tone = 'text-ui-warning-text';
+    if (['CANCELLED', 'REJECTED', 'REFUNDED', 'EXPIRED'].includes(status)) tone = 'text-ui-error-text';
+
+    return (
+        <span className={'customer-order-status capitalize ' + tone}>
+            <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
+            {status === 'RENEGOTIATE' ? 'Renegotiating' : status.toLowerCase().replaceAll('_', ' ')}
+        </span>
+    );
+}
+
+export default function OrderTracker({ historyView = false }) {
     const { id } = useParams();
-    const navigate = useNavigate();
+    const ordersPath = historyView ? '/orders?tab=past' : '/orders';
     const [order, setOrder] = useState(null);
     const [loading, setLoading] = useState(true);
-    const { formatPrice } = useCurrency();
-    const [showRescheduleModal, setShowRescheduleModal] = useState(false);
+    const { formatPrice } = useCurrency('base');
+    const [rescheduleMinimum, setRescheduleMinimum] = useState('');
 
     // Review State
     const [showReviewModal, setShowReviewModal] = useState(false);
     const [rating, setRating] = useState(0);
     const [comment, setComment] = useState('');
-    const [reviewSubmitted, setReviewSubmitted] = useState(false);
+    const [reviewedOrderId, setReviewedOrderId] = useState(null);
+    const [submittingReview, setSubmittingReview] = useState(false);
 
-    const fetchOrder = () => {
+    const promptedOrder = useRef(null);
+    const activeRequest = useRef(null);
+    const fetchOrder = useCallback(() => {
         if (!id) return;
-        apiClient.get(`/orders/${id}/`)
+        activeRequest.current?.abort();
+        const { signal } = activeRequest.current = new AbortController();
+        apiClient.get(`/orders/${id}/`, { signal })
             .then(res => {
+                if (signal.aborted) return;
                 setOrder(res.data);
                 setLoading(false);
                 // Only show review modal if order is strictly COMPLETED and not already reviewed
-                if (res.data.state === 'COMPLETED' && !res.data.has_review && !reviewSubmitted) {
+                if (!historyView && res.data.state === 'COMPLETED' && !res.data.has_review && promptedOrder.current !== id) {
+                    promptedOrder.current = id;
+                    setRating(0);
+                    setComment('');
                     setShowReviewModal(true);
                 }
             })
             .catch(err => {
+                if (signal.aborted) return;
                 console.error("Could not fetch order", err);
                 setLoading(false);
             });
-    }
+    }, [historyView, id]);
 
     const submitReview = () => {
+        if (submittingReview) return;
         if (rating === 0) {
-            toast.error("Please provide a star rating!");
+            toast.error('Please select a star rating.');
             return;
         }
         if (!comment.trim()) {
             toast.error("Please provide a comment for your review!");
             return;
         }
+        setSubmittingReview(true);
         apiClient.post('/reviews/', {
             store: order.store,
             order: order.id,
@@ -80,13 +92,13 @@ export default function OrderTracker() {
             comment: comment
         }).then(() => {
             toast.success("Review submitted!");
-            setReviewSubmitted(true);
+            setReviewedOrderId(order.id);
             setShowReviewModal(false);
             fetchOrder(); // Refresh to show review details
         }).catch(err => {
             console.error("Failed to submit review", err);
             toast.error("Could not submit review.");
-        });
+        }).finally(() => setSubmittingReview(false));
     }
 
     const [isTabFocused, setIsTabFocused] = useState(true);
@@ -99,7 +111,10 @@ export default function OrderTracker() {
                 if (data.type === 'FOCUS_CHANGE') {
                     setIsTabFocused(data.payload.isFocused);
                 }
-            } catch (err) {}
+            } catch {
+                // Other integrations may post non-JSON messages.
+                return;
+            }
         };
         window.addEventListener('message', handleFocusMessage);
         document.addEventListener('message', handleFocusMessage);
@@ -110,19 +125,25 @@ export default function OrderTracker() {
     }, []);
 
     useEffect(() => {
-        if (!isTabFocused) return; // Suspend polling/WS in background
+        if (!isTabFocused && !historyView) return;
 
         fetchOrder();
+        if (historyView) return;
         const interval = setInterval(fetchOrder, 30000); // Polling fallback
 
         const wsUrl = getWebSocketURL(`/ws/order/${id}/`);
-        
+
         let socket = null;
         let reconnectTimeout = null;
+        let reconnecting = false;
 
         const connectWS = () => {
             console.log("[WS] Connecting to Tracker Socket...");
             socket = new WebSocket(wsUrl);
+
+            socket.onopen = () => {
+                if (reconnecting) fetchOrder();
+            };
 
             socket.onmessage = (event) => {
                 try {
@@ -134,6 +155,7 @@ export default function OrderTracker() {
                 } catch (e) { console.error("[WS] Error", e); }
             };
             socket.onclose = () => {
+                reconnecting = true;
                 reconnectTimeout = setTimeout(connectWS, 5000);
             };
             socket.onerror = () => {
@@ -144,20 +166,22 @@ export default function OrderTracker() {
         if (id) connectWS();
 
         return () => {
+            activeRequest.current?.abort();
             clearInterval(interval);
             if (socket) {
+                socket.onopen = null;
                 socket.onclose = null;
                 socket.onerror = null;
                 socket.close();
             }
             if (reconnectTimeout) clearTimeout(reconnectTimeout);
         };
-    }, [id, isTabFocused]);
+    }, [id, isTabFocused, fetchOrder, historyView]);
 
     // Track order status changes for notification emission
     const prevOrderStateRef = useRef(null);
     useEffect(() => {
-        if (!order || !order.id) return;
+        if (historyView || !order || !order.id) return;
 
         const prevState = prevOrderStateRef.current;
         if (prevState && prevState !== order.state) {
@@ -175,421 +199,222 @@ export default function OrderTracker() {
         }
 
         prevOrderStateRef.current = order.state;
-    }, [order]);
+    }, [historyView, order]);
 
-    const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
-    useEffect(() => {
-        const handler = () => setIsMobile(window.innerWidth < 768);
-        window.addEventListener('resize', handler);
-        return () => window.removeEventListener('resize', handler);
-    }, []);
-
-    if (loading) {
+    if (loading || !order) {
         return (
-            <div className="w-full max-w-3xl mx-auto py-4 md:py-8 px-2 md:px-4 animate-pulse">
-                {/* Header Skeleton */}
-                <div className="flex items-center gap-3 mb-8">
-                    <div className="p-5 bg-white/5 rounded-xl w-10 h-10"></div>
-                    <div className="flex-1 space-y-2">
-                        <div className="h-8 w-1/3 bg-white/5 rounded-lg"></div>
-                        <div className="h-4 w-1/4 bg-white/5 rounded"></div>
-                    </div>
-                </div>
-
-                {/* Timeline Status Tracker Skeleton */}
-                <div className="bg-white dark:bg-neutral-900/90 border border-neutral-200/80 dark:border-neutral-200 dark:border-white/10 rounded-2xl md:rounded-3xl shadow-sm dark:shadow-xl p-4 md:p-8 mb-8">
-                    <div className="h-5 w-24 bg-white/5 rounded mb-8"></div>
-                    <div className="flex flex-col md:flex-row justify-between items-center gap-8 md:gap-0 relative">
-                        {[1, 2, 3, 4, 5].map(i => (
-                            <div key={i} className="flex md:flex-col items-center gap-4 flex-1 w-full md:w-auto">
-                                <div className="w-12 h-12 md:w-16 md:h-16 bg-white/5 border border-neutral-200 dark:border-white/10 rounded-full flex items-center justify-center shrink-0"></div>
-                                <div className="space-y-1.5 flex-1 md:flex-none text-left md:text-center w-full">
-                                    <div className="h-4 w-24 md:w-20 bg-white/5 rounded mx-auto"></div>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Details Invoice Card Skeleton */}
-                <div className="bg-white dark:bg-neutral-900/90 border border-neutral-200/80 dark:border-neutral-200 dark:border-white/10 rounded-2xl md:rounded-3xl shadow-sm dark:shadow-xl p-4 md:p-8">
-                    <div className="h-5 w-32 bg-white/5 rounded mb-6"></div>
-                    <div className="space-y-3 mb-6">
-                        {[1, 2].map(i => (
-                            <div key={i} className="h-12 bg-white/5 rounded-xl border border-neutral-200/60 dark:border-white/5"></div>
-                        ))}
-                    </div>
-                    <div className="pt-4 border-t border-neutral-200 dark:border-white/10 flex justify-between">
-                        <div className="h-5 w-20 bg-white/5 rounded"></div>
-                        <div className="h-6 w-28 bg-white/5 rounded-lg"></div>
-                    </div>
-                </div>
+            <div className="customer-order-page">
+                <section className="customer-order-panel flex min-h-56 flex-col items-center justify-center gap-4 text-center">
+                    <p role="status" className="text-ui-muted">{loading ? 'Loading order…' : 'Order not found.'}</p>
+                    {!loading && <Link to={ordersPath} className="customer-order-button">Back to orders</Link>}
+                </section>
             </div>
         );
     }
 
-    if (!order) {
+    if (!historyView && ['CANCELLED', 'EXPIRED', 'REFUNDED', 'REJECTED'].includes(order.state)) {
         return (
-            <div className="text-center py-20 text-white">
-                <p className="mb-4 text-neutral-500 dark:text-neutral-400">Order not found.</p>
-                <Link to="/orders" className="bg-primary-500 text-dark-950 px-6 py-2 rounded-xl font-bold">Back to My Orders</Link>
+            <div className="customer-order-page">
+                <section className="customer-order-panel space-y-3">
+                    <h1 className="customer-order-title">Order {order.state.toLowerCase()}</h1>
+                    <p className="text-sm text-ui-muted">Live tracking has ended for this order.</p>
+                    <Link to="/orders" className="customer-order-button">Back to orders</Link>
+                </section>
             </div>
         );
     }
 
-    if (['CANCELLED', 'EXPIRED', 'REFUNDED'].includes(order?.state)) {
-        return (
-            <div className="w-full max-w-3xl mx-auto py-20 px-4 text-center">
-                <div className="w-20 h-20 bg-red-500/10 text-red-500 rounded-full flex items-center justify-center mb-6 mx-auto">
-                    <X size={40} />
-                </div>
-                <h2 className="text-3xl font-black text-white mb-2 uppercase tracking-tight">Order {order.state}</h2>
-                <p className="text-neutral-500 dark:text-neutral-400 mb-8">This order is no longer active and cannot be tracked.</p>
-                <Link to="/orders" className="inline-block bg-white/5 hover:bg-white/10 text-white px-8 py-3 rounded-2xl font-bold transition-all">
-                    ← Back to My Orders
-                </Link>
-            </div>
-        );
+    const isDelivery = order.fulfillment_mode === 'DELIVERY';
+    const steps = [
+        { states: ['CREATED', 'PENDING'], title: 'Placed', Icon: ShoppingBag },
+        { states: ['AWAITING_PAYMENT'], title: 'Payment', Icon: CreditCard },
+        { states: ['PAID', 'QUEUED', 'CONFIRMED'], title: 'Received', Icon: Clock },
+        { states: ['PREPARING'], title: 'Preparing', Icon: ChefHat },
+        { states: ['READY'], title: 'Ready', Icon: Package },
+        ...(isDelivery ? [{ states: ['OUT_FOR_DELIVERY', 'IN_DELIVERY'], title: 'Out for delivery', Icon: Truck }] : []),
+        { states: ['COMPLETED', 'DELIVERED'], title: 'Completed', Icon: ShoppingBag },
+    ];
+    const canReschedule = !historyView && ['PAID', 'QUEUED'].includes(order.state)
+        && order.reschedule_status !== 'PENDING'
+        && (order.reschedule_count || 0) < 1
+        && (!order.scheduled_start_time || new Date(order.scheduled_start_time) > new Date());
+    const currentStep = steps.findIndex(({ states }) => states.includes(order.state));
+    const isComplete = ['COMPLETED', 'DELIVERED'].includes(order.state);
+
+    let currentLabel = steps[currentStep]?.title || 'Processing';
+    if (order.state === 'AWAITING_PAYMENT') currentLabel = 'Awaiting payment verification';
+    if (currentStep === 0) currentLabel = 'Order placed';
+    if (['PAID', 'QUEUED', 'CONFIRMED'].includes(order.state)) {
+        if (order.fulfillment_mode === 'RESERVATION') currentLabel = 'Reservation booked';
+        else if (order.scheduled_time) currentLabel = 'Preorder confirmed';
+        else currentLabel = 'In queue';
     }
-
-    const stateFlow = ['CREATED', 'AWAITING_PAYMENT', 'PAID', 'QUEUED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'COMPLETED'];
-    const currentStateIndex = stateFlow.indexOf(order.state);
-    const activeIndex = order.state === 'PAID' ? stateFlow.indexOf('QUEUED') : currentStateIndex;
-
-    const getIcon = (state) => {
-        switch (state) {
-            case 'AWAITING_PAYMENT': return <CreditCard size={24} />;
-            case 'QUEUED': return <Clock size={24} />;
-            case 'PREPARING': return <ChefHat size={24} />;
-            case 'READY': return <Package size={24} />;
-            case 'OUT_FOR_DELIVERY': return <Truck size={24} />;
-            case 'COMPLETED': return <ShoppingBag size={24} />;
-            default: return <Clock size={24} />;
-        }
-    };
-
-    const getStatusText = (state) => {
-        switch (state) {
-            case 'AWAITING_PAYMENT': return 'Payment Verification';
-            case 'PAID':
-            case 'QUEUED': 
-                if (order.fulfillment_mode === 'RESERVATION') return 'Reservation Booked';
-                if (order.scheduled_time) return 'Scheduled & Confirmed';
-                return 'Received & In Queue';
-            case 'PREPARING': return 'Kitchen is Preparing';
-            case 'READY':
-                if (order.fulfillment_mode === 'DELIVERY') return 'Ready for Dispatch';
-                if (order.fulfillment_mode === 'RESERVATION') return 'Table & Meal Ready';
-                return 'Ready for Pickup / Service';
-            case 'OUT_FOR_DELIVERY': return 'Out for Delivery';
-            case 'COMPLETED': return 'Completed';
-            default: return 'Processing';
-        }
-    };
-
-    const displayStates = order.fulfillment_mode === 'DELIVERY' 
-        ? ['AWAITING_PAYMENT', 'QUEUED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'COMPLETED'] 
-        : ['AWAITING_PAYMENT', 'QUEUED', 'PREPARING', 'READY', 'COMPLETED'];
-
-    const currentStepIndex = displayStates.indexOf(displayStates.slice().reverse().find(s => stateFlow.indexOf(s) <= activeIndex) || displayStates[0]);
-    const progressPercent = (currentStepIndex / (displayStates.length - 1)) * 100;
+    if (order.state === 'READY') {
+        if (isDelivery) currentLabel = 'Ready for dispatch';
+        else if (order.fulfillment_mode === 'RESERVATION') currentLabel = 'Table and meal ready';
+        else currentLabel = order.fulfillment_mode === 'DINE_IN' ? 'Ready to serve' : 'Ready for pickup';
+    }
 
     return (
-        <>
-            <div className="w-full max-w-3xl mx-auto py-4 md:py-8 px-2 md:px-4 no-print">
-
-                <div className="flex items-center gap-3 mb-8">
-                    <button onClick={() => navigate('/orders')} className="p-2 bg-white/5 hover:bg-white/10 rounded-xl transition-colors text-neutral-500 dark:text-neutral-400">
-                        <ArrowLeft size={18} />
-                    </button>
-                    <div className="flex-1">
-                        <h1 className="text-xl md:text-3xl font-bold text-neutral-900 dark:text-white flex items-center justify-between">
-                            Order #{order.id}
-                            <div className="flex items-center gap-2">
-                                <button onClick={fetchOrder} className="text-neutral-400 dark:text-neutral-500 hover:text-primary-500 transition-colors" title="Refresh">
-                                    <RefreshCw size={18} />
-                                </button>
-                            </div>
-                        </h1>
-                        <p className="text-neutral-500 dark:text-neutral-400 text-xs md:text-sm mt-0.5">{order.store_name || `Store #${order.store}`}</p>
-                    </div>
+        <div className="customer-order-page no-print space-y-4">
+            <header className="flex items-start gap-2">
+                <Link to={ordersPath} aria-label="Back to orders" className="customer-order-button customer-order-button-quiet size-11 !p-0">
+                    <ArrowLeft size={19} aria-hidden="true" />
+                </Link>
+                <div className="min-w-0 flex-1">
+                    <h1 className="customer-order-title">Order #{order.id}</h1>
+                    <p className="mt-1 text-sm text-ui-muted">{order.store_name || 'Store #' + order.store}</p>
                 </div>
+                {historyView
+                    ? <TrackingStatus state={order.state} />
+                    : <button type="button" onClick={fetchOrder} aria-label="Refresh order status" title="Refresh order status"
+                        className="customer-order-button customer-order-button-quiet size-11 !p-0">
+                        <RefreshCw size={19} aria-hidden="true" />
+                    </button>}
+            </header>
 
-            <div className="bg-white dark:bg-neutral-900/90 border border-neutral-200/80 dark:border-neutral-200 dark:border-white/10 rounded-2xl md:rounded-3xl shadow-sm dark:shadow-xl p-4 md:p-8 mb-8 shadow-2xl">
-                <h3 className="text-sm md:text-lg font-black text-white mb-8 border-b border-neutral-200/60 dark:border-white/5 pb-4 uppercase tracking-widest">Live Status</h3>
-
-                <div className="relative flex flex-col md:flex-row justify-between gap-8 md:gap-0 px-2 md:px-0">
-                    {/* Background Line */}
-                    <div className="absolute left-[31px] md:left-0 top-0 md:top-[31px] bottom-0 md:bottom-auto w-0.5 md:w-full h-full md:h-0.5 bg-white/10 -z-10 rounded-full"></div>
-
-                    {/* Progress Fill Line */}
-                    <div 
-                        className="absolute left-[31px] md:left-0 top-0 md:top-[31px] bg-primary-500 transition-all duration-1000 -z-10 rounded-full shadow-[0_0_10px_rgba(249,115,22,0.5)]"
-                        style={{ 
-                            width: !isMobile ? `${progressPercent}%` : '2px',
-                            height: isMobile ? `${progressPercent}%` : '2px'
-                        }}
-                    ></div>
-
-                    {displayStates.map((state, idx) => {
-                        const targetStateIndex = stateFlow.indexOf(state);
-                        const isPast = activeIndex > targetStateIndex;
-                        const isCurrent = activeIndex === targetStateIndex;
-                        const isFinished = isPast || (isCurrent && state === 'COMPLETED');
-
+            {!historyView && <section aria-labelledby="order-live-status" className="customer-order-panel space-y-4">
+                <div aria-live="polite">
+                    <p className="text-sm text-ui-muted">Order status</p>
+                    <h2 id="order-live-status" className="mt-1 text-xl font-semibold">{currentLabel}</h2>
+                </div>
+                <ol aria-label="Order progress" className="customer-order-steps">
+                    {steps.map(({ title, Icon }, index) => {
+                        const current = index === currentStep;
+                        const done = index < currentStep || (current && isComplete);
+                        const StepIcon = done ? Check : Icon;
                         return (
-                            <div key={state} className={`flex md:flex-col items-center gap-4 md:gap-4 flex-1 ${isCurrent || isPast ? 'opacity-100' : 'opacity-30'}`}>
-                                <motion.div
-                                    animate={{ scale: isCurrent ? 1.1 : 1 }}
-                                    className={`w-12 h-12 md:w-16 md:h-16 rounded-full flex items-center justify-center shrink-0 border-2 md:border-4 shadow-xl z-10 transition-colors duration-500
-                                        ${isFinished ? 'bg-primary-500 border-primary-600 text-dark-900 shadow-primary-500/30' :
-                                            isCurrent ? 'bg-white dark:bg-neutral-900 border-primary-500 text-primary-500 shadow-primary-500/50' :
-                                                'bg-dark-800 border-neutral-200 dark:border-white/10 text-neutral-400 dark:text-neutral-500'}`}
-                                >
-                                    {isFinished ? <CheckCircle2 size={20} className="md:w-6 md:h-6" /> : React.cloneElement(getIcon(state), { className: "w-[18px] h-[18px] md:w-6 md:h-6" })}
-                                </motion.div>
-
-                                <div className="text-left md:text-center">
-                                    <h4 className={`font-bold transition-colors text-xs md:text-sm ${isCurrent ? 'text-primary-400' : isPast ? 'text-white' : 'text-neutral-400 dark:text-neutral-500'}`}>
-                                        {getStatusText(state)}
-                                    </h4>
-                                    {isCurrent && state !== 'COMPLETED' && (
-                                        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-[10px] text-primary-400 mt-1 uppercase tracking-widest animate-pulse font-bold">
-                                            In Progress
-                                        </motion.p>
-                                    )}
-                                    {isCurrent && state === 'COMPLETED' && (
-                                        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-[10px] text-green-400 mt-1 uppercase tracking-widest font-bold">
-                                            Enjoy!
-                                        </motion.p>
-                                    )}
-                                </div>
-                            </div>
-                        )
-                    })}
-                </div>
-            </div>
-
-            {/* Premium Glassmorphic Reservation Ticket */}
-            {order.fulfillment_mode === 'RESERVATION' && (
-                <div className={`bg-white dark:bg-neutral-900/90 border border-neutral-200/80 dark:border-neutral-200 dark:border-white/10 rounded-3xl p-6 md:p-8 mb-8 relative overflow-hidden shadow-2xl transition-all duration-500
-                    ${order.reservation_status === 'CONFIRMED' ? 'border-emerald-500/30 bg-emerald-500/[0.02] shadow-[0_0_30px_rgba(16,185,129,0.15)]' :
-                      order.reservation_status === 'ACTIVE' ? 'border-cyan-500/30 bg-cyan-500/[0.02] shadow-[0_0_30px_rgba(6,182,212,0.15)]' :
-                      order.reservation_status === 'PENDING' ? 'border-amber-500/30 bg-amber-500/[0.02] shadow-[0_0_30px_rgba(245,158,11,0.15)]' :
-                      'border-neutral-200 dark:border-white/10 shadow-[0_0_20px_rgba(255,255,255,0.05)]'}`}
-                >
-                    {/* Glowing decorative ambient dots */}
-                    <div className="absolute top-0 right-0 w-32 h-32 bg-primary-500/5 rounded-full blur-3xl -z-10"></div>
-                    <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-white/5 rounded-full blur-3xl -z-10"></div>
-
-                    {/* Header */}
-                    <div className="flex items-center justify-between border-b border-neutral-200/60 dark:border-white/5 pb-4 mb-6">
-                        <div className="flex items-center gap-3">
-                            <div className="p-2.5 bg-white/5 rounded-xl border border-neutral-200 dark:border-white/10 text-primary-400">
-                                <Calendar size={20} />
-                            </div>
-                            <div>
-                                <span className="text-[10px] uppercase tracking-widest text-neutral-400 dark:text-neutral-500 font-bold block">Fulfillment Mode</span>
-                                <h3 className="text-sm font-black text-white uppercase tracking-wider">VIP Reservation Booking</h3>
-                            </div>
-                        </div>
-
-                        {/* Status Pill */}
-                        <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-bold uppercase tracking-wider
-                            ${order.reservation_status === 'CONFIRMED' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' :
-                              order.reservation_status === 'ACTIVE' ? 'bg-cyan-500/10 border-cyan-500/30 text-cyan-400' :
-                              order.reservation_status === 'PENDING' ? 'bg-amber-500/10 border-amber-500/30 text-amber-400' :
-                              order.reservation_status === 'COMPLETED' ? 'bg-purple-500/10 border-purple-500/30 text-purple-400' :
-                              'bg-white/5 border-neutral-200 dark:border-white/10 text-neutral-500 dark:text-neutral-400'}`}
-                        >
-                            <span className={`w-2 h-2 rounded-full block
-                                ${order.reservation_status === 'CONFIRMED' ? 'bg-emerald-400 animate-pulse' :
-                                  order.reservation_status === 'ACTIVE' ? 'bg-cyan-400 animate-pulse' :
-                                  order.reservation_status === 'PENDING' ? 'bg-amber-400 animate-pulse' :
-                                  order.reservation_status === 'COMPLETED' ? 'bg-purple-400' :
-                                  'bg-slate-400'}`}
-                            ></span>
-                            {order.reservation_status || 'PENDING'}
-                        </div>
-                    </div>
-
-                    {/* Ticket Details Grid */}
-                    <div className="grid grid-cols-2 md:grid-cols-3 gap-6 mb-6">
-                        <div>
-                            <span className="text-[10px] text-neutral-400 dark:text-neutral-500 font-bold uppercase tracking-wider block mb-1">Date & Time</span>
-                            <span className="text-sm font-bold text-neutral-900 dark:text-white block">
-                                {order.reservation_time 
-                                    ? new Date(order.reservation_time).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-                                    : 'Not Scheduled'}
-                            </span>
-                            {order.reservation_time && (
-                                <span className="text-[10px] text-primary-400 font-black mt-1 block">
-                                    <CountdownTimer targetTime={order.reservation_time} prefix="Expected in: " />
+                            <li key={title} data-connected={!isComplete && index < currentStep} aria-current={current ? 'step' : undefined}
+                                className={'flex min-w-0 items-center gap-2.5 text-sm ' + (current ? 'font-semibold text-ui-text' : 'text-ui-muted')}>
+                                <span aria-hidden="true" className={'customer-order-icon size-9 ' + (done ? 'customer-order-done' : current ? 'customer-order-current-step' : '')}>
+                                    <StepIcon size={16} strokeWidth={done ? 3 : 2} />
                                 </span>
-                            )}
-                        </div>
+                                <span>{title}<span className="sr-only">{done ? ', complete' : current ? ', in progress' : ', upcoming'}</span></span>
+                            </li>
+                        );
+                    })}
+                </ol>
+            </section>}
 
-                        <div>
-                            <span className="text-[10px] text-neutral-400 dark:text-neutral-500 font-bold uppercase tracking-wider block mb-1">Guests Seated</span>
-                            <span className="text-sm font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
-                                <Users size={14} className="text-neutral-500 dark:text-neutral-400" />
-                                {order.reservation_guest_count || 1} {parseInt(order.reservation_guest_count) === 1 ? 'Guest' : 'Guests'}
-                            </span>
-                        </div>
-
-                        <div className="col-span-2 md:col-span-1">
-                            <span className="text-[10px] text-neutral-400 dark:text-neutral-500 font-bold uppercase tracking-wider block mb-1">Table Number</span>
-                            <span className={`text-sm font-bold block ${order.table_number ? 'text-primary-400' : 'text-neutral-500 dark:text-neutral-400'}`}>
-                                {order.table_number ? `Table #${order.table_number}` : 'Assigned on Arrival'}
-                            </span>
-                        </div>
+            {!historyView && order.delivery_code && ((isDelivery && ['OUT_FOR_DELIVERY', 'IN_DELIVERY'].includes(order.state)) ||
+              (['PICKUP', 'TAKEAWAY'].includes(order.fulfillment_mode) && order.state === 'READY')) && (
+                <section className="customer-order-panel flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 className="customer-order-heading">Handoff code</h2>
+                        <p className="mt-1 text-sm text-ui-muted">Give this code to the {isDelivery ? 'driver' : 'cashier'} when you receive your order.</p>
                     </div>
-
-                    {/* Decorative Dashed Ticket Separator */}
-                    <div className="relative my-6">
-                        <div className="absolute left-0 right-0 top-1/2 border-t border-dashed border-neutral-200 dark:border-white/10 -translate-y-1/2"></div>
-                        {/* Half-circles on left and right edges for boarding pass style */}
-                        <div className="absolute -left-9 md:-left-11 top-1/2 -translate-y-1/2 w-6 h-6 bg-neutral-100 dark:bg-neutral-950 border border-neutral-200 dark:border-white/10 rounded-full"></div>
-                        <div className="absolute -right-9 md:-right-11 top-1/2 -translate-y-1/2 w-6 h-6 bg-neutral-100 dark:bg-neutral-950 border border-neutral-200 dark:border-white/10 rounded-full"></div>
-                    </div>
-
-                    {/* Ticket Stub Message */}
-                    <div className="bg-neutral-100 dark:bg-neutral-950/80 rounded-2xl border border-neutral-200/60 dark:border-white/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div className="flex-1">
-                            <h4 className="text-xs font-bold text-neutral-600 dark:text-neutral-300 uppercase tracking-wider mb-1">Instructions</h4>
-                            <p className="text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed">
-                                {order.reservation_status === 'PENDING' && "We are waiting for our accountant or manager to verify your transaction deposit payment. Check back soon!"}
-                                {order.reservation_status === 'CONFIRMED' && "Congratulations! Your reservation is confirmed. Present this card screen at the host stand to be seated immediately."}
-                                {order.reservation_status === 'ACTIVE' && "Your dining session is officially active. Welcome to your reserved table! Feel free to request assistance from staff."}
-                                {order.reservation_status === 'COMPLETED' && "Thank you for dining with us! We hope you thoroughly enjoyed your experience. Please leave a review below."}
-                                {order.reservation_status === 'CANCELLED' && "This booking was cancelled. If you have questions or had paid a deposit, please reach out to host support."}
-                                {!['PENDING', 'CONFIRMED', 'ACTIVE', 'COMPLETED', 'CANCELLED'].includes(order.reservation_status) && "Please present this booking screen at the host stand upon your arrival."}
-                            </p>
-                        </div>
-                        {order.reservation_status === 'CONFIRMED' && (
-                            <div className="shrink-0 flex items-center justify-center bg-emerald-500/10 border border-emerald-500/20 px-4 py-2.5 rounded-xl">
-                                <span className="text-[11px] font-black text-emerald-400 tracking-wider uppercase animate-pulse">Ready to Seat</span>
-                            </div>
-                        )}
-                    </div>
-                </div>
+                    <p className="rounded-lg bg-ui-inset px-3 py-2 font-mono text-lg font-semibold tracking-wide tabular-nums">{order.delivery_code}</p>
+                </section>
             )}
 
-            {/* Premium Glassmorphic Scheduled Preorder Ticket */}
-            {order.scheduled_time && order.fulfillment_mode !== 'RESERVATION' && (
-                <div className="bg-white dark:bg-neutral-900/90 border border-orange-500/20 rounded-3xl p-6 md:p-8 mb-8 relative overflow-hidden shadow-2xl">
-                    <div className="flex items-center justify-between border-b border-neutral-200/60 dark:border-white/5 pb-4 mb-4">
-                        <div className="flex items-center gap-3">
-                            <div className="p-2.5 bg-white/5 rounded-xl border border-neutral-200 dark:border-white/10 text-primary-400">
-                                <Clock size={20} className="animate-pulse" />
-                            </div>
-                            <div>
-                                <span className="text-[10px] uppercase tracking-widest text-neutral-400 dark:text-neutral-500 font-bold block">Order Type</span>
-                                <h3 className="text-sm font-black text-white uppercase tracking-wider">Scheduled Preorder</h3>
-                            </div>
-                        </div>
-                        <div className="bg-primary-500/10 text-primary-400 px-3 py-1 rounded-lg border border-primary-500/20 text-xs font-bold uppercase tracking-wider">
-                            Pre-order
-                        </div>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                        <div>
-                            <span className="text-neutral-400 dark:text-neutral-500 font-bold block mb-1">EXPECTED PICKUP/DELIVERY</span>
-                            <span className="text-sm font-bold text-neutral-900 dark:text-white block font-sans">
-                                {new Date(order.scheduled_time).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                            </span>
-                        </div>
-                        <div>
-                            <span className="text-neutral-400 dark:text-neutral-500 font-bold block mb-1">COUNTDOWN TO ARRIVAL</span>
-                            <span className="text-sm font-black text-primary-400 block font-sans">
-                                <CountdownTimer targetTime={order.scheduled_time} prefix="" />
-                            </span>
-                        </div>
-                    </div>
-                    {order.scheduled_start_time && ['QUEUED', 'PAID'].includes(order.state) && (
-                        <div className="mt-4 pt-4 border-t border-neutral-200/60 dark:border-white/5 flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-2">
-                            <span className="text-neutral-500 dark:text-neutral-400 font-medium">Kitchen scheduled to start cooking at: <strong>{new Date(order.scheduled_start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</strong></span>
-                            <div className="bg-primary-500/10 text-primary-400 px-3 py-1 rounded-lg border border-primary-500/20 font-black font-sans shrink-0">
-                                Prep begins in: <CountdownTimer targetTime={order.scheduled_start_time} prefix="" />
-                            </div>
-                        </div>
-                    )}
-                    
-                    {/* Reschedule button and status indicators */}
-                    <div className="mt-6 pt-4 border-t border-neutral-200/60 dark:border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        {order.reschedule_status ? (
-                            <div className="flex flex-col gap-2">
-                                <div className={`px-3 py-1.5 rounded-lg border text-xs font-bold uppercase tracking-wider w-fit
-                                    ${order.reschedule_status === 'APPROVED' ? 'bg-green-500/10 border-green-500/20 text-green-400' :
-                                      order.reschedule_status === 'PENDING' ? 'bg-amber-500/10 border-amber-500/20 text-amber-400 animate-pulse' :
-                                      'bg-red-500/10 border-red-500/20 text-red-400'}`}
-                                >
-                                    Reschedule: {order.reschedule_status.replace('_', ' ')}
-                                    {order.reschedule_status === 'PENDING' && " (Awaiting approval)"}
-                                </div>
-                                {order.reschedule_status === 'REJECTED' && order.reschedule_rejection_reason && (
-                                    <p className="text-xs text-red-400 font-medium text-left mt-1">
-                                        Reason: <span className="italic">"{order.reschedule_rejection_reason}"</span>
-                                    </p>
-                                )}
-                            </div>
-                        ) : (
-                            <div className="text-xs text-neutral-400 dark:text-neutral-500">Need to change your schedule?</div>
-                        )}
-                        
-                        {['PAID', 'QUEUED'].includes(order.state) && 
-                         order.reschedule_status !== 'PENDING' && 
-                         (order.reschedule_count || 0) < 1 &&
-                         (!order.scheduled_start_time || new Date(order.scheduled_start_time) > new Date()) && (
-                            <button
-                                onClick={() => setShowRescheduleModal(true)}
-                                className="bg-primary-500 hover:bg-primary-400 text-dark-900 font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow-md shadow-primary-500/10 transition-all active:scale-95 cursor-pointer self-start sm:self-auto"
-                            >
-                                <Clock size={14} /> Reschedule Order
-                            </button>
-                        )}
+            {order.fulfillment_mode === 'RESERVATION' && (
+                <section className="customer-order-panel">
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                        <h2 className="customer-order-heading">Table reservation</h2>
+                        <TrackingStatus state={order.reservation_status} />
                     </div>
 
+                    <dl className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-4 text-sm">
+                        <div>
+                            <dt className="text-ui-muted">Date and time</dt>
+                            <dd className="mt-1 font-medium">
+                                {order.reservation_time
+                                    ? new Date(order.reservation_time).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+                                    : 'Not scheduled'}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt className="text-ui-muted">Guests</dt>
+                            <dd className="mt-1 font-medium">{order.reservation_guest_count || 1}</dd>
+                        </div>
+                        <div>
+                            <dt className="text-ui-muted">Table</dt>
+                            <dd className="mt-1 font-medium">{order.table_number ? 'Table ' + order.table_number : 'Assigned on arrival'}</dd>
+                        </div>
+                    </dl>
+                    {!historyView && <p className="text-sm text-ui-muted">
+                        {reservationInstructions[order.reservation_status] || reservationInstructions.CONFIRMED}
+                    </p>}
+                </section>
+            )}
+
+            {order.scheduled_time && order.fulfillment_mode !== 'RESERVATION' && (
+                <section className="customer-order-panel">
+                    <h2 className="customer-order-heading mb-4">Scheduled preorder</h2>
+                    <dl className="grid gap-4 text-sm sm:grid-cols-2">
+                        <div>
+                            <dt className="text-ui-muted">{isDelivery ? 'Scheduled delivery' : 'Scheduled pickup or service'}</dt>
+                            <dd className="mt-1 font-medium">
+                                {new Date(order.scheduled_time).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                            </dd>
+                        </div>
+                        {order.scheduled_start_time && ['QUEUED', 'PAID'].includes(order.state) && (
+                            <div>
+                                <dt className="text-ui-muted">Kitchen start time</dt>
+                                <dd className="mt-1 font-medium">{new Date(order.scheduled_start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</dd>
+                            </div>
+                        )}
+                    </dl>
+
+                    {(order.reschedule_status || canReschedule) && (
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                            {order.reschedule_status && (
+                                <div>
+                                    <p className="text-sm text-ui-muted">Reschedule request</p>
+                                    <TrackingStatus state={order.reschedule_status} />
+                                    {order.reschedule_status === 'REJECTED' && order.reschedule_rejection_reason && (
+                                        <p className="mt-1 text-sm text-ui-muted">{order.reschedule_rejection_reason}</p>
+                                    )}
+                                </div>
+                            )}
+
+                            {canReschedule && (
+                                <button type="button" onClick={() => {
+                                    const now = new Date();
+                                    const localTime = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
+                                    setRescheduleMinimum(localTime.toISOString().slice(0, 16));
+                                }} className="customer-order-button">
+                                    <Calendar size={16} aria-hidden="true" /> Reschedule order
+                                </button>
+                            )}
+                        </div>
+                    )}
+
                     {/* Reschedule Request History */}
-                    {order.reschedule_requests && order.reschedule_requests.length > 0 && (
-                        <div className="mt-6 pt-6 border-t border-neutral-200/60 dark:border-white/5 text-left">
-                            <h4 className="text-xs font-black uppercase text-neutral-400 dark:text-neutral-500 tracking-wider mb-3 font-mono">Schedule Change History</h4>
+                    {Array.isArray(order.reschedule_requests) && order.reschedule_requests.length > 0 && (
+                        <div className="mt-4">
+                            <h4 className="mb-2 text-sm font-semibold">Schedule Change History</h4>
                             <div className="space-y-2">
                                 {order.reschedule_requests.map((req, idx) => (
-                                    <div key={req.id || idx} className="bg-neutral-50 dark:bg-neutral-950/40 border border-neutral-200/60 dark:border-white/5 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                                    <div key={req.id || idx} className="flex flex-wrap items-start justify-between gap-x-3 text-sm">
                                         <div className="space-y-1">
-                                            <div className="flex items-center gap-2">
-                                                <span className="font-bold text-neutral-500 dark:text-neutral-400">Proposed Time:</span>
-                                                <span className="font-bold text-neutral-900 dark:text-white">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <span className="font-bold text-ui-text">
                                                     {new Date(req.requested_time).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                                                 </span>
                                             </div>
                                             {req.status === 'REJECTED' && req.rejection_reason && (
-                                                <p className="text-[11px] text-red-400 font-medium mt-1">
-                                                    Reason: <span className="italic">"{req.rejection_reason}"</span>
+                                                <p className="mt-1 text-sm text-ui-muted">
+                                                    {req.rejection_reason}
                                                 </p>
                                             )}
                                         </div>
-                                        <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider w-fit shrink-0 border
-                                            ${req.status === 'APPROVED' ? 'bg-green-500/15 border-green-500/25 text-green-400' :
-                                              req.status === 'PENDING' ? 'bg-amber-500/15 border-amber-500/25 text-amber-400 animate-pulse' :
-                                              'bg-red-500/15 border-red-500/25 text-red-400'}`}
-                                        >
-                                            {req.status}
-                                        </span>
+                                        <TrackingStatus state={req.status} />
                                     </div>
                                 ))}
                             </div>
                         </div>
                     )}
-                </div>
+                </section>
             )}
 
             {/* Customer Navigation Directions */}
-            {['TAKEAWAY', 'DINE_IN', 'PICKUP', 'RESERVATION'].includes(order.fulfillment_mode) && order.state === 'READY' && (
-                <div className="bg-white dark:bg-neutral-900/90 border border-indigo-500/30 bg-indigo-500/5 rounded-2xl md:rounded-3xl p-6 mb-8 shadow-xl text-center">
-                    <h3 className="text-sm md:text-lg font-black text-indigo-400 mb-2 uppercase tracking-wider">Navigate to Restaurant</h3>
-                    <p className="text-xs text-neutral-500 dark:text-neutral-400 mb-4">Your order is ready. Click below to start Google Maps directions to the store.</p>
+            {!historyView && ['TAKEAWAY', 'DINE_IN', 'PICKUP', 'RESERVATION'].includes(order.fulfillment_mode) && order.state === 'READY' && (
+                <div className="customer-order-panel flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1 basis-40">
+                        <h2 className="customer-order-heading">{order.store_name || 'Store location'}</h2>
+                        {order.store_location && <p className="mt-1 text-sm text-ui-muted">{order.store_location}</p>}
+                    </div>
                     <a
                         href={
                             order.store_latitude && order.store_longitude
@@ -598,13 +423,13 @@ export default function OrderTracker() {
                         }
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-neutral-900 dark:text-white font-bold px-6 py-3 rounded-xl transition-all shadow-lg text-sm w-full sm:w-auto justify-center"
+                        className="customer-order-button"
                     >
-                        <Navigation size={16} /> Start Navigation
+                        <Navigation size={16} aria-hidden="true" /> Open directions
                     </a>
                     {order.store_directions && (
-                        <p className="mt-3 text-xs text-neutral-400 dark:text-neutral-500 italic">
-                            Directions: {order.store_directions}
+                        <p className="mt-3 text-sm text-ui-muted italic">
+                            {order.store_directions}
                         </p>
                     )}
                 </div>
@@ -612,164 +437,156 @@ export default function OrderTracker() {
 
             {/* Delivery Fee & Address Negotiation */}
             {order.fulfillment_mode === 'DELIVERY' && (
-                <div className="bg-white dark:bg-neutral-900/90 border border-neutral-200/80 dark:border-neutral-200 dark:border-white/10 rounded-2xl md:rounded-3xl shadow-sm dark:shadow-xl p-6 mb-8 shadow-xl">
-                    <h3 className="text-sm md:text-lg font-bold text-neutral-900 dark:text-white mb-4 border-b border-neutral-200/60 dark:border-white/5 pb-2 uppercase tracking-wider">Delivery Details</h3>
-                    
+                <div className="customer-order-panel">
+                    <h2 className="customer-order-heading mb-4">Delivery details</h2>
+
                     <div className="space-y-4">
-                        <div className="flex justify-between items-start text-xs md:text-sm">
+                        <div className="flex justify-between items-start text-base">
                             <div>
-                                <span className="text-neutral-500 dark:text-neutral-400 block font-semibold">Delivery Address</span>
-                                <span className="text-neutral-800 dark:text-neutral-200 mt-1 block leading-relaxed">{order.delivery_location || 'Not provided'}</span>
+                                <span className="text-ui-muted block font-semibold">Delivery address</span>
+                                <span className="text-ui-text mt-1 block leading-relaxed">{order.delivery_location || 'Not provided'}</span>
                                 {order.delivery_directions && (
-                                    <p className="mt-2 text-xs text-neutral-400 dark:text-neutral-500 italic">
+                                    <p className="mt-2 text-sm text-ui-muted italic">
                                         Note: {order.delivery_directions}
                                     </p>
                                 )}
                             </div>
                         </div>
 
-                        <div className="border-t border-neutral-200/60 dark:border-white/5 pt-4">
-                            <h4 className="text-xs font-black uppercase text-neutral-400 dark:text-neutral-500 tracking-wider mb-2 font-mono">Fulfillment Payments Breakdown</h4>
-                            <div className="space-y-2.5">
-                                <div className="flex justify-between items-center text-xs md:text-sm">
-                                    <span className="text-neutral-500 dark:text-neutral-400">Food Subtotal (Paid Upfront)</span>
-                                    <span className="text-neutral-900 dark:text-white font-bold">{formatPrice(Number(order.total_amount || 0) - Number(order.delivery_fee || 0))}</span>
-                                </div>
-                                <div className="flex justify-between items-center text-xs md:text-sm">
-                                    <span className="text-neutral-500 dark:text-neutral-400">Delivery Fee (Pay to Rider)</span>
-                                    <span className="text-primary-400 font-bold">{formatPrice(order.delivery_fee)}</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="border-t border-neutral-200/60 dark:border-white/5 pt-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                        {!historyView && !isComplete && <>
                             <div>
-                                <span className="text-[10px] font-black uppercase text-neutral-400 dark:text-neutral-500 tracking-wider">Delivery Fee Status</span>
-                                <div className="mt-1 flex items-center gap-2">
-                                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider
-                                        ${order.delivery_fee_status === 'AGREED' ? 'bg-green-500/10 text-green-400 border border-green-500/20' :
-                                          order.delivery_fee_status === 'RENEGOTIATE' ? 'bg-red-500/10 text-red-400 border border-red-500/20 animate-pulse' :
-                                          'bg-amber-500/10 text-amber-400 border border-amber-500/20'}`}
-                                    >
-                                        <span className="w-1.5 h-1.5 rounded-full bg-current"></span>
-                                        {order.delivery_fee_status === 'AGREED' ? 'Agreed' :
-                                         order.delivery_fee_status === 'RENEGOTIATE' ? 'Renegotiating' :
-                                         'Pending Assign'}
-                                    </span>
-                                    {order.delivery_fee_status === 'AGREED' && (
-                                        <span className="text-[10px] text-neutral-400 dark:text-neutral-500 font-bold">(Agreed by default)</span>
-                                    )}
+                                <h4 className="mb-2 text-sm font-semibold">Payment breakdown</h4>
+                                <div className="space-y-2.5">
+                                    <div className="flex flex-wrap justify-between items-baseline gap-2 text-base">
+                                        <span className="text-ui-muted">Food subtotal paid upfront</span>
+                                        <span className="text-ui-text font-medium tabular-nums">{formatPrice(Number(order.total_amount || 0) - Number(order.delivery_fee || 0))}</span>
+                                    </div>
+                                    <div className="flex flex-wrap justify-between items-baseline gap-2 text-base">
+                                        <span className="text-ui-muted">Delivery fee payable to the rider</span>
+                                        <span className="text-ui-text font-semibold tabular-nums">{formatPrice(order.delivery_fee)}</span>
+                                    </div>
                                 </div>
                             </div>
 
-                            {order.delivery_fee_status === 'AGREED' && (
-                                <button
-                                    onClick={() => {
-                                        if (confirm("Are you sure you want to renegotiate the delivery fee? This will request renegotiation with the store staff.")) {
-                                            const tid = toast.loading("Requesting renegotiation...");
-                                            apiClient.post(`/orders/${order.id}/renegotiate_delivery_fee/`)
-                                                .then(res => {
-                                                    toast.success("Renegotiation request sent. Please call the store to finalize.", { id: tid });
-                                                    fetchOrder();
-                                                })
-                                                .catch(err => {
-                                                    toast.error("Failed to request renegotiation.", { id: tid });
-                                                });
-                                        }
-                                    }}
-                                    className="bg-white/5 hover:bg-white/10 border border-neutral-200 dark:border-white/10 text-neutral-600 dark:text-neutral-300 hover:text-white px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer w-full sm:w-auto text-center"
-                                >
-                                    Renegotiate Fee
-                                </button>
-                            )}
-                        </div>
-
-                        {order.delivery_fee_status === 'RENEGOTIATE' && (
-                            <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
+                            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                                 <div>
-                                    <h4 className="font-bold text-red-400 uppercase tracking-wider mb-1">Negotiation Required</h4>
-                                    <p className="text-neutral-600 dark:text-neutral-300">Please call the store to negotiate the delivery fee. The seller will update it in-app.</p>
+                                    <p className="text-sm text-ui-muted">Delivery fee status</p>
+                                    {['AGREED', 'RENEGOTIATE'].includes(order.delivery_fee_status)
+                                        ? <TrackingStatus state={order.delivery_fee_status} />
+                                        : <p className="text-sm font-semibold">Pending assignment</p>}
                                 </div>
-                                {order.store_phone && (
-                                    <a
-                                        href={`tel:${order.store_phone}`}
-                                        className="bg-red-600 hover:bg-red-500 text-neutral-900 dark:text-white font-bold px-4 py-2.5 rounded-xl flex items-center justify-center gap-1.5 transition-all text-xs shrink-0"
+
+                                {order.delivery_fee_status === 'AGREED' && (
+                                    <button
+                                        onClick={() => {
+                                            if (confirm("Are you sure you want to renegotiate the delivery fee? This will request renegotiation with the store staff.")) {
+                                                const tid = toast.loading("Requesting renegotiation...");
+                                                apiClient.post(`/orders/${order.id}/renegotiate_delivery_fee/`)
+                                                    .then(() => {
+                                                        toast.success("Renegotiation request sent. Please call the store to finalize.", { id: tid });
+                                                        fetchOrder();
+                                                    })
+                                                    .catch(() => {
+                                                        toast.error("Failed to request renegotiation.", { id: tid });
+                                                    });
+                                            }
+                                        }}
+                                        className="customer-order-button"
                                     >
-                                        <Phone size={14} /> Call Store
-                                    </a>
+                                        Renegotiate fee
+                                    </button>
                                 )}
                             </div>
-                        )}
-                    </div>
-                </div>
-            )}
 
-            {/* Handoff Verification Code (Refined visibility) */}
-            {((order.fulfillment_mode === 'DELIVERY' && order.state === 'OUT_FOR_DELIVERY') ||
-              (['PICKUP', 'TAKEAWAY'].includes(order.fulfillment_mode) && order.state === 'READY')) && (
-                <div className="bg-white dark:bg-neutral-900/90 border border-orange-500/30 bg-orange-500/5 rounded-2xl md:rounded-3xl p-6 mb-8 shadow-xl text-center">
-                    <h3 className="text-sm md:text-lg font-black text-primary-400 mb-2 uppercase tracking-wider">Handoff Verification Code</h3>
-                    <p className="text-xs text-neutral-500 dark:text-neutral-400 mb-4">Please give this code to the driver or cashier to complete your order handoff.</p>
-                    <div className="bg-neutral-100 dark:bg-neutral-950/80 inline-block px-8 py-3 rounded-2xl border border-neutral-200 dark:border-white/10">
-                        <span className="text-3xl font-black font-mono tracking-widest text-primary-500">{order.delivery_code || '------'}</span>
+                            {order.delivery_fee_status === 'RENEGOTIATE' && (
+                                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-ui-inset p-3 text-sm">
+                                    <div>
+                                        <p className="text-ui-text">Please call the store to negotiate the delivery fee. The seller will update it in-app.</p>
+                                    </div>
+                                    {order.store_phone && (
+                                        <a
+                                            href={`tel:${order.store_phone}`}
+                                            className="customer-order-button customer-order-button-primary"
+                                        >
+                                            <Phone size={16} aria-hidden="true" /> Call store
+                                        </a>
+                                    )}
+                                </div>
+                            )}
+                        </>}
                     </div>
                 </div>
             )}
 
             {/* Order Items summary */}
-            <div className="bg-white dark:bg-neutral-900/90 border border-neutral-200/80 dark:border-neutral-200 dark:border-white/10 rounded-2xl md:rounded-3xl shadow-sm dark:shadow-xl p-4 md:p-8 mb-8 shadow-xl">
-                <h3 className="text-sm md:text-lg font-bold text-neutral-900 dark:text-white mb-6 border-b border-neutral-200/60 dark:border-white/5 pb-4">Order Details</h3>
-                <div className="space-y-3 mb-6">
+            <div className="customer-order-panel space-y-4">
+                <h2 className="customer-order-heading">Order details</h2>
+                {historyView && (
+                    <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
+                        {order.created_at && <div>
+                            <dt className="text-ui-muted">Order placed</dt>
+                            <dd className="mt-1">{new Date(order.created_at).toLocaleString()}</dd>
+                        </div>}
+                        {order.fulfillment_mode && <div>
+                            <dt className="text-ui-muted">Fulfillment</dt>
+                            <dd className="mt-1 capitalize">{order.fulfillment_mode.toLowerCase().replaceAll('_', ' ')}</dd>
+                        </div>}
+                    </dl>
+                )}
+                <div className="space-y-3">
                     {(Array.isArray(order.items) ? order.items : []).map(item => (
-                        <div key={item.id} className="flex justify-between items-center text-xs md:text-sm text-neutral-600 dark:text-neutral-300 bg-neutral-50 dark:bg-neutral-800/60 p-3 rounded-xl border border-neutral-200/60 dark:border-white/5">
-                            <div className="flex items-center gap-2">
-                                <span className="font-black text-primary-500 w-6">{item.quantity}x</span>
-                                <span className="font-medium text-neutral-800 dark:text-neutral-200">{item.product?.name || 'Item'}</span>
+                        <div key={item.id} className="customer-order-item">
+                            <div className="flex min-w-0 items-baseline gap-2">
+                                <span className="text-ui-muted shrink-0 tabular-nums">{item.quantity}×</span>
+                                <div className="min-w-0">
+                                    <span className="font-medium text-ui-text">{orderItemName(item)}</span>
+                                    <OrderOptions summary={item.option_summary} className="text-ui-muted" />
+                                </div>
                             </div>
-                            <span className="text-neutral-900 dark:text-white font-bold">{formatPrice(item.unit_price * item.quantity)}</span>
+                            <span className="text-right font-medium tabular-nums">{formatPrice((orderItemPrice(item) ?? 0) * item.quantity)}</span>
                         </div>
                     ))}
                     {(Array.isArray(order.pos_custom_items) ? order.pos_custom_items : []).map((item, idx) => (
-                        <div key={`custom-${idx}`} className="flex justify-between items-center text-xs md:text-sm text-amber-400/90 bg-amber-500/5 p-3 rounded-xl border border-amber-500/20">
-                            <div className="flex items-center gap-2">
-                                <span className="font-black text-amber-500 w-6">{item.quantity}x</span>
-                                <span className="font-medium text-amber-200/90">{item.name}</span>
+                        <div key={`custom-${idx}`} className="customer-order-item">
+                            <div className="flex min-w-0 items-baseline gap-2">
+                                <span className="text-ui-muted shrink-0 tabular-nums">{item.quantity}×</span>
+                                <span className="font-medium text-ui-text">{item.name}</span>
                             </div>
-                            <span className="text-neutral-900 dark:text-white font-bold">{formatPrice(item.price * item.quantity)}</span>
+                            <span className="text-right font-medium tabular-nums">{formatPrice(item.price * item.quantity)}</span>
                         </div>
                     ))}
                 </div>
 
                 {order.delivery_fee > 0 && (
-                    <div className="flex justify-between items-center px-3 mb-4 text-xs md:text-sm">
-                        <span className="text-neutral-500 dark:text-neutral-400">Delivery Fee</span>
-                        <span className="text-primary-400 font-bold">+{formatPrice(order.delivery_fee)}</span>
+                    <div className="flex flex-wrap justify-between gap-2 items-baseline text-sm">
+                        <span className="text-ui-muted">Delivery fee</span>
+                        <span className="text-ui-text font-semibold tabular-nums">+{formatPrice(order.delivery_fee)}</span>
                     </div>
                 )}
 
-                <div className="pt-4 border-t border-neutral-200 dark:border-white/10 flex justify-between items-center mt-2">
-                    <span className="text-neutral-500 dark:text-neutral-400 text-sm md:text-base font-medium">Total Paid</span>
-                    <span className="text-xl md:text-3xl font-black tracking-tight text-white">{formatPrice(order.total_amount)}</span>
+                <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl bg-ui-inset px-3 py-2.5">
+                    <span className="font-semibold">Order total</span>
+                    <span className="text-lg font-semibold tabular-nums">{formatPrice(order.total_amount)}</span>
                 </div>
             </div>
 
             {/* Display Review if it exists */}
             {order.has_review && order.review_details && (
-                <div className="bg-white dark:bg-neutral-900/90 border border-amber-500/30 rounded-2xl md:rounded-3xl p-4 md:p-8 bg-yellow-500/5 shadow-xl">
-                    <h3 className="text-sm md:text-lg font-bold text-yellow-500 mb-4 flex items-center gap-2">
-                        <Star size={20} className="fill-current" /> Your Feedback
-                    </h3>
-                    <div className="flex gap-1 mb-3">
+                <div className="customer-order-panel space-y-3">
+                    <h2 className="customer-order-heading">
+                        Your feedback
+                    </h2>
+                    <div role="img" aria-label={order.review_details.rating + ' out of 5 stars'} className="flex gap-1">
                         {[1, 2, 3, 4, 5].map(star => (
-                            <Star key={star} size={16} className={order.review_details.rating >= star ? 'text-yellow-400 fill-current' : 'text-slate-700'} />
+                            <ReviewStar key={star} size={16} filled={order.review_details.rating >= star} />
                         ))}
                     </div>
                     {order.review_details.comment && (
-                        <p className="text-neutral-600 dark:text-neutral-300 text-sm italic leading-relaxed">
-                            "{order.review_details.comment}"
+                        <p className="text-ui-text text-sm italic leading-relaxed">
+                            {order.review_details.comment}
                         </p>
                     )}
-                    <p className="text-[10px] text-neutral-400 dark:text-neutral-500 mt-4 font-medium uppercase tracking-wider">
+                    <p className="text-sm text-ui-muted">
                         Submitted on {new Date(order.review_details.created_at).toLocaleDateString()}
                     </p>
                 </div>
@@ -777,107 +594,93 @@ export default function OrderTracker() {
 
             {/* Review Modal */}
             <AnimatePresence>
-                {showReviewModal && !reviewSubmitted && (order.state === 'COMPLETED') && (
-                    <motion.div
+                {showReviewModal && !historyView && !order.has_review && reviewedOrderId !== order.id && order.state === 'COMPLETED' && (
+                    <Motion.div
                         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-100 dark:bg-neutral-950/80 backdrop-blur-sm"
+                        className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60"
                     >
-                        <motion.div
+                        <Motion.div
                             initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }}
-                            className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-white/10 rounded-3xl p-8 max-w-md w-full shadow-2xl relative"
+                            role="dialog" aria-modal="true" aria-labelledby="tracking-review-title"
+                            className="customer-order-panel w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto space-y-4"
                         >
-                            <h2 className="text-2xl font-bold text-neutral-900 dark:text-white mb-2 text-center">Rate Your Experience</h2>
-                            <p className="text-neutral-500 dark:text-neutral-400 text-center text-sm mb-6">How was your order from {order.store_name || `Store #${order.store}`}?</p>
-                            <div className="flex justify-center gap-2 mb-6">
-                                {[1, 2, 3, 4, 5].map(star => (
-                                    <button key={star} onClick={() => setRating(star)} className={`p-2 transition-transform hover:scale-110 ${rating >= star ? 'text-yellow-400' : 'text-slate-600'}`}>
-                                        <svg className="w-10 h-10 fill-current" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" /></svg>
-                                    </button>
-                                ))}
+                            <div>
+                                <h2 id="tracking-review-title" className="customer-order-heading">Rate your order</h2>
+                                <p className="mt-1 text-sm text-ui-muted">How was your order from {order.store_name || 'the restaurant'}?</p>
                             </div>
-                            <textarea
-                                value={comment} onChange={(e) => setComment(e.target.value)}
-                                placeholder="Leave a comment..."
-                                className="w-full bg-neutral-100 dark:bg-neutral-950 border border-neutral-200 dark:border-white/10 rounded-xl p-4 text-neutral-800 dark:text-neutral-200 focus:border-primary-500 transition-all resize-none mb-6 h-24"
-                                required
-                            ></textarea>
-                            <div className="flex gap-4">
-                                <button onClick={() => setShowReviewModal(false)} className="flex-1 py-3 text-neutral-500 dark:text-neutral-400 hover:text-white transition-colors font-medium">Dismiss</button>
-                                <button onClick={submitReview} className="flex-1 bg-primary-500 hover:bg-primary-400 text-dark-900 font-bold py-3 rounded-xl shadow-[0_0_20px_rgba(249,115,22,0.3)] transition-all transform hover:-translate-y-1">Submit Review</button>
+                            <ReviewRatingPicker value={rating} onChange={setRating} />
+                            <textarea value={comment} onChange={event => setComment(event.target.value)}
+                                placeholder="Add a comment" aria-label="Review comment" className="customer-order-input" rows={3} required />
+                            <div className="customer-review-actions">
+                                <button type="button" onClick={() => setShowReviewModal(false)} className="customer-order-button">Dismiss</button>
+                                <button type="button" onClick={submitReview} disabled={submittingReview} className="customer-order-button customer-order-button-primary">Submit review</button>
                             </div>
-                        </motion.div>
-                    </motion.div>
+                        </Motion.div>
+                    </Motion.div>
                 )}
             </AnimatePresence>
 
             {/* Preorder Reschedule Modal */}
             <AnimatePresence>
-                {showRescheduleModal && (
-                    <div className="fixed inset-0 bg-neutral-100 dark:bg-neutral-950/80 backdrop-blur-md z-[100] flex items-center justify-center p-4">
-                        <motion.div 
+                {rescheduleMinimum && (
+                    <div className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4">
+                        <Motion.div
                             initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }}
-                            className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-white/10 w-full max-w-md rounded-3xl p-6 shadow-2xl relative text-left"
+                            role="dialog" aria-modal="true" aria-labelledby="tracking-reschedule-title"
+                            className="customer-order-panel w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto space-y-4"
                         >
-                            <button onClick={() => setShowRescheduleModal(false)} className="absolute top-4 right-4 p-2 hover:bg-white/5 rounded-full text-neutral-500 dark:text-neutral-400 hover:text-white transition-colors"><X size={20} /></button>
-                            
-                            <h3 className="text-xl font-black text-white uppercase tracking-tight mb-6">Reschedule Preorder</h3>
-
-                            <div className="bg-primary-500/10 border border-primary-500/20 p-4 rounded-2xl mb-6">
-                                <p className="text-[10px] text-primary-400 font-black uppercase tracking-wider mb-1">Current Expected Time</p>
-                                <p className="text-sm font-bold text-neutral-900 dark:text-white">{new Date(order.scheduled_time).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
+                            <div className="flex items-start justify-between gap-2">
+                                <h2 id="tracking-reschedule-title" className="customer-order-heading">Reschedule preorder</h2>
+                                <button type="button" aria-label="Close reschedule request" onClick={() => setRescheduleMinimum('')}
+                                    className="customer-order-button customer-order-button-quiet size-11 !p-0">
+                                    <X size={19} aria-hidden="true" />
+                                </button>
                             </div>
+                            <dl>
+                                <dt className="text-sm text-ui-muted">Current scheduled time</dt>
+                                <dd className="mt-1 text-sm font-medium">{new Date(order.scheduled_time).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</dd>
+                            </dl>
 
                             <form onSubmit={(e) => {
                                 e.preventDefault();
-                                const newTime = e.target.new_time.value;
+                                const newTime = new FormData(e.currentTarget).get('new_time');
                                 if (!newTime) return toast.error("Please pick a new schedule time.");
 
                                 const tid = toast.loading("Submitting reschedule request...");
                                 apiClient.post(`/orders/${order.id}/request_reschedule/`, {
                                     scheduled_time: newTime
-                                }).then(res => {
+                                }).then(() => {
                                     toast.success("Reschedule request submitted successfully! Pending vendor approval.", { id: tid });
-                                    setShowRescheduleModal(false);
+                                    setRescheduleMinimum('');
                                     fetchOrder();
                                 }).catch(err => {
                                     const msg = err.response?.data?.error || "Rescheduling failed.";
                                     toast.error(msg, { id: tid });
                                 });
-                            }} className="space-y-6">
+                            }} className="space-y-4">
                                 <div>
-                                    <label className="block text-xs text-neutral-500 dark:text-neutral-400 font-bold uppercase mb-2">New Expected Time</label>
-                                    <input 
+                                    <label htmlFor="order-new-time" className="block text-sm text-ui-text font-semibold mb-2">New scheduled time</label>
+                                    <input
                                         type="datetime-local"
                                         name="new_time"
+                                        id="order-new-time"
                                         required
-                                        className="w-full bg-neutral-100 dark:bg-neutral-950 border border-neutral-200 dark:border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary-500 text-sm font-medium"
-                                        style={{ colorScheme: 'dark' }}
-                                        min={new Date().toISOString().slice(0, 16)}
+                                        className="customer-order-input"
+                                        min={rescheduleMinimum}
                                     />
                                 </div>
 
-                                <div className="p-4 bg-primary-500/5 border border-primary-500/10 rounded-2xl flex gap-3">
-                                    <AlertCircle className="text-primary-400 shrink-0" size={18} />
-                                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-relaxed">
-                                        Your request is sent to the restaurant for review. We validate that the kitchen has enough time to prepare your food before confirming.
-                                    </p>
-                                </div>
+                                <p className="text-sm text-ui-muted">The restaurant will review your request.</p>
 
-                                <div className="flex gap-3 pt-2">
-                                    <button type="button" onClick={() => setShowRescheduleModal(false)} className="flex-1 py-3 rounded-xl bg-dark-800 font-bold hover:bg-dark-700 text-sm transition-colors text-white">Cancel</button>
-                                    <button 
-                                        type="submit" 
-                                        className="flex-1 py-3 rounded-xl bg-primary-500 text-dark-950 font-black hover:bg-primary-400 text-sm uppercase tracking-wider shadow-lg shadow-primary-500/20 transition-all cursor-pointer"
-                                    >
-                                        Request Change
-                                    </button>
+                                <div className="flex flex-wrap justify-end gap-2">
+                                    <button type="button" onClick={() => setRescheduleMinimum('')} className="customer-order-button">Cancel</button>
+                                    <button type="submit" className="customer-order-button customer-order-button-primary">Request change</button>
                                 </div>
                             </form>
-                        </motion.div>
+                        </Motion.div>
                     </div>
                 )}
             </AnimatePresence>
-            </div>
-        </>
+        </div>
     );
 }

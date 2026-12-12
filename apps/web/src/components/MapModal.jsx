@@ -1,27 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { X, Navigation, Store, MapPin } from 'lucide-react';
 
-export default function MapModal({
-    isOpen,
-    onClose,
-    userLocation,
-    stores = [],
-    onSelectStore
-}) {
-    const mapContainerRef = useRef(null);
-    const mapRef = useRef(null);
-    const [leafletLoaded, setLeafletLoaded] = useState(false);
-    
-    // 1. Inject Leaflet CDN Assets on Mount
-    useEffect(() => {
-        if (!isOpen) return;
+let leafletRequest;
 
-        // Check if already loaded
-        if (window.L) {
-            setLeafletLoaded(true);
-            return;
-        }
+function loadLeaflet() {
+    if (window.L) return Promise.resolve();
+    if (leafletRequest) return leafletRequest;
 
+    leafletRequest = new Promise((resolve, reject) => {
         // Inject stylesheet
         const link = document.createElement('link');
         link.rel = 'stylesheet';
@@ -35,15 +21,47 @@ export default function MapModal({
         script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
         script.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
         script.crossOrigin = '';
-        script.onload = () => {
-            setLeafletLoaded(true);
+        script.onload = resolve;
+        script.onerror = () => {
+            script.remove();
+            link.remove();
+            reject(new Error("Leaflet script failed to load"));
         };
         document.body.appendChild(script);
+    }).catch(error => {
+        leafletRequest = undefined;
+        throw error;
+    });
+    return leafletRequest;
+}
 
-        return () => {
-            // Keep style/script to avoid refetching on subsequent opens
-        };
-    }, [isOpen]);
+export default function MapModal({
+    isOpen,
+    onClose,
+    userLocation,
+    stores = [],
+    onSelectStore
+}) {
+    const mapContainerRef = useRef(null);
+    const mapRef = useRef(null);
+    const [leafletLoaded, setLeafletLoaded] = useState(() => Boolean(window.L));
+    const selectStore = useEffectEvent(store => {
+        onSelectStore(store);
+        onClose();
+    });
+
+    useEffect(() => {
+        if (!isOpen || leafletLoaded) return;
+
+        let active = true;
+        loadLeaflet().then(() => {
+            if (active) setLeafletLoaded(true);
+        }).catch(error => {
+            if (active) console.error("Could not load Leaflet:", error);
+        });
+
+        return () => { active = false; };
+    }, [isOpen, leafletLoaded]);
 
     // 2. Initialize Leaflet Map
     useEffect(() => {
@@ -125,8 +143,7 @@ export default function MapModal({
 
                 // Wire up view menu click
                 popupContent.querySelector('.select-store-btn').addEventListener('click', () => {
-                    onSelectStore(store);
-                    onClose();
+                    selectStore(store);
                 });
 
                 L.marker([parseFloat(store.latitude), parseFloat(store.longitude)], { icon: storeIcon })

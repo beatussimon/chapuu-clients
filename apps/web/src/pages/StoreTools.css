@@ -1,0 +1,44 @@
+.store-tools{width:min(100%,68rem);padding:1.25rem clamp(1rem,3vw,2rem) 8rem;margin:auto;color:var(--ui-text);overflow-wrap:anywhere}
+.store-tools :is(section,article,form,details){display:grid;align-content:start;gap:1rem;margin-top:1.25rem}
+.store-tools article,.store-tools details{background:var(--ui-panel);border-radius:1.3rem;padding:clamp(.9rem,2vw,1.5rem)}
+.store-tools summary,.store-tools h2{font-weight:700;font-size:1.125rem}
+.store-tools summary{cursor:pointer}
+.store-tools :is(input:not([type=checkbox]),textarea,select){display:block;min-width:0;max-width:100%;padding:.7rem .9rem;border-radius:9999px;background:var(--ui-inset);color:inherit}
+.store-tools :is(input:not([type=checkbox]),textarea){width:100%;margin-top:.35rem}
+.store-tools label{min-width:0;font-weight:550}
+.store-tools input[type=checkbox]{accent-color:#059669;width:1.15rem;height:1.15rem;vertical-align:middle;margin-right:.5rem}
+.store-tools :is(button,.action){display:inline-flex;justify-content:center;align-items:center;border-radius:999px;min-height:44px;padding:.6rem 1.1rem;font-size:.94rem;font-weight:650;background:var(--ui-inset);cursor:pointer}
+.store-tools :is(button[type=submit],button.primary,.action,[aria-pressed=true]){background:var(--ui-primary);color:var(--ui-on-primary)}
+.store-tools button:disabled{opacity:.55;cursor:default}
+.store-tools button:hover{filter:brightness(.92)}
+.store-tools .row{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem}
+.store-tools .columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:1rem}
+.store-tools small{display:block;color:var(--ui-muted);font-size:.9rem;font-weight:400}
+.store-tools .primary{justify-self:start}
+
+.store-tools .tickets{grid-template-columns:repeat(auto-fill,minmax(min(100%,26rem),1fr));align-items:start}
+.store-tools .tickets article,.store-tools article form{margin-top:0;gap:.75rem}
+.store-tools article .row:empty{display:none}
+.store-tools .seat-settings details{padding:.9rem 1.1rem}
+.store-tools details:not([open]){display:block}
+.store-tools .seat-settings summary{font-size:1rem}
+@media(min-width:850px){
+    .seat-settings{display:grid;grid-template-columns:2fr 1fr;gap:.75rem}
+    .seat-settings details[open]{grid-column:1/-1}
+}
+
+.store-tools article,.store-tools button,.store-tools input{scroll-margin-block:6rem calc(6rem + var(--app-bottom-nav-height,0px) + var(--inbox-space,0px))}
+@media(max-width:640px){
+    .store-tools{padding:.5rem 0 calc(5rem + var(--inbox-space,0px))}
+    .store-tools header select{width:100%}
+    .store-tools .seat-settings details{margin-top:.75rem}
+}
+
+.booking-form form,.booking-form section{min-width:0;grid-template-columns:minmax(0,1fr)}
+.booking-form select{width:100%;margin-top:.35rem}
+.booking-form input,.booking-form select{min-height:48px;font-size:1rem;box-sizing:border-box}
+.booking-form input[type=datetime-local]{appearance:none;white-space:normal}
+.booking-form p{line-height:1.5}
+.booking-form form>h2:first-child{margin-bottom:-.65rem}
+.booking-form form>h2:not(:first-child){margin-top:.5rem;margin-bottom:-.5rem}
+.booking-form button[type=submit]{margin-top:.5rem;min-height:48px}

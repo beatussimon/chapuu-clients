@@ -1,0 +1,143 @@
+.record-table-container {
+    min-width: 0;
+    container-type: inline-size;
+}
+
+.record-table {
+    width: 100%;
+    font-size: .875rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.record-table :is(th, td) {
+    padding-inline: .75rem;
+}
+
+.record-table tbody > tr + tr {
+    border-block-start: 1px solid var(--ui-border);
+}
+
+.record-table-label,
+.record-table-mobile {
+    display: none;
+}
+
+.record-table-badge {
+    display: inline-block;
+    max-width: 100%;
+}
+
+.record-table-badge svg {
+    display: inline;
+    vertical-align: -.05em;
+}
+
+.record-table :is(button, select, summary) {
+    min-height: 2.75rem;
+    max-width: 100%;
+}
+
+.record-table summary {
+    align-content: center;
+    color: var(--ui-text);
+    cursor: pointer;
+}
+
+.record-table summary:focus-visible {
+    outline: 2px solid var(--ui-focus);
+    outline-offset: 2px;
+}
+
+.record-table dl div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .15rem .6rem;
+}
+
+.record-table dl dt {
+    flex: 0 0 min(8rem, 100%);
+    color: var(--ui-muted);
+}
+
+.record-table dl dd {
+    flex: 1 1 7rem;
+    min-width: 0;
+}
+
+.record-table .record-table-empty {
+    text-align: center;
+    padding-block: 2rem;
+}
+
+@container (max-width: 43em) {
+    .record-table,
+    .record-table :is(tbody, tr, .record-table-label) {
+        display: block;
+    }
+
+    .record-table :is(thead, .record-table-desktop) {
+        display: none;
+    }
+
+    .record-table tbody tr {
+        padding-block: .8rem;
+    }
+
+    .record-table-container-applications tbody tr {
+        padding-inline: .8rem;
+    }
+
+    .record-table tbody td:not(.record-table-desktop) {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        column-gap: .6rem;
+        padding: .3rem 0;
+        text-align: start;
+    }
+
+    .record-table tbody :is(td.record-table-empty, td.record-table-action, td.record-table-mobile) {
+        display: block;
+    }
+
+    .record-table tbody td.record-table-empty {
+        text-align: center;
+        padding-block: 2rem;
+    }
+
+    .record-table-label {
+        flex: 0 0 min(8rem, 100%);
+        color: var(--ui-muted);
+        font-weight: 500;
+    }
+
+    .record-table-value {
+        flex: 1 1 7rem;
+        min-width: 0;
+    }
+
+    .record-table-value > .flex.justify-center {
+        justify-content: flex-start;
+    }
+}
+
+@container (min-width: 43.001em) {
+    .record-table-scroll {
+        max-height: 24rem;
+        overflow: auto;
+        overscroll-behavior: contain;
+    }
+
+    .record-table-scroll thead {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+    }
+}
+
+@container (max-width: 43em) {
+    .record-table-container-roles .record-table-value > :is(select, div) {
+        max-width: 100%;
+    }
+}

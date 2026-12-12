@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { lineKey, unitPrice, optionText } from '../utils/productOptions';
+import ProductDetailsModal from '../components/ProductDetailsModal';
 import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../store/useStore';
 import { useCurrency } from '../utils/useCurrency';
@@ -10,6 +13,7 @@ export default function GlobalCart() {
     const navigate = useNavigate();
     const { formatPrice } = useCurrency();
 
+    const [editing, setEditing] = useState(null);
     const safeCart = Array.isArray(cart) ? cart : [];
 
     // Group items by store
@@ -23,7 +27,7 @@ export default function GlobalCart() {
             };
         }
         acc[storeId].items.push(item);
-        acc[storeId].total += item.product.price * item.quantity;
+        acc[storeId].total += unitPrice(item) * item.quantity;
         return acc;
     }, {});
 
@@ -34,27 +38,27 @@ export default function GlobalCart() {
     };
 
     return (
-        <div className="w-full max-w-3xl mx-auto py-8 text-white min-h-[60vh]">
+        <div className="w-full max-w-3xl mx-auto py-2 text-ui-text min-h-[60vh]">
             <div className="flex items-center gap-4 mb-8">
                 <button
-                    onClick={() => navigate(-1)}
-                    className="p-2 bg-white/5 hover:bg-white/10 rounded-xl transition-colors text-slate-400 hover:text-white"
+                    aria-label="Go back" onClick={() => navigate(-1)}
+                    className="grid size-11 shrink-0 place-items-center hover:bg-ui-inset rounded-full transition-colors text-ui-muted hover:text-ui-text"
                 >
                     <ArrowLeft size={20} />
                 </button>
                 <div>
-                    <h1 className="text-3xl font-bold">Global Cart</h1>
-                    <p className="text-slate-400 text-sm mt-1">Review your unpurchased items</p>
+                    <h1 className="text-2xl sm:text-3xl font-semibold">Your cart</h1>
+                    <p className="text-ui-muted text-sm mt-1">Checkout is separate for each store.</p>
                 </div>
             </div>
 
             {safeCart.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-16">
-                    <ShoppingCart size={64} className="text-slate-600 mb-6" />
-                    <h2 className="text-2xl font-bold mb-2">Your Cart is Empty</h2>
-                    <p className="text-slate-400 mb-6">Looks like you haven't added anything yet.</p>
-                    <button onClick={() => navigate('/stores')} className="bg-primary-500 text-dark-950 font-bold px-6 py-3 rounded-xl transition-transform hover:-translate-y-1">
-                        Browse Stores
+                <div className="flex flex-col items-center justify-center text-center py-16">
+                    <ShoppingCart size={64} className="text-ui-muted mb-6" />
+                    <h2 className="text-2xl font-bold mb-2">Your cart is empty</h2>
+                    <p className="text-ui-muted mb-6">Looks like you haven't added anything yet.</p>
+                    <button onClick={() => navigate('/?view=places')} className="bg-ui-primary text-ui-on-primary font-bold px-6 py-3 rounded-full transition-transform hover:-translate-y-1">
+                        Browse stores
                     </button>
                 </div>
             ) : (
@@ -62,48 +66,46 @@ export default function GlobalCart() {
                     {Object.values(groupedCart).map((group) => {
                         const store = group.store;
                         const hasStore = !!store;
+                        const count = group.items.reduce((sum, item) => sum + item.quantity, 0);
 
                         return (
-                            <div key={store?.id || 'unknown'} className="glass-dark border border-white/10 rounded-3xl p-6 shadow-xl relative overflow-hidden">
+                            <div key={store?.id || 'unknown'} className="bg-ui-panel rounded-2xl p-4 sm:p-6 relative overflow-hidden">
                                 {store?.image_url && (
                                     <div className="absolute inset-0 -z-10 opacity-[0.03] pointer-events-none">
                                         <OptimizedImage src={store.image_url} alt="" className="w-full h-full object-cover" eager />
                                     </div>
                                 )}
                                 
-                                <div className="flex items-center justify-between mb-4 pb-4 border-b border-white/5">
+                                <div className="flex items-center justify-between mb-4 pb-4 border-b border-ui-border">
                                     <div className="flex items-center gap-3">
                                         {store?.image_url ? (
                                             <OptimizedImage src={store.image_url} alt={store.name} className="w-10 h-10 rounded-xl object-cover" />
                                         ) : (
-                                            <div className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center">
-                                                <Store size={20} className="text-slate-400" />
+                                            <div className="w-10 h-10 rounded-xl bg-ui-inset flex items-center justify-center">
+                                                <Store size={20} className="text-ui-muted" />
                                             </div>
                                         )}
                                         <div>
-                                            <h3 className="text-lg font-bold text-white">{hasStore ? store.name : 'Unknown Store'}</h3>
-                                            <p className="text-xs text-slate-400">{group.items.length} item{group.items.length > 1 ? 's' : ''}</p>
+                                            <h3 className="text-lg font-bold text-ui-text">{hasStore ? store.name : 'Unknown Store'}</h3>
+                                            <p className="text-sm text-ui-muted">{count} item{count > 1 ? 's' : ''}</p>
                                         </div>
                                     </div>
                                 </div>
 
                                 <div className="space-y-4 mb-6">
                                     {group.items.map((item) => (
-                                        <div key={item.product.id} className="flex justify-between items-center bg-dark-900/50 p-3 rounded-2xl border border-white/5">
-                                            <div className="flex items-center gap-3">
-                                                <div className="bg-white/5 px-3 py-1.5 rounded-lg text-sm font-bold text-white">
-                                                    {item.quantity}x
-                                                </div>
-                                                <div>
-                                                    <p className="font-medium text-slate-200 line-clamp-1">{item.product.name}</p>
-                                                    <p className="text-xs text-slate-500">{formatPrice(item.product.price)} each</p>
-                                                </div>
+                                        <div key={lineKey(item)} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 py-2">
+                                            <div className="min-w-0 break-words">
+                                                <p className="font-semibold text-ui-text">{item.quantity} × {item.product.name}</p>
+                                                {optionText(item) && <p className="mt-1 text-sm text-ui-muted">{optionText(item)}</p>}
+                                                {item.quantity > 1 && <p className="mt-1 text-sm text-ui-muted">{formatPrice(unitPrice(item))} each</p>}
                                             </div>
-                                            <div className="flex items-center gap-4">
-                                                <span className="text-primary-400 font-bold">{formatPrice(item.product.price * item.quantity)}</span>
+                                            <span className="font-bold text-ui-text tabular-nums">{formatPrice(unitPrice(item) * item.quantity)}</span>
+                                            <div className="col-span-2 flex items-center justify-between">
+                                                <button className="min-h-11 text-sm font-semibold text-ui-text underline underline-offset-4" onClick={() => setEditing(item)}>Edit item</button>
                                                 <button
-                                                    onClick={() => removeFromCart(item.product.id)}
-                                                    className="p-2 text-red-400/70 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors"
+                                                    aria-label={`Remove ${item.product.name}`} onClick={() => removeFromCart(lineKey(item))}
+                                                    className="grid size-11 place-items-center text-ui-error-text hover:text-ui-error-text hover:bg-red-400/10 rounded-full transition-colors"
                                                 >
                                                     <Trash2 size={16} />
                                                 </button>
@@ -112,17 +114,17 @@ export default function GlobalCart() {
                                     ))}
                                 </div>
 
-                                <div className="flex flex-col sm:flex-row items-center justify-between pt-4 border-t border-white/10 gap-4">
+                                <div className="flex flex-col sm:flex-row items-center justify-between pt-4 gap-4">
                                     <div className="flex items-center gap-2">
-                                        <span className="text-slate-400">Store Subtotal:</span>
-                                        <span className="text-xl font-bold text-white">{formatPrice(group.total)}</span>
+                                        <span className="text-ui-muted">Subtotal</span>
+                                        <span className="text-xl font-bold text-ui-text">{formatPrice(group.total)}</span>
                                     </div>
                                     <button
                                         onClick={() => handleCheckoutStore(store)}
                                         disabled={!hasStore}
-                                        className="w-full sm:w-auto bg-primary-500 hover:bg-primary-400 text-dark-950 font-bold py-3 px-6 rounded-xl flex items-center justify-center gap-2 transition-all hover:shadow-lg hover:shadow-primary-500/20 disabled:opacity-50"
+                                        className="w-full sm:w-auto bg-ui-primary hover:opacity-90 text-ui-on-primary font-bold py-3 px-6 rounded-full flex items-center justify-center gap-2 transition-all hover:opacity-90 disabled:opacity-50"
                                     >
-                                        Checkout this Store <ArrowRight size={18} />
+                                        Checkout <ArrowRight size={18} />
                                     </button>
                                 </div>
                             </div>
@@ -130,6 +132,8 @@ export default function GlobalCart() {
                     })}
                 </div>
             )}
+            {editing && <ProductDetailsModal product={editing.product} store={editing.store}
+                refresh initialItem={editing} onClose={() => setEditing(null)} formatPrice={formatPrice} />}
         </div>
     );
 }

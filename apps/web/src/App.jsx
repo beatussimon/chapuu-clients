@@ -1,12 +1,21 @@
+import { workspaceLinks } from './components/workspaceLinks';
+import { useBillingLive } from './hooks/useBillingLive';
+import SellerBilling from './components/SellerBilling';
+import NotificationCenter from './components/NotificationCenter';
+import MobileCart from './components/MobileCart';
+import BrandMark from './components/BrandMark';
+import ProductPage from './pages/ProductPage';
+import DesktopCart from './components/DesktopCart';
+import CollectionPage from './pages/CollectionPage';
+import { searchLink } from './utils/discovery';
 import { useLocation as useGeoLocation } from './hooks/useLocation';
-import { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef, useLayoutEffect, lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Link, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { useAppStore } from './store/useStore';
 
 // Static imports for common/lightweight pages (always needed)
-import Login from './pages/Login';
+import Login, { SignedOut } from './pages/Login';
 import Signup from './pages/Signup';
-import StoreSelection from './pages/StoreSelection';
 import Checkout from './pages/Checkout';
 import GlobalCart from './pages/GlobalCart';
 import OrderConfirmation from './pages/OrderConfirmation';
@@ -29,6 +38,7 @@ const DeliveryDashboard = lazy(() => import('./pages/staff/DeliveryDashboard'));
 const InventoryDashboard = lazy(() => import('./pages/InventoryDashboard'));
 const ReservationManager = lazy(() => import('./pages/ReservationManager'));
 const TableQRCodes = lazy(() => import('./pages/TableQRCodes'));
+const TVSettings = lazy(() => import('./pages/TVSettings'));
 const PublicDisplay = lazy(() => import('./pages/PublicDisplay'));
 const CustomerProfile = lazy(() => import('./pages/CustomerProfile'));
 const PointOfSale = lazy(() => import('./pages/seller/PointOfSale'));
@@ -37,27 +47,44 @@ const StoreBrandingPrint = lazy(() => import('./pages/admin/StoreBrandingPrint')
 const PrintReceipt = lazy(() => import('./pages/seller/PrintReceipt'));
 const StaffPortal = lazy(() => import('./pages/StaffPortal'));
 
-import { Utensils, LayoutDashboard, LogOut, ShoppingBag, TerminalSquare, QrCode, Calendar, Package, Shield, Store, Menu, X, Navigation, Tv, BarChart3, Compass, UtensilsCrossed, HelpCircle, ListOrdered, ShoppingCart, TrendingUp, LayoutGrid, User, ChevronDown, ClipboardList, Sparkles, Moon, Flame, MapPin, Search, Mic, Sun } from 'lucide-react';
+import { ArrowLeft, SlidersHorizontal, Heart, CircleHelp, FileText, Utensils, LogOut, ShoppingBag, TerminalSquare, Package, Shield, X, Navigation, BarChart3, Compass, ShoppingCart, LayoutGrid, User, ChevronDown, ClipboardList, Search, Sun, Moon } from 'lucide-react';
 import { Toaster } from 'react-hot-toast';
 import apiClient, { setStoreResetFn } from './api/client';
 import { LocationModal } from './components/LocationModal';
+import { resolveMediaUrl } from './utils/imageUtils';
 import { ProfileDropdown } from './components/ProfileDropdown';
+import { useTheme } from './hooks/useTheme';
+
+function LegacyStoresRedirect() {
+  const { search, hash } = useLocation();
+  const params = new URLSearchParams(search);
+  const type = params.get('type');
+  const defaultView = new Map([['RESTAURANT', 'restaurants'], ['SHOP', 'shops'], ['SAVED', 'favorites']]).get(type);
+  params.delete('type');
+  if (!params.has('view')) params.set('view', defaultView || 'places');
+  return <Navigate to={{ pathname: '/', search: '?' + params.toString(), hash }} replace />;
+}
 
 function ProtectedRoute({ children, role }) {
   const userRole = useAppStore(state => state.userRole);
   const location = useLocation();
+  // A sign-out can clear the store before the router finishes leaving a protected page.
+  const signedOut = useAppStore(state => state.signedOut);
+  if (!userRole && signedOut && location.key === signedOut) return <Navigate to="/signed-out" replace />;
   if (!userRole) return <Navigate to="/login" state={{ from: location }} replace />;
-  if (role && userRole !== role && userRole !== 'ADMIN' && userRole !== 'SUPERUSER') {
-    return <div className="p-8 text-center text-red-400">Access Denied</div>;
+  if (role && userRole !== role && !(role === 'ADMIN' && userRole === 'SUPERUSER')) {
+    return <div className="p-8 text-center text-ui-error-text" role="alert">Access Denied</div>;
   }
   return children;
 }
 
 const getBottomNavPaths = (role) => {
   if (role === 'CUSTOMER') {
-    return ['/', '/stores?type=RESTAURANT', '/cart', '/orders', '/reserve'];
+    return ['/', '/?view=restaurants', '/cart', '/orders', '/reserve'];
   }
-  if (['SELLER', 'ADMIN', 'SUPERUSER', 'CHEF'].includes(role)) {
+  if (['ADMIN', 'SUPERUSER'].includes(role)) return ['/admin'];
+  if (role === 'CHEF') return ['/seller'];
+  if (role === 'SELLER') {
     return ['/seller', '/seller/menu', '/seller/analytics', '/seller/inventory'];
   }
   if (role === 'ACCOUNTANT') {
@@ -67,140 +94,88 @@ const getBottomNavPaths = (role) => {
     return ['/seller', '/delivery'];
   }
   if (role === 'CHAPUUSTAFF') {
-    return ['/', '/staff-portal'];
+    return ['/staff-portal'];
   }
   return [];
 };
 
-const getDrawerLinks = (userRole, storeId) => {
-  const links = [];
-  if (!userRole) return links;
+const getDrawerLinks = (role, storeId) => workspaceLinks(role, storeId)
+  .filter(link => !getBottomNavPaths(role).includes(link.path))
+  .map(link => ({ path:link.path, label:link.label, icon: <link.Icon size={20} /> }));
 
-  // Admin / Superuser exclusive
-  if (['ADMIN', 'SUPERUSER'].includes(userRole)) {
-    links.push({
-      path: '/admin',
-      label: 'Platform Admin',
-      icon: <Shield className="text-purple-400" size={20} />,
-      description: 'Global system overview & settings'
-    });
-  }
+function ThemeToggle({ appearance, choosePreference }) {
+  const target = appearance === 'dark' ? 'light' : 'dark';
+  const Icon = target === 'light' ? Sun : Moon;
+  const label = target === 'light' ? 'Switch to light mode' : 'Switch to dark mode';
 
-  // Seller / Admin / Superuser
-  if (['SELLER', 'ADMIN', 'SUPERUSER'].includes(userRole)) {
-    links.push(
-      {
-        path: '/seller',
-        label: 'Seller Dashboard',
-        icon: <TerminalSquare className="text-amber-500" size={20} />,
-        description: 'Live order feeds & queue metrics'
-      },
-      {
-        path: '/seller/reservations',
-        label: 'Host / Reservations',
-        icon: <Calendar className="text-emerald-500" size={20} />,
-        description: 'Floor plans & seated guest sheets'
-      },
-      {
-        path: '/seller/menu',
-        label: 'Menu Builder',
-        icon: <Utensils className="text-amber-500" size={20} />,
-        description: 'Manage products, prices & categories'
-      },
-      {
-        path: '/seller/inventory',
-        label: 'Stock / Inventory',
-        icon: <Package className="text-blue-500" size={20} />,
-        description: 'Inventory levels & stock adjustments'
-      },
-      {
-        path: '/seller/analytics',
-        label: 'Analytics',
-        icon: <BarChart3 className="text-rose-500" size={20} />,
-        description: 'Platform revenue & daily trends'
-      },
-      {
-        path: '/seller/qrcodes',
-        label: 'Table QR Codes',
-        icon: <QrCode className="text-indigo-500" size={20} />,
-        description: 'Generate scan-to-order codes'
-      },
-      {
-        path: `/tv/${storeId || 1}`,
-        label: 'Public TV Display',
-        icon: <Tv className="text-teal-500" size={20} />,
-        description: 'Real-time kitchen order board'
-      }
-    );
-  } else {
-    // Specialized staff roles
-    if (userRole === 'CHEF') {
-      links.push(
-        {
-          path: '/seller',
-          label: 'Kitchen Dashboard',
-          icon: <TerminalSquare className="text-amber-500" size={20} />,
-          description: 'Live kitchen orders & prep queue'
-        },
-        {
-          path: `/tv/${storeId || 1}`,
-          label: 'TV Display',
-          icon: <Tv className="text-teal-500" size={20} />,
-          description: 'Public kitchen order board'
-        }
-      );
-    }
-    if (userRole === 'ACCOUNTANT') {
-      links.push({
-        path: '/seller',
-        label: 'Accounting Center',
-        icon: <TerminalSquare className="text-emerald-500" size={20} />,
-        description: 'Payment verification & invoices'
-      });
-    }
-    if (userRole === 'DELIVERY') {
-      links.push(
-        {
-          path: '/seller',
-          label: 'Driver Dashboard',
-          icon: <TerminalSquare className="text-blue-500" size={20} />,
-          description: 'Dispatch feeds & order queue'
-        },
-        {
-          path: '/delivery',
-          label: 'Driver Dispatch',
-          icon: <Navigation className="text-indigo-500" size={20} />,
-          description: 'Fulfillment & active deliveries'
-        }
-      );
-    }
-  }
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={() => choosePreference(target)}
+      className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg text-ui-muted hover:bg-ui-inset hover:text-ui-text"
+    >
+      <Icon size={18} aria-hidden="true" />
+    </button>
+  );
+}
 
-  const bottomNavPaths = getBottomNavPaths(userRole);
-  return links.filter(link => !bottomNavPaths.includes(link.path));
-};
+function useNavigationHeight(property, visible = true) {
+  const navRef = useRef(null);
 
-function TopNavigation({ storeId, theme, toggleTheme }) {
-  const { location: geoLoc, radius: geoRadius, hasLocation } = useGeoLocation();
-  const { cart = [], token } = useAppStore();
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!visible || !nav) return;
+
+    const root = document.documentElement;
+    const update = () => root.style.setProperty(property, `${nav.getBoundingClientRect().height}px`);
+    const observer = new ResizeObserver(update);
+    update();
+    observer.observe(nav);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty(property);
+    };
+  }, [property, visible]);
+
+  return navRef;
+}
+
+function StoreBack() {
+  const location = useLocation();
   const navigate = useNavigate();
+  if (location.pathname !== '/menu') return null;
+  return <button type="button" aria-label="Back to stores"
+    className="-ml-2 grid size-11 shrink-0 place-items-center rounded-full hover:bg-ui-inset"
+    onClick={() => location.state?.fromDiscovery ? navigate(-1) : navigate('/')}>
+    <ArrowLeft size={20} />
+  </button>;
+}
+
+function TopNavigation({ storeId, storeName, setBellHost, themeSettings, onChooseLocation, setSearchHost }) {
+  const { location: geoLoc, radius: geoRadius, hasLocation } = useGeoLocation();
+  const { cart = [], token, userRole } = useAppStore();
   const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
+  const initialQuery = new URLSearchParams(location.search).get('q') || '';
 
-  const isLight = theme === 'light';
+  const searching = location.pathname === '/search';
+  const searchSlot = useRef(null);
+  useLayoutEffect(() => {
+    if (!searching) return;
+    const desktop = window.matchMedia('(min-width: 64rem)');
+    const syncHost = () => setSearchHost(desktop.matches ? searchSlot.current : null);
+    syncHost();
+    desktop.addEventListener('change', syncHost);
+    return () => {
+      desktop.removeEventListener('change', syncHost);
+      setSearchHost(null);
+    };
+  }, [searching, setSearchHost]);
 
-  // Sync search input with URL query param 'q'
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const q = params.get('q');
-    if (q) {
-      setSearchQuery(q);
-    } else if (location.pathname === '/' && !params.get('q')) {
-      setSearchQuery('');
-    }
-  }, [location.search, location.pathname]);
+  const showNavigation = !location.pathname.startsWith('/tv') || scrolled;
+  const navRef = useNavigationHeight('--app-top-nav-height', showNavigation);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -212,349 +187,375 @@ function TopNavigation({ storeId, theme, toggleTheme }) {
     }
   }, []);
 
-  const isTvMode = location.pathname.startsWith('/tv');
-  if (isTvMode && !scrolled) return null;
+  if (!showNavigation) return null;
+
+  if (userRole === 'SELLER') return (
+    <nav ref={navRef} aria-label="Header" className="app-navigation sticky top-0 z-50 flex items-center justify-between gap-3 bg-ui-canvas px-4 py-2 text-ui-text sm:px-8">
+      <Link to="/seller" className="inline-flex min-h-11 items-center gap-2 font-black tracking-wider"><BrandMark />CHAPUU</Link>
+      <div className="flex items-center gap-4">
+        <div ref={setBellHost} className="hidden lg:flex" />
+        <div className="hidden lg:block"><ProfileDropdown storeId={storeId} storeName={storeName} themeControl={<ThemeToggle {...themeSettings} />} /></div>
+        <span className="max-w-[42vw] truncate text-sm font-semibold lg:hidden">{storeName}</span>
+      </div>
+    </nav>
+  );
 
   const cartItemsCount = (cart || []).reduce((sum, item) => sum + (item.quantity || 1), 0);
 
-  const handleSearchSubmit = (e) => {
-    if (e.key === 'Enter') {
-      if (searchQuery.trim()) {
-        navigate(`/?q=${encodeURIComponent(searchQuery.trim())}`);
-      } else {
-        navigate('/');
-      }
-    }
-  };
-
   return (
     <>
-      <nav className={`sticky top-0 z-50 transition-all duration-200 border-b ${
-        isLight 
-          ? 'bg-white/95 border-neutral-200/80 text-neutral-900 shadow-xs' 
-          : 'bg-neutral-950/95 border-neutral-800 text-white'
-      } backdrop-blur-md h-16 sm:h-18 px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4 overflow-hidden`}>
-        
-        {/* 1. Left: Brand Logo & Dynamic Location Pill */}
-        <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1 sm:flex-initial">
-          <Link to="/" className="flex items-center gap-1.5 sm:gap-2.5 cursor-pointer group shrink-0">
-            <img src="/logo.png" alt="Chapuu Logo" className="h-7 sm:h-8 md:h-9 object-contain group-hover:scale-105 transition-transform" />
-            <span className="text-base sm:text-lg md:text-xl font-black tracking-wider uppercase text-neutral-900 dark:text-white">CHAPUU</span>
-          </Link>
+      <nav
+        ref={navRef}
+        aria-label="Header"
+        className="app-navigation sticky top-0 z-50 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 bg-ui-canvas px-3 py-2 text-ui-text backdrop-blur-md sm:px-6 md:flex md:h-18 md:justify-between md:gap-4 md:py-0 lg:px-8"
+      >
+        {/* 1. Left: Brand Logo & Location Dropdown */}
+        <div className="contents md:flex md:min-w-0 md:flex-1 md:items-center md:justify-between md:gap-4 lg:flex-none lg:justify-start">
+          <div className="col-start-1 row-start-1 flex items-center gap-1">
+            <StoreBack />
+            <Link to="/" className="group flex shrink-0 cursor-pointer items-center gap-1.5 sm:gap-2.5">
+              <img src="/logo.png" alt="" className="block h-7 w-auto object-contain brightness-0 sm:h-8 md:h-9 dark:brightness-0 dark:invert" />
+              <span className="text-base sm:text-lg md:text-xl font-black tracking-wider uppercase text-ui-text">CHAPUU</span>
+            </Link>
+          </div>
 
-          {/* Dynamic Location Dropdown Pill */}
+          {/* Location Dropdown */}
           <button 
-            onClick={() => setIsLocationModalOpen(true)}
-            className={`flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer min-w-0 max-w-[170px] sm:max-w-none shrink ${
-              hasLocation
-                ? 'bg-neutral-100 dark:bg-neutral-800 border-neutral-300 dark:border-neutral-700 text-neutral-900 dark:text-white'
-                : isLight 
-                  ? 'bg-neutral-50 border-neutral-200 text-neutral-700 hover:bg-neutral-100' 
-                  : 'bg-neutral-900 border-neutral-800 text-neutral-300 hover:bg-neutral-800'
-            }`}
+            onClick={onChooseLocation}
+            className="col-start-2 row-start-1 justify-self-end flex min-h-10 min-w-0 max-w-[min(158px,45vw)] shrink cursor-pointer items-center gap-1 rounded-md px-1 text-xs font-semibold text-ui-text sm:gap-1.5 sm:px-3 md:max-w-60"
             title="Choose delivery location & radius"
           >
-            <MapPin size={12} className="text-[#EB4D2D] shrink-0" />
             <span className="truncate min-w-0">
               {hasLocation ? (geoLoc?.name?.split(',')[0] || geoLoc?.name || "Location") : "Find Nearby"}
             </span>
-            <span className="text-neutral-500 dark:text-neutral-400 shrink-0 font-medium">
-              {geoRadius != null ? (
-                ` · ${geoRadius}km`
-              ) : (
-                <>
-                  <span className="hidden sm:inline"> · Everywhere</span>
-                  <span className="sm:hidden"> · All</span>
-                </>
-              )}
+            <span className="location-radius shrink-0 font-medium text-ui-muted">
+              {hasLocation && geoRadius ? ` · ${geoRadius} km` : ''}
             </span>
-            <ChevronDown size={12} className="text-neutral-400 shrink-0" />
+            <ChevronDown size={12} className="text-ui-muted shrink-0" />
           </button>
         </div>
 
-        {/* 2. Center: Unified Rounded Pill Search Bar */}
-        <div className="hidden md:flex flex-1 max-w-md mx-6">
-          <div className={`w-full flex items-center gap-2.5 px-4 py-2 rounded-full border transition-all ${
-            isLight 
-              ? 'bg-neutral-50 border-neutral-200 text-neutral-800 focus-within:border-neutral-900 focus-within:bg-white' 
-              : 'bg-neutral-900 border-neutral-800 text-white focus-within:border-neutral-700'
-          }`}>
-            <Search size={16} className="text-neutral-400 shrink-0" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyDown={handleSearchSubmit}
-              placeholder="Search meals, spots, categories..."
-              className="w-full bg-transparent text-xs font-medium focus:outline-none placeholder:text-neutral-400"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => {
-                  setSearchQuery('');
-                  navigate('/');
-                }}
-                className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 cursor-pointer shrink-0 ml-1 p-0.5"
-                title="Clear search"
-              >
-                <X size={14} />
-              </button>
-            )}
+        {searching ? (
+          <div ref={searchSlot} className="desktop-search-slot hidden min-w-0 lg:block" />
+        ) : (
+          <div className="hidden min-w-0 max-w-md flex-1 items-center rounded-full bg-ui-inset text-ui-muted lg:mx-6 lg:flex">
+            <Link to={searchLink(location.search)} aria-label="Search meals and places"
+                className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full pl-4 text-base hover:text-ui-text">
+              <Search size={18} className="shrink-0" aria-hidden="true" />
+              <span className="truncate">{initialQuery || 'Search meals or places'}</span>
+            </Link>
+            <Link to={searchLink(location.search)} state={{ showFilters: true }} aria-label="Search filters" title="Search filters"
+                className="mr-1 grid size-11 shrink-0 place-items-center rounded-full text-ui-text hover:bg-ui-text/5">
+              <SlidersHorizontal size={19} aria-hidden="true" />
+            </Link>
           </div>
-        </div>
+        )}
 
         {/* 3. Right: Cart, Theme Toggle, Profile Dropdown (Clean, uncluttered) */}
-        <div className="flex items-center gap-1.5 sm:gap-4 shrink-0">
-          {/* Global Cart Icon with Counter */}
-          <Link 
+        <div className="hidden shrink-0 items-center justify-self-end gap-4 lg:flex">
+          {cartItemsCount > 0 && (location.pathname === '/' || location.pathname.startsWith('/collections/')) ? (
+            <DesktopCart key={location.key} items={cart} />
+          ) : (
+          <Link
             to="/cart"
-            className={`relative p-1.5 sm:p-2 rounded-full border transition-all cursor-pointer shrink-0 ${
-              isLight 
-                ? 'bg-neutral-50 border-neutral-200 text-neutral-700 hover:bg-neutral-100' 
-                : 'bg-neutral-900 border-neutral-800 text-neutral-200 hover:bg-neutral-800'
-            }`}
-            title="View Cart"
+            aria-label={cartItemsCount > 0 ? `Cart, ${cartItemsCount} items` : 'Cart'}
+            aria-current={location.pathname === '/cart' ? 'page' : undefined}
+            className="relative grid size-9 shrink-0 place-items-center rounded-full text-ui-muted transition-colors hover:text-ui-text"
           >
-            <ShoppingBag size={16} />
-            {cartItemsCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-500 text-white text-[9px] font-extrabold flex items-center justify-center border-2 border-white dark:border-neutral-950">
-                {cartItemsCount}
-              </span>
-            )}
+            <ShoppingCart size={20} aria-hidden="true" />
+            {cartItemsCount > 0 && <CartCount count={cartItemsCount} />}
           </Link>
+          )}
 
-          {/* Theme Mode Toggle */}
-          <button
-            onClick={toggleTheme}
-            className={`p-1.5 sm:p-2 rounded-full border transition-all cursor-pointer shrink-0 ${
-              isLight 
-                ? 'bg-neutral-50 border-neutral-200 text-neutral-700 hover:bg-neutral-100' 
-                : 'bg-neutral-900 border-neutral-800 text-neutral-200 hover:bg-neutral-800'
-            }`}
-            title={isLight ? 'Switch to Dark mode' : 'Switch to Light mode'}
-          >
-            {isLight ? <Moon size={15} /> : <Sun size={15} className="text-neutral-100" />}
-          </button>
+          {token && (
+            <Link
+              to="/favorites"
+              aria-label="Favorites"
+              aria-current={location.pathname === '/favorites' ? 'page' : undefined}
+              className="grid size-9 shrink-0 place-items-center rounded-full text-ui-muted transition-colors hover:text-ui-text aria-[current=page]:text-ui-text"
+            >
+              <Heart size={20} aria-hidden="true" fill={location.pathname === '/favorites' ? 'currentColor' : 'none'} />
+            </Link>
+          )}
 
-          {/* Profile Dropdown (Housing Profile, Portal, Admin & Logout) */}
+          {token && <div ref={setBellHost} className="flex items-center" />}
           {token ? (
-            <ProfileDropdown isLight={isLight} />
+            <div className={userRole === 'CUSTOMER' ? 'hidden lg:block' : undefined}>
+              <ProfileDropdown storeId={storeId} storeName={storeName} themeControl={<ThemeToggle {...themeSettings} />} />
+            </div>
           ) : (
             <div className="hidden sm:flex items-center gap-2">
+              <ThemeToggle {...themeSettings} />
               <Link 
                 to="/login"
-                className="px-3.5 py-1.5 text-xs font-semibold text-neutral-700 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white"
+                className="px-3.5 py-1.5 text-xs font-semibold text-ui-muted hover:text-ui-text"
               >
-                Login
+                Sign in
               </Link>
               <Link 
                 to="/register"
-                className="px-4 py-1.5 rounded-full bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 text-xs font-bold hover:opacity-90 transition-opacity shadow-xs"
+                className="px-4 py-1.5 rounded-full bg-ui-primary text-ui-on-primary text-xs font-bold hover:opacity-90 transition-opacity shadow-xs"
               >
-                Sign Up
+                Sign up
               </Link>
             </div>
           )}
         </div>
       </nav>
 
-      {/* Location Selection Modal */}
-      <LocationModal 
-        isOpen={isLocationModalOpen} 
-        onClose={() => setIsLocationModalOpen(false)} 
-      />
     </>
   );
 }
 
-function BottomNav({ moreMenuOpen, onToggleMore, theme, toggleTheme }) {
-  const { userRole, cart } = useAppStore();
-  const location = useLocation();
+function CartCount({ count }) {
+  return (
+    <span aria-hidden="true" className="absolute -right-1 -top-1 min-w-4 rounded-full border border-ui-error-border bg-ui-error-bg px-0.5 text-center text-xs font-bold leading-4 text-ui-error-text">
+      {count}
+    </span>
+  );
+}
 
-  const isActive = (path) => {
-    const [pathname, search] = path.split('?');
-    if (search) return location.pathname === pathname && location.search.includes(search);
-    return location.pathname === pathname;
-  };
+const dashboardLink = { path: '/seller', label: 'Home', Icon: TerminalSquare };
+const merchantLinks = [
+  dashboardLink,
+  { path: '/seller/menu', label: 'Menu', Icon: Utensils },
+  { path: '/seller/analytics', label: 'Stats', Icon: BarChart3 },
+  { path: '/seller/inventory', label: 'Stock', Icon: Package },
+];
 
-  const hasMore = userRole ? getDrawerLinks(userRole).length > 0 : false;
+function BottomNav({ liveOrder, moreMenuOpen, onToggleMore, moreTrigger }) {
+  const { userRole, currentUser, cart = [] } = useAppStore();
+  const customer = userRole === 'CUSTOMER';
+  const picture = resolveMediaUrl(currentUser?.profile_picture);
+  const [failedImage, setFailedImage] = useState('');
+  const initial = (currentUser?.first_name || currentUser?.username || 'Y')[0].toUpperCase();
+  const count = cart.reduce((sum, item) => sum + (item.quantity || 1), 0);
+  const { pathname, search } = useLocation();
+  const navRef = useNavigationHeight('--app-bottom-nav-height');
+  const isSearch = pathname === '/search' || (pathname === '/' && new URLSearchParams(search).has('q'));
+
+  let links = [];
+  if (!userRole || userRole === 'CUSTOMER') {
+    links = [
+      { path: '/', label: 'Home', Icon: Compass },
+      { path: '/search', label: 'Search', Icon: Search },
+    ];
+    if (customer) links.push(
+      { path: '/cart', label: 'Cart', Icon: ShoppingCart },
+      { path: '/orders', label: 'Orders', Icon: ShoppingBag },
+    );
+  } else if (['ADMIN', 'SUPERUSER'].includes(userRole)) {
+    links = [
+      { path: '/admin', label: 'Admin', Icon: Shield },
+      { ...dashboardLink, label: 'Seller' },
+      { path: '/profile', label: 'Profile', Icon: User },
+    ];
+  } else if (userRole === 'CHEF') {
+    links = [{ ...dashboardLink, label: 'Kitchen' }];
+  } else if (userRole === 'SELLER') {
+    links = merchantLinks;
+  } else if (userRole === 'ACCOUNTANT') {
+    links = [dashboardLink];
+  } else if (userRole === 'DELIVERY') {
+    links = [dashboardLink, { path: '/delivery', label: 'Deliveries', Icon: Navigation }];
+  } else if (userRole === 'CHAPUUSTAFF') {
+    links = [
+      { path: '/', label: 'Discover', Icon: Compass },
+      { path: '/staff-portal', label: 'Staff Portal', Icon: ClipboardList },
+      { path: '/profile', label: 'Profile', Icon: User },
+    ];
+  }
+
+  const navItem = 'flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-0.5 py-0.5 text-xs leading-tight transition-colors';
+  const activeItem = 'font-bold text-ui-text [&_svg]:stroke-[2.5]';
+  const defaultItem = 'text-ui-muted hover:bg-ui-inset hover:text-ui-text';
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 lg:hidden bg-dark-950/95 backdrop-blur-md border-t border-white/10 flex items-center justify-around px-2 py-2 safe-area-pb">
-      {(!userRole || userRole === 'CUSTOMER') && (
-        <>
-          <Link to="/" className={`flex flex-col items-center p-2 ${isActive('/') ? 'text-primary-500 font-bold' : 'text-slate-400'}`}>
-            <Compass size={20} />
-            <span className="text-[10px] mt-1">Home</span>
+    <nav
+      ref={navRef}
+      aria-label="Mobile navigation"
+      className="app-navigation bottom-nav fixed inset-x-0 bottom-0 z-50 flex items-center justify-around bg-ui-canvas px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden"
+    >
+      {links.map((link) => {
+        const { path, label, Icon } = link;
+        const active = path === '/search'
+          ? isSearch
+          : path === '/orders' && pathname.startsWith('/order/') || pathname === path && (path !== '/' || !isSearch || userRole === 'CHAPUUSTAFF');
+        return (
+          <Link
+            key={path}
+            to={path === '/search' && pathname === '/' ? searchLink(search) : path}
+            aria-label={path === '/orders' && liveOrder ? 'Orders, live order' : path === '/cart' && count ? 'Cart, ' + count + ' items' : undefined}
+            aria-current={active ? 'page' : undefined}
+            className={`${navItem} ${active ? activeItem : defaultItem}`}
+          >
+            <span className="relative">
+              <Icon size={20} aria-hidden="true" />
+              {path === '/orders' && liveOrder && (
+                <span className="absolute -right-1 -top-0.5 size-2.5 rounded-full bg-ui-canvas p-px" aria-hidden="true">
+                  <span className="absolute inset-px rounded-full bg-emerald-500 motion-safe:animate-ping" />
+                  <span className="relative block size-full rounded-full bg-emerald-500" />
+                </span>
+              )}
+              {path === '/cart' && count > 0 && <CartCount count={count} />}
+            </span>
+            {label}
           </Link>
-          <Link to="/?q=" className={`flex flex-col items-center p-2 ${location.search.includes('q=') ? 'text-primary-500 font-bold' : 'text-slate-400'}`}>
-            <Search size={20} />
-            <span className="text-[10px] mt-1">Search</span>
-          </Link>
-          <Link to="/cart" className={`flex flex-col items-center p-2 relative ${isActive('/cart') ? 'text-primary-500 font-bold' : 'text-slate-400'}`}>
-            <ShoppingCart size={20} />
-            {cart && cart.length > 0 && (
-              <span className="absolute top-1 right-1 bg-red-500 text-white text-[8px] font-bold px-1 rounded-full">
-                {cart.reduce((s, i) => s + i.quantity, 0)}
-              </span>
-            )}
-            <span className="text-[10px] mt-1">Cart</span>
-          </Link>
-          <Link to="/orders" className={`flex flex-col items-center p-2 ${isActive('/orders') ? 'text-primary-500 font-bold' : 'text-slate-400'}`}>
-            <ShoppingBag size={20} />
-            <span className="text-[10px] mt-1">Orders</span>
-          </Link>
-          <Link to={userRole ? '/profile' : '/login'} className={`flex flex-col items-center p-2 ${isActive('/profile') || isActive('/login') ? 'text-primary-500 font-bold' : 'text-slate-400'}`}>
-            <User size={20} />
-            <span className="text-[10px] mt-1">You</span>
-          </Link>
-        </>
-      )}
-      {['SELLER', 'ADMIN', 'SUPERUSER', 'CHEF'].includes(userRole) && (
-        <>
-          <Link to="/seller" className={`flex flex-col items-center p-2 ${isActive('/seller') ? 'text-primary-500' : 'text-slate-400'}`}><TerminalSquare size={20} /><span className="text-[10px] mt-1">Dashboard</span></Link>
-          <Link to="/seller/menu" className={`flex flex-col items-center p-2 ${isActive('/seller/menu') ? 'text-primary-500' : 'text-slate-400'}`}><Utensils size={20} /><span className="text-[10px] mt-1">Menu</span></Link>
-          <Link to="/seller/analytics" className={`flex flex-col items-center p-2 ${isActive('/seller/analytics') ? 'text-primary-500' : 'text-slate-400'}`}><BarChart3 size={20} /><span className="text-[10px] mt-1">Analytics</span></Link>
-          <Link to="/seller/inventory" className={`flex flex-col items-center p-2 ${isActive('/seller/inventory') ? 'text-primary-500' : 'text-slate-400'}`}><Package size={20} /><span className="text-[10px] mt-1">Stock</span></Link>
-          {hasMore && (
-            <button onClick={onToggleMore} className={`flex flex-col items-center p-2 transition-colors ${moreMenuOpen ? 'text-primary-500' : 'text-slate-400 hover:text-white'}`}><LayoutGrid size={20} /><span className="text-[10px] mt-1">More</span></button>
-          )}
-        </>
-      )}
-      {userRole === 'ACCOUNTANT' && (
-        <>
-          <Link to="/seller" className={`flex flex-col items-center p-2 ${isActive('/seller') ? 'text-primary-500' : 'text-slate-400'}`}><TerminalSquare size={20} /><span className="text-[10px] mt-1">Dashboard</span></Link>
-          {hasMore && (
-            <button onClick={onToggleMore} className={`flex flex-col items-center p-2 transition-colors ${moreMenuOpen ? 'text-primary-500' : 'text-slate-400 hover:text-white'}`}><LayoutGrid size={20} /><span className="text-[10px] mt-1">More</span></button>
-          )}
-        </>
-      )}
-      {userRole === 'DELIVERY' && (
-        <>
-          <Link to="/seller" className={`flex flex-col items-center p-2 ${isActive('/seller') ? 'text-primary-500' : 'text-slate-400'}`}><TerminalSquare size={20} /><span className="text-[10px] mt-1">Dashboard</span></Link>
-          <Link to="/delivery" className={`flex flex-col items-center p-2 ${isActive('/delivery') ? 'text-primary-500' : 'text-slate-400'}`}><Navigation size={20} /><span className="text-[10px] mt-1">Deliveries</span></Link>
-          {hasMore && (
-            <button onClick={onToggleMore} className={`flex flex-col items-center p-2 transition-colors ${moreMenuOpen ? 'text-primary-500' : 'text-slate-400 hover:text-white'}`}><LayoutGrid size={20} /><span className="text-[10px] mt-1">More</span></button>
-          )}
-        </>
-      )}
-      {userRole === 'CHAPUUSTAFF' && (
-        <>
-          <Link to="/" className={`flex flex-col items-center p-2 ${isActive('/') ? 'text-primary-500' : 'text-slate-400'}`}><Compass size={20} /><span className="text-[10px] mt-1">Discover</span></Link>
-          <Link to="/staff-portal" className={`flex flex-col items-center p-2 ${isActive('/staff-portal') ? 'text-primary-500' : 'text-slate-400'}`}><ClipboardList size={20} /><span className="text-[10px] mt-1">Staff Portal</span></Link>
-          <Link to="/profile" className={`flex flex-col items-center p-2 ${isActive('/profile') ? 'text-primary-500' : 'text-slate-400'}`}><User size={20} /><span className="text-[10px] mt-1">Profile</span></Link>
-        </>
-      )}
+        );
+      })}
+      <button
+        ref={moreTrigger}
+        type="button"
+        onClick={onToggleMore}
+        aria-expanded={moreMenuOpen}
+        aria-controls={moreMenuOpen ? 'app-more-drawer' : undefined}
+        aria-haspopup="dialog"
+        className={`${navItem} ${moreMenuOpen || (customer && pathname === '/profile') || pathname === '/favorites' ? activeItem : defaultItem}`}
+      >
+        {customer ? (
+          <>
+            {picture && picture !== failedImage
+              ? <img src={picture} alt="" onError={() => setFailedImage(picture)} className="size-6 rounded-full object-cover" />
+              : <span aria-hidden="true" className="grid size-6 place-items-center rounded-full bg-ui-primary text-xs font-bold text-ui-on-primary">{initial}</span>}
+            You
+          </>
+        ) : !userRole ? <><User size={20} aria-hidden="true" />You</> : <><LayoutGrid size={20} aria-hidden="true" />More</>}
+      </button>
     </nav>
   );
 }
 
-function BottomDrawer({ isOpen, onClose, storeId, theme, toggleTheme }) {
-  const { userRole, clearAuth } = useAppStore();
+function BottomDrawer({ onClose, storeId, themeSettings }) {
+  const { userRole, token, cart, clearAuth, currentUser } = useAppStore();
+  const cartCount = (cart || []).reduce((sum, item) => sum + (item.quantity || 1), 0);
   const navigate = useNavigate();
   const location = useLocation();
+  const drawer = useRef(null);
+  const canOpenProfile = token && !['CHAPUUSTAFF', 'ADMIN', 'SUPERUSER'].includes(userRole);
+  const displayName = [currentUser?.first_name, currentUser?.last_name].filter(Boolean).join(' ') || currentUser?.username || 'Your account';
+  const picture = resolveMediaUrl(currentUser?.profile_picture);
+  const [failedPicture, setFailedPicture] = useState('');
+  const accountLinks = userRole === 'SELLER' ? [] : [
+    ...(token && userRole !== 'CUSTOMER' ? [{path:'/orders', label:'Orders & tracking', icon:<ShoppingBag size={20}/>}] : []),
+    ...(token ? [{ path: '/favorites', label: 'Favorites', icon: <Heart size={20} /> }] : []),
+    ...(userRole === 'CUSTOMER' ? [] : [{ path: '/cart', label: 'Cart', icon: <ShoppingCart size={20} />, count: cartCount }]),
+  ];
+  const groups = [
+    { heading: 'Workspace', links: getDrawerLinks(userRole, storeId) },
+    ...(userRole && !['CUSTOMER', 'SELLER'].includes(userRole) ? [
+      { heading: 'Discover', links: [{ path: '/search', label: 'Search meals and places', icon: <Search size={20} /> }] },
+    ] : []),
+    { heading: token ? 'Account' : 'Shopping', links: accountLinks },
+    ...(currentUser?.billing_paused ? [{ heading: 'Seller account', links: [
+      { path: '/renew', label: 'Renew seller access', icon: <ShoppingBag size={20} /> }
+    ] }] : []),
+    { heading: 'Preferences', links: [
+      { label: 'Dark mode', icon: <Moon size={20} />,
+        action: () => themeSettings.choosePreference(themeSettings.appearance === 'dark' ? 'light' : 'dark') },
+    ] },
+    { heading: 'Support', links: [
+      { path: '/faq', label: 'Help & support', icon: <CircleHelp size={20} /> },
+      { path: '/terms', label: 'Terms & conditions', icon: <FileText size={20} /> },
+    ] },
+  ];
 
-  if (!userRole) return null;
-
-  const handleLinkClick = (path) => {
-    onClose();
-    navigate(path);
-  };
+  useLayoutEffect(() => {
+    const dialog = drawer.current;
+    if (!dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
 
   const handleLogout = () => {
     onClose();
-    clearAuth();
-    navigate('/login');
+    clearAuth(location.key);
+    navigate('/signed-out', { replace: true });
   };
 
-  const links = getDrawerLinks(userRole, storeId);
-  if (links.length === 0) return null;
-
   return (
-    <>
-      {/* Backdrop Overlay */}
-      <div 
-        onClick={onClose}
-        className={`fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm transition-opacity duration-300 ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
-      />
-
-      {/* Slide-Up Drawer */}
-      <div 
-        className={`fixed bottom-0 left-0 right-0 z-[101] max-h-[85vh] bg-dark-950/98 backdrop-blur-xl border-t border-white/10 rounded-t-[2.5rem] px-6 pt-4 pb-8 transition-transform duration-300 ease-out transform ${isOpen ? 'translate-y-0' : 'translate-y-full'} overflow-y-auto`}
-      >
-        {/* Handle bar */}
-        <div className="flex justify-center mb-6">
-          <div className="w-12 h-1 bg-white/20 rounded-full" />
+    <dialog
+      ref={drawer}
+      id="app-more-drawer"
+      aria-labelledby="app-more-heading"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target !== event.currentTarget) return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        if (event.clientY < bounds.top || event.clientX < bounds.left || event.clientX > bounds.right) onClose();
+      }}
+      className="app-drawer fixed inset-x-0 bottom-0 top-auto mx-auto my-0 max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-3xl bg-ui-panel px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] text-ui-text sm:px-7"
+    >
+      <header className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-ui-panel pt-4">
+        <span aria-hidden="true" className="absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-ui-muted/30" />
+        <h2 id="app-more-heading" className="min-w-0 truncate text-xl font-bold tracking-tight">
+          {canOpenProfile ? (
+            <Link to="/profile" onClick={onClose} aria-label={`View profile for ${displayName}`}
+              className="flex min-w-0 items-center gap-3 rounded-full p-2 hover:bg-ui-inset">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ui-primary text-sm text-ui-on-primary">
+                {picture && picture !== failedPicture ? (
+                  <img src={picture} alt="" className="size-full rounded-full object-cover" onError={() => setFailedPicture(picture)} />
+                ) : displayName.charAt(0).toUpperCase()}
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-base">{displayName}</span>
+                {currentUser?.username && <span className="block truncate text-sm font-normal text-ui-muted">@{currentUser.username}</span>}
+              </span>
+            </Link>
+          ) : token ? 'More' : 'Welcome to Chapuu'}
+        </h2>
+        <button type="button" aria-label="Close menu" onClick={onClose}
+          className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-ui-muted hover:bg-ui-inset">
+          <X size={19} />
+        </button>
+      </header>
+      {currentUser?.billing_paused && <p className="text-sm font-medium text-ui-error-text">Seller account expired</p>}
+      {!token && <>
+        <p className="text-sm text-ui-muted">Sign in to save places and track your orders.</p>
+        <div className="mt-4 grid grid-cols-2 gap-3 text-center text-sm font-semibold">
+          <Link to="/login" state={{ from: location }} onClick={onClose}
+            className="grid min-h-12 place-items-center rounded-full bg-ui-primary text-ui-on-primary hover:opacity-90">Sign in</Link>
+          <Link to="/register" state={{ from: location }} onClick={onClose}
+            className="grid min-h-12 place-items-center rounded-full bg-ui-inset hover:bg-ui-border">Sign up</Link>
         </div>
-
-        {/* Header */}
-        <div className="flex justify-between items-center mb-6">
-          <div>
-            <h3 className="text-lg font-black text-white uppercase tracking-wider">
-              {['ADMIN', 'SUPERUSER'].includes(userRole) ? 'Control Directory' : 'More Options'}
-            </h3>
-            <p className="text-xs text-slate-400">
-              {['ADMIN', 'SUPERUSER'].includes(userRole) ? 'All tools authorized for your role' : 'Manage all your tools in one place'}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={toggleTheme}
-              className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-slate-300 hover:text-white transition-all cursor-pointer"
-              title={theme === 'legacy' ? 'Switch to Dark theme' : 'Switch to Legacy theme'}
-            >
-              {theme === 'legacy' ? <Sparkles size={16} className="text-amber-400" /> : <Moon size={16} className="text-amber-400" />}
-            </button>
-            <button 
-              onClick={onClose} 
-              className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-colors cursor-pointer"
-            >
-              <X size={18} />
-            </button>
-          </div>
-        </div>
-
-        {/* 2-Column Grid Directory */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {links.map((link, idx) => {
-            const active = location.pathname === link.path;
-            return (
-              <button
-                key={idx}
-                onClick={() => handleLinkClick(link.path)}
-                className={`flex items-start gap-4 p-4 rounded-2xl text-left transition-all border ${active ? 'bg-primary-500/10 border-primary-500/30' : 'bg-white/5 border-white/5 hover:bg-white/10 hover:border-white/10'}`}
-              >
-                <div className={`p-3 rounded-xl ${active ? 'bg-primary-500/20 text-primary-400' : 'bg-dark-900 text-slate-400'}`}>
-                  {link.icon}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <span className={`block text-sm font-bold truncate ${active ? 'text-primary-400' : 'text-white'}`}>
-                    {link.label}
+      </>}
+      <nav aria-label="Additional tools" className="mt-5 grid gap-4">
+        {groups.filter(group => group.links.length).map(group => (
+          <section key={group.heading} aria-label={group.heading}>
+            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wider text-ui-muted">{group.heading}</h3>
+            {group.links.map(link => {
+              const row = '-mx-2 flex min-h-12 w-[calc(100%+1rem)] items-center gap-3 rounded-full px-2 text-left text-[0.9375rem] font-medium hover:bg-ui-inset aria-[current=page]:bg-ui-inset';
+              const label = <>
+                <span className="shrink-0 text-ui-muted" aria-hidden="true">{link.icon}</span>
+                <span className="min-w-0">{link.label}</span>
+              </>;
+              if (link.action) return (
+                <button type="button" key={link.label} onClick={link.action} className={row}
+                  role="switch" aria-checked={themeSettings.appearance === 'dark'}>
+                  {label}
+                  <span aria-hidden="true" className="ml-auto flex h-6 w-10 items-center rounded-full bg-ui-outline p-1 dark:bg-ui-primary">
+                    <span className="size-4 rounded-full bg-white transition-transform motion-reduce:transition-none dark:translate-x-4 dark:bg-ui-on-primary" />
                   </span>
-                  <span className="block text-xs text-slate-400 line-clamp-2 mt-0.5 leading-snug">
-                    {link.description}
-                  </span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Footer Actions */}
-        <div className="mt-8 pt-6 border-t border-white/5 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-            <span className="text-xs text-slate-400 uppercase font-black tracking-widest">{userRole}</span>
-          </div>
-          <button 
-            onClick={handleLogout}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 transition-all text-xs font-bold uppercase tracking-wider"
-          >
-            <LogOut size={14} /> Logout
-          </button>
-        </div>
-      </div>
-    </>
+                </button>
+              );
+              return (
+                <Link key={link.path} to={link.path} onClick={onClose} className={row}
+                  aria-current={location.pathname === link.path ? 'page' : undefined}>
+                  {label}
+                  {link.count > 0 && <span className="ml-auto min-w-6 rounded-full bg-ui-inset px-2 text-center text-sm leading-6 tabular-nums">{link.count}</span>}
+                </Link>
+              );
+            })}
+          </section>
+        ))}
+      </nav>
+      {token && <button type="button" onClick={handleLogout}
+        className="-mx-2 mt-2 flex min-h-12 items-center gap-3 rounded-full px-2 text-[0.9375rem] font-medium text-ui-error-text hover:bg-ui-error-bg">
+        <LogOut size={20} aria-hidden="true" /> Sign out
+      </button>}
+    </dialog>
   );
 }
 
@@ -563,48 +564,87 @@ function AppLayout() {
   const token = useAppStore(state => state.token);
   const userRole = useAppStore(state => state.userRole);
   const refreshUserRole = useAppStore(state => state.refreshUserRole);
+  const assignedStore = useAppStore(state => state.currentUser?.employed_store);
+  const workspaceKey = userRole + ':' + (assignedStore ?? 'none');
+  useBillingLive(token, workspaceKey);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
-  const [storeId, setStoreId] = useState(null);
-  const [theme, setTheme] = useState(() => {
-    const cached = localStorage.getItem('theme');
-    if (cached === 'default') return 'legacy';
-    return cached || 'dark';
-  });
+  const [searchHost, setSearchHost] = useState(null);
+  const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
+  const [bellHost, setBellHost] = useState(null);
+  const [liveOrderAccount, setLiveOrderAccount] = useState(null);
+  const [ownedStore, setOwnedStore] = useState(null);
+  const accountId = useAppStore(state => state.currentUser?.id);
+  const storeId = ownedStore?.accountId === accountId && ownedStore?.role === userRole ? ownedStore?.id : null;
+  const themeSettings = useTheme();
+  const moreTrigger = useRef(null);
   const location = useLocation();
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    document.documentElement.classList.toggle('dark', theme === 'dark');
-    document.body.style.backgroundColor = theme === 'light' ? '#FAF8F5' : '#0A0A0A';
-    document.body.style.color = theme === 'light' ? '#09090B' : '#FFFFFF';
-    localStorage.setItem('theme', theme);
-  }, [theme]);
+    if (!moreMenuOpen) return;
+    const desktop = window.matchMedia('(min-width: 64rem)');
+    const closeOnDesktop = () => {
+      if (desktop.matches) setMoreMenuOpen(false);
+    };
+    const closeForSeller = (event) => {
+      if (event.detail === 'seller') setMoreMenuOpen(false);
+    };
+    desktop.addEventListener('change', closeOnDesktop);
+    window.addEventListener('app:drawer-open', closeForSeller);
+    return () => {
+      desktop.removeEventListener('change', closeOnDesktop);
+      window.removeEventListener('app:drawer-open', closeForSeller);
+    };
+  }, [moreMenuOpen]);
 
-  const toggleTheme = () => {
-    setTheme(prev => prev === 'dark' ? 'light' : 'dark');
-  };
+  function closeMore() {
+    setMoreMenuOpen(false);
+    requestAnimationFrame(() => moreTrigger.current?.focus());
+  }
+
+  function openMore() {
+    window.dispatchEvent(new CustomEvent('app:drawer-open', { detail: 'more' }));
+    setMoreMenuOpen(true);
+  }
 
   useEffect(() => {
     refreshUserRole();
   }, [refreshUserRole]);
+
+  const paused = useAppStore(state => state.currentUser?.billing_paused);
+  useEffect(() => {
+    if (!token) return;
+    const refresh = () => { if (!document.hidden) refreshUserRole(); };
+    const onSignOut = event => {
+      if ((event.key === 'access_token' || event.key === null) && !localStorage.getItem('access_token')) {
+        clearAuth(true);
+      }
+    };
+    window.addEventListener('storage', onSignOut);
+    const timer = setInterval(refresh, 30000);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('storage', onSignOut);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [token, refreshUserRole, clearAuth]);
 
   useEffect(() => {
     setStoreResetFn(clearAuth);
   }, [clearAuth]);
 
   useEffect(() => {
-    if (token && ['SELLER', 'CHEF', 'DELIVERY', 'ACCOUNTANT', 'ADMIN', 'SUPERUSER'].includes(userRole)) {
-      apiClient.get('/stores/my_store/')
-        .then(res => {
-          if (res.data && res.data.id) {
-            setStoreId(res.data.id);
-          }
-        })
-        .catch(err => console.error("Failed to fetch my store", err));
-    } else {
-      setStoreId(null);
-    }
-  }, [token, userRole, clearAuth]);
+    if (!token || userRole !== 'SELLER') return;
+    const controller = new AbortController();
+    apiClient.get('/stores/my_store/', { signal: controller.signal }).then(({ data }) => {
+      if (!controller.signal.aborted) setOwnedStore({ id: data?.id, name: data?.name, accountId, role: userRole });
+    }).catch(error => {
+      if (!controller.signal.aborted) console.error('Failed to fetch my store', error);
+    });
+    return () => controller.abort();
+  }, [token, userRole, accountId]);
 
   const isWebView = typeof window !== 'undefined' && (window.navigator.userAgent.includes('ChapuuMobile') || !!window.ReactNativeWebView);
   useEffect(() => {
@@ -690,7 +730,9 @@ function AppLayout() {
               }
             }
           }
-        } catch (e) {}
+        } catch {
+          // Ignore messages outside the native bridge protocol.
+        }
       };
 
       window.addEventListener('message', handleNativeMessage);
@@ -704,62 +746,103 @@ function AppLayout() {
     }
   }, [isWebView]);
 
-  const prevStatesRef = useRef({});
-
-  useEffect(() => {
-    // BUG FIX: Removed redundant global polling of '/orders/'. 
-    // This was fetching ALL orders without a store filter, which caused 
-    // JUICE TAMU orders to leak into the Main Store dashboard for admins.
-    if (!token || userRole !== 'CUSTOMER') {
-      prevStatesRef.current = {};
-      return;
-    }
-    
-    // CUSTOMER only order poller (can be scoped to current orders)
-    const pollCustomerOrders = () => {
-        // Customers only see their own orders, so no store filter needed.
-        apiClient.get('/orders/?no_pagination=true&exclude_inactive=true')
-          .then(res => {
-            if (res.data && Array.isArray(res.data)) {
-                // ... notification logic for customers ...
-            }
-          }).catch(() => {});
-    };
-    // Keep it disabled for now to ensure absolute isolation during debugging.
-    // pollCustomerOrders();
-  }, [token, userRole]);
-
+  const background = location.pathname.startsWith('/products/') ? location.state?.background : null;
   const isPrintBrandingPage = location.pathname.startsWith('/admin/print-branding/');
   const isPOSPage = location.pathname.startsWith('/seller/pos');
-  const hideNavigation = isPrintBrandingPage || isWebView || isPOSPage;
+  const authScreen = ['/login', '/register', '/signed-out'].includes(location.pathname);
+  const bareDisplay = location.pathname.startsWith('/tv');
+  const hideNavigation = isPrintBrandingPage || isWebView || isPOSPage || authScreen || bareDisplay;
+  const minimalHeader = ['CHEF', 'ACCOUNTANT', 'DELIVERY', 'ADMIN', 'SUPERUSER', 'CHAPUUSTAFF'].includes(userRole) || authScreen || (isWebView && !isPOSPage && !isPrintBrandingPage && !bareDisplay);
+  const minimalRef = useNavigationHeight('--app-top-nav-height', minimalHeader);
+
+  if (token && userRole === 'CUSTOMER' && /^\/(seller|admin|staff-portal|delivery)(\/|$)/.test(location.pathname)) {
+    return <Navigate to={paused ? '/renew' : '/'} replace />;
+  }
+  const merchant = Boolean(token && userRole === 'SELLER');
+  if (merchant && !/^\/(seller(?:\/.*)?|profile|renew|faq|terms|tv(?:\/\d+)?|verify\/order\/\d+)\/?$/.test(location.pathname)) {
+    return <Navigate to="/seller" replace />;
+  }
+
+  const platform = userRole === 'ADMIN' || userRole === 'SUPERUSER';
+  const onboarding = userRole === 'CHAPUUSTAFF';
+  if (token && (platform || onboarding || ['CHEF', 'ACCOUNTANT', 'DELIVERY'].includes(userRole))) {
+    const driver = userRole === 'DELIVERY';
+    const workspace = platform ? '/admin' : onboarding ? '/staff-portal' : driver ? '/delivery' : '/seller';
+    const printing = platform && location.pathname.startsWith('/admin/print-branding/');
+    const workspaceLabel = userRole === 'SUPERUSER' ? 'Platform owner' : platform ? 'Platform admin' : onboarding ? 'Seller onboarding' : '';
+    return (
+      <div className="web-interface min-h-screen bg-ui-canvas text-ui-text" key={workspaceKey + ':' + accountId}>
+        {!printing && <header ref={minimalRef} className="sticky top-0 z-40 flex items-center gap-2 bg-ui-canvas px-4 py-2 sm:px-8">
+          <span className="mr-auto inline-flex items-center gap-2 font-black tracking-wider"><BrandMark />CHAPUU</span>
+          <span className="hidden max-w-52 truncate text-sm text-ui-muted sm:block">{workspaceLabel}</span>
+          <span ref={setBellHost} />
+          <ThemeToggle {...themeSettings} />
+          <button type="button" aria-label="Sign out" className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full hover:bg-ui-inset"
+            onClick={() => clearAuth(true)}><LogOut size={18}/><span className="hidden text-sm sm:inline">Sign out</span></button>
+        </header>}
+        <Toaster position="bottom-right" />
+        <main className={printing ? undefined : "mx-auto max-w-[1600px] p-4 sm:p-6 lg:p-8"}>
+          <Suspense fallback={<p role="status">Loading workspace…</p>}>
+            <Routes>
+              <Route path={workspace} element={platform ? <AdminDashboard /> : onboarding ? <StaffPortal /> : driver ? <DeliveryDashboard /> : <SellerDashboard />} />
+              {platform && <Route path="/admin/print-branding/:id" element={<StoreBrandingPrint />} />}
+              <Route path="*" element={<Navigate to={workspace} replace />} />
+            </Routes>
+          </Suspense>
+        </main>
+        {!printing && accountId && <NotificationCenter accountId={accountId} bellHost={bellHost} workspace={workspace} setLiveOrderAccount={setLiveOrderAccount} />}
+      </div>
+    );
+  }
 
   return (
-    <div className={`flex flex-col min-h-screen transition-colors duration-150 ${theme === 'light' ? 'bg-[#FAF8F5] text-neutral-900' : 'bg-[#0A0A0A] text-neutral-100'}`}>
+    <div className={`flex min-h-screen flex-col ${isPrintBrandingPage || location.pathname.startsWith('/seller/print-receipt/') || location.pathname.startsWith('/tv') ? '' : 'web-interface'}`}>
 
-      {!hideNavigation && <TopNavigation storeId={storeId} theme={theme} toggleTheme={toggleTheme} />}
-      <Toaster position="bottom-right" toastOptions={{
-        style: { background: '#1e293b', color: '#fff', border: '1px solid rgba(255,255,255,0.1)' },
-        success: { iconTheme: { primary: '#22c55e', secondary: '#fff' } }
-      }} />
+      {minimalHeader && <header ref={minimalRef} className="sticky top-0 z-40 flex items-center justify-between bg-ui-panel px-4 py-1.5 text-ui-text sm:px-8 sm:py-3">
+        <StoreBack />
+        <Link to="/" aria-label="Chapuu home" className="inline-flex min-h-10 items-center gap-2 font-black tracking-wider">
+          <BrandMark />{authScreen && 'CHAPUU'}
+        </Link>
+        {authScreen && <div className="flex items-center gap-2">
+          <Link to="/" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold hover:underline">Browse</Link>
+          <ThemeToggle {...themeSettings} />
+        </div>}
+      </header>}
+      {!hideNavigation && <TopNavigation storeId={storeId} storeName={userRole === 'SELLER' && storeId ? ownedStore.name : undefined} setBellHost={setBellHost} setSearchHost={setSearchHost} themeSettings={themeSettings} onChooseLocation={() => setIsLocationModalOpen(true)} />}
+      <Toaster
+        position="bottom-right"
+        containerStyle={{ bottom: 'calc(16px + var(--app-bottom-nav-height, 0px) + max(var(--mobile-cart-space, 0px), var(--inbox-space, 0px)))' }}
+        toastOptions={{
+          className: 'toast',
+          style: { background: 'var(--ui-panel)', color: 'var(--ui-text)', border: '1px solid var(--ui-border)' },
+          success: { iconTheme: { primary: 'var(--ui-success-text)', secondary: 'var(--ui-success-bg)' } },
+          error: { iconTheme: { primary: 'var(--ui-error-text)', secondary: 'var(--ui-error-bg)' } },
+        }}
+      />
 
       <main className={
-        isPrintBrandingPage 
+        authScreen ? "auth-screen flex-1" : isPrintBrandingPage || bareDisplay
           ? "flex-1 w-full" 
           : isPOSPage
             ? "flex-1 w-full bg-dark-950 overflow-hidden" 
-            : `flex-1 w-full max-w-[1600px] mx-auto p-4 sm:p-6 lg:p-8 ${isWebView ? '' : 'pb-20 lg:pb-8'}`
+            : `flex-1 w-full max-w-[1600px] mx-auto p-4 sm:p-6 lg:p-8 ${isWebView ? '' : 'pb-[calc(1rem+var(--app-bottom-nav-height,0px))] lg:pb-8'}`
       }>
         <Suspense fallback={
-          <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
-            <div className="w-10 h-10 border-3 border-primary-500/30 border-t-primary-500 rounded-full animate-spin" />
-            <p className="text-sm text-slate-400 animate-pulse">Loading...</p>
+          <div role="status" className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-ui-muted">
+            <div aria-hidden="true" className="size-10 rounded-full border-3 border-ui-border border-t-ui-primary motion-safe:animate-spin" />
+            <p className="text-sm">Loading…</p>
           </div>
         }>
-          <Routes>
+          <Routes location={background || location}>
             {/* Public App Routes */}
             <Route path="/" element={<DiscoverPage />} />
-            <Route path="/search" element={<SearchPage />} />
+            <Route path="/collections/:collection" element={<CollectionPage />} />
+            <Route path="/favorites" element={<ProtectedRoute><DiscoverPage /></ProtectedRoute>} />
+            <Route path="/menu" element={<CustomerDashboard />} />
+            <Route path="/products/:id" element={<ProductPage />} />
+            <Route path="/search" element={<SearchPage searchHost={searchHost} onChooseLocation={() => setIsLocationModalOpen(true)} />} />
             <Route path="/faq" element={<FAQ />} />
+            <Route path="/signed-out" element={<SignedOut />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Signup />} />
             <Route path="/terms" element={<TermsAndConditions />} />
@@ -767,23 +850,27 @@ function AppLayout() {
             <Route path="/verify/order/:id" element={<OrderVerification />} />
 
             {/* Customer Routes (Accessible by any authenticated user) */}
-            <Route path="/stores" element={<ProtectedRoute><StoreSelection /></ProtectedRoute>} />
-            <Route path="/menu" element={<ProtectedRoute><CustomerDashboard /></ProtectedRoute>} />
+            <Route path="/stores" element={<LegacyStoresRedirect />} />
+
             <Route path="/cart" element={<ProtectedRoute><GlobalCart /></ProtectedRoute>} />
             <Route path="/checkout" element={<ProtectedRoute><Checkout /></ProtectedRoute>} />
             <Route path="/orders" element={<ProtectedRoute><CustomerOrders /></ProtectedRoute>} />
             <Route path="/order/confirmation/:id" element={<ProtectedRoute><OrderConfirmation /></ProtectedRoute>} />
+            <Route path="/order/details/:id" element={<ProtectedRoute><OrderTracker historyView /></ProtectedRoute>} />
             <Route path="/order/track/:id" element={<ProtectedRoute><OrderTracker /></ProtectedRoute>} />
             <Route path="/scan" element={<ProtectedRoute><ScanHandler /></ProtectedRoute>} />
             <Route path="/reserve" element={<ProtectedRoute><ReservationForm /></ProtectedRoute>} />
             <Route path="/profile" element={<ProtectedRoute><CustomerProfile /></ProtectedRoute>} />
-            <Route path="/seller" element={<ProtectedRoute><SellerDashboard /></ProtectedRoute>} />
+            <Route path="/renew" element={<ProtectedRoute>{paused || userRole === 'SELLER' ? <SellerBilling renewal /> : <Navigate to="/" replace />}</ProtectedRoute>} />
+            <Route path="/seller" element={<ProtectedRoute role={paused ? 'CUSTOMER' : 'SELLER'}>{paused ? <SellerBilling renewal /> : <SellerDashboard />}</ProtectedRoute>} />
+            <Route path="/seller/tv" element={<ProtectedRoute role="SELLER"><TVSettings storeId={storeId} /></ProtectedRoute>} />
             <Route path="/seller/menu" element={<ProtectedRoute role="SELLER"><MenuBuilder /></ProtectedRoute>} />
-            <Route path="/seller/reservations" element={<ProtectedRoute role="SELLER"><ReservationManager /></ProtectedRoute>} />
+            <Route path="/seller/reservations" element={<ProtectedRoute role="SELLER"><ReservationManager storeId={storeId} /></ProtectedRoute>} />
             <Route path="/seller/inventory" element={<ProtectedRoute role="SELLER"><InventoryDashboard /></ProtectedRoute>} />
             <Route path="/seller/pos" element={<ProtectedRoute role="SELLER"><PointOfSale /></ProtectedRoute>} />
             <Route path="/seller/analytics" element={<ProtectedRoute role="SELLER"><SellerAnalytics /></ProtectedRoute>} />
             <Route path="/seller/qrcodes" element={<ProtectedRoute role="SELLER"><TableQRCodes /></ProtectedRoute>} />
+            <Route path="/orders/:orderId/receipt" element={<ProtectedRoute><PrintReceipt /></ProtectedRoute>} />
             <Route path="/seller/print-receipt/:orderId" element={<ProtectedRoute role="SELLER"><PrintReceipt /></ProtectedRoute>} />
             <Route path="/admin" element={<ProtectedRoute role="ADMIN"><AdminDashboard /></ProtectedRoute>} />
             <Route path="/admin/print-branding/:id" element={<ProtectedRoute role="ADMIN"><StoreBrandingPrint /></ProtectedRoute>} />
@@ -792,10 +879,27 @@ function AppLayout() {
             {/* Delivery Routes */}
             <Route path="/delivery" element={<ProtectedRoute role="DELIVERY"><DeliveryDashboard /></ProtectedRoute>} />
           </Routes>
+          {/* Keep the originating list mounted so Back restores focus, filters and scroll. */}
+          {background && <Routes><Route path="/products/:id" element={<ProductPage />} /></Routes>}
         </Suspense>
       </main>
-      {!hideNavigation && <BottomNav moreMenuOpen={moreMenuOpen} onToggleMore={() => setMoreMenuOpen(!moreMenuOpen)} theme={theme} toggleTheme={toggleTheme} />}
-      {!hideNavigation && <BottomDrawer isOpen={moreMenuOpen} onClose={() => setMoreMenuOpen(false)} storeId={storeId} theme={theme} toggleTheme={toggleTheme} />}
+      {!merchant && !bareDisplay && <MobileCart />}
+      {token && accountId && !authScreen && !bareDisplay && !isPrintBrandingPage && !isPOSPage && !location.pathname.startsWith('/seller/print-receipt/') &&
+        <NotificationCenter merchant={merchant} bellHost={bellHost} setLiveOrderAccount={setLiveOrderAccount} key={workspaceKey + ":" + accountId} accountId={accountId} />}
+      {!hideNavigation && <BottomNav liveOrder={!!accountId && liveOrderAccount === accountId} moreMenuOpen={moreMenuOpen} onToggleMore={openMore} moreTrigger={moreTrigger} />}
+      {!hideNavigation && moreMenuOpen && (
+        <BottomDrawer
+          onClose={closeMore}
+          storeId={storeId}
+          themeSettings={themeSettings}
+        />
+      )}
+      {(!hideNavigation || location.pathname === '/search') && (
+        <LocationModal
+          isOpen={isLocationModalOpen}
+          onClose={() => setIsLocationModalOpen(false)}
+        />
+      )}
     </div>
   );
 }

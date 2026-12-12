@@ -1,3 +1,5 @@
+import CurrencySetting from '../components/CurrencySetting';
+import { useLocation as useSignOutLocation } from 'react-router-dom';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import apiClient, { BACKEND_URL } from '../api/client';
@@ -7,21 +9,21 @@ import {
     ChevronRight, MapPin, CreditCard, Bell, Leaf, Globe, Moon, Sun,
     HelpCircle, Shield, LogOut, Sparkles, Edit3
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { triggerHaptic, hapticPatterns } from '../utils/haptics';
 import { parseLocalPhoneNumber } from '../utils/phone';
 import { resolveMediaUrl } from '../utils/imageUtils';
 import { useAppStore } from '../store/useStore';
-import { useCurrency } from '../utils/useCurrency';
+import { useTheme } from '../hooks/useTheme';
 
 export default function CustomerProfile() {
+    const signOutLocation = useSignOutLocation();
     const navigate = useNavigate();
-    const { clearAuth, token, savedStores } = useAppStore();
+    const { clearAuth, savedStores, setCurrentUser, userRole } = useAppStore();
+    const merchant = userRole === 'SELLER';
     const safeSavedStores = Array.isArray(savedStores) ? savedStores : [];
-    const { formatPrice } = useCurrency();
 
-    const [user, setUser] = useState(null);
     const [firstName, setFirstName] = useState('');
     const [lastName, setLastName] = useState('');
     const [email, setEmail] = useState('');
@@ -40,7 +42,8 @@ export default function CustomerProfile() {
     // Preferences & Theme state
     const [vegMode, setVegMode] = useState(() => localStorage.getItem('chapuu_veg_mode') === 'true');
     const [notificationsEnabled, setNotificationsEnabled] = useState(true);
-    const [isDarkMode, setIsDarkMode] = useState(() => document.documentElement.classList.contains('dark'));
+    const { appearance, choosePreference } = useTheme();
+    const isDarkMode = appearance === 'dark';
 
     // Application state & Digital Signature
     const [myApplications, setMyApplications] = useState([]);
@@ -118,28 +121,10 @@ export default function CustomerProfile() {
         }
     };
 
-    const fetchApplications = async () => {
-        try {
-            const res = await apiClient.get('/seller-applications/');
-            const appsData = res.data?.results || res.data;
-            setMyApplications(Array.isArray(appsData) ? appsData : []);
-        } catch (err) {
-            console.error("Failed to load applications", err);
-        }
-    };
-
     // Toggle Theme
     const handleToggleTheme = () => {
         triggerHaptic(hapticPatterns.light);
-        if (document.documentElement.classList.contains('dark')) {
-            document.documentElement.classList.remove('dark');
-            localStorage.setItem('theme', 'light');
-            setIsDarkMode(false);
-        } else {
-            document.documentElement.classList.add('dark');
-            localStorage.setItem('theme', 'dark');
-            setIsDarkMode(true);
-        }
+        choosePreference(isDarkMode ? 'light' : 'dark');
     };
 
     // Toggle Veg Mode
@@ -153,14 +138,18 @@ export default function CustomerProfile() {
 
     // Fetch user data & orders count
     useEffect(() => {
-        setLoading(true);
-        fetchApplications();
+        apiClient.get('/seller-applications/')
+            .then(({ data }) => {
+                const applications = data?.results || data;
+                setMyApplications(Array.isArray(applications) ? applications : []);
+            })
+            .catch(err => console.error("Failed to load applications", err));
+
         Promise.all([
             apiClient.get('/auth/users/me/'),
-            apiClient.get('/orders/').catch(() => ({ data: [] }))
+            merchant ? { data: null } : apiClient.get('/orders/', { params: { page_size: 1 } }).catch(() => ({ data: null }))
         ]).then(([userRes, ordersRes]) => {
             const data = userRes.data || {};
-            setUser(data);
             setFirstName(data.first_name || '');
             setLastName(data.last_name || '');
             setEmail(data.email || '');
@@ -173,14 +162,14 @@ export default function CustomerProfile() {
             }
 
             const ordersList = Array.isArray(ordersRes.data?.results) ? ordersRes.data.results : (Array.isArray(ordersRes.data) ? ordersRes.data : []);
-            setOrderCount(ordersList.length);
+            setOrderCount(ordersRes.data == null ? '—' : ordersRes.data.count ?? ordersList.length);
         }).catch(err => {
             console.error("Failed to load profile:", err);
             toast.error("Could not load profile details");
         }).finally(() => {
             setLoading(false);
         });
-    }, []);
+    }, [merchant]);
 
     // Save profile changes
     const handleSaveProfile = async (e) => {
@@ -200,7 +189,7 @@ export default function CustomerProfile() {
             const res = await apiClient.patch('/auth/users/me/', formData, {
                 headers: { 'Content-Type': 'multipart/form-data' }
             });
-            setUser(res.data);
+            setCurrentUser(res.data);
             if (res.data.profile_picture) {
                 setProfilePicture(res.data.profile_picture);
             }
@@ -216,12 +205,9 @@ export default function CustomerProfile() {
     };
 
     const handleLogout = () => {
-        if (window.confirm("Are you sure you want to log out of Chapuu?")) {
-            triggerHaptic(hapticPatterns.medium);
-            clearAuth();
-            toast.success("Logged out successfully");
-            navigate('/login');
-        }
+        triggerHaptic(hapticPatterns.medium);
+        clearAuth(signOutLocation.key);
+        navigate('/signed-out', { replace: true });
     };
 
     const activeApplication = Array.isArray(myApplications) ? myApplications.find(app => ['AWAITING_SIGNATURE', 'PENDING_REVIEW', 'UNDER_REVIEW'].includes(app.status)) : null;
@@ -263,8 +249,8 @@ export default function CustomerProfile() {
                 >
                     <ArrowLeft size={18} />
                 </button>
-                <h1 className="text-base font-black uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-                    Account & Profile
+                <h1 className="text-lg font-bold tracking-tight text-ui-text">
+                    Account & profile
                 </h1>
                 <button
                     onClick={() => setShowEditModal(true)}
@@ -276,9 +262,9 @@ export default function CustomerProfile() {
             </div>
 
             {/* Profile Header (Avatar, Name, Email, Gold Badge) */}
-            <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-5 sm:p-6 shadow-xs flex items-center gap-4 sm:gap-5">
+            <div className="rounded-2xl bg-ui-panel p-4 sm:p-6 flex flex-wrap items-center gap-3 sm:gap-5">
                 <div className="relative shrink-0">
-                    <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-full overflow-hidden bg-gradient-to-tr from-amber-500 to-[#EB4D2D] p-0.5 shadow-md">
+                    <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-full overflow-hidden bg-ui-inset p-0.5">
                         {avatarUrl ? (
                             <img src={avatarUrl} alt={fullName} className="w-full h-full object-cover rounded-full" />
                         ) : (
@@ -296,22 +282,22 @@ export default function CustomerProfile() {
                     </button>
                 </div>
 
-                <div className="flex-1 min-w-0 space-y-1">
-                    <div className="flex items-center gap-2">
-                        <h2 className="text-lg sm:text-xl font-black text-neutral-900 dark:text-white truncate">
+                <div className="flex-1 basis-36 min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <h2 className="text-lg sm:text-xl font-bold text-ui-text [overflow-wrap:anywhere]">
                             {fullName}
                         </h2>
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 text-[10px] font-black uppercase shrink-0">
+                        {merchant ? <span className="text-sm text-ui-muted">Seller</span> : <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-ui-warning-bg text-ui-warning-text text-xs font-semibold max-w-full">
                             <Sparkles size={10} />
                             <span>Gold</span>
-                        </span>
+                        </span>}
                     </div>
 
-                    <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">
+                    <p className="text-sm text-ui-muted [overflow-wrap:anywhere]">
                         {email || 'No email provided'}
                     </p>
                     {localPhone && (
-                        <p className="text-[11px] text-neutral-400 font-mono">
+                        <p className="text-sm text-ui-muted font-mono">
                             +255 {localPhone}
                         </p>
                     )}
@@ -320,32 +306,28 @@ export default function CustomerProfile() {
 
             {/* Seller Application Banner */}
             {activeApplication && (
-                <div className={`p-5 rounded-3xl border shadow-xs space-y-3 relative overflow-hidden transition-all ${
+                <div className={`rounded-2xl p-4 sm:p-5 space-y-3 [overflow-wrap:anywhere] ${
                     isAwaitingSignature
-                        ? 'bg-amber-500/10 border-amber-500/30 text-amber-950 dark:text-amber-200'
-                        : 'bg-blue-500/10 border-blue-500/30 text-blue-950 dark:text-blue-200'
+                        ? 'bg-ui-warning-bg text-ui-warning-text'
+                        : 'bg-ui-info-bg text-ui-info-text'
                 }`}>
                     <div className="flex items-start gap-3.5">
-                        <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
-                            isAwaitingSignature
-                                ? 'bg-amber-500 text-white shadow-md'
-                                : 'bg-blue-500 text-white shadow-md'
-                        }`}>
+                        <div className="pt-0.5 shrink-0" aria-hidden="true">
                             {isAwaitingSignature ? <PenTool size={20} /> : <FileText size={20} />}
                         </div>
                         <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2">
-                                <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/60 dark:bg-black/30">
+                            <div className="space-y-0.5">
+                                <span className="block text-sm font-medium">
                                     Seller Application
                                 </span>
-                                <span className="text-[11px] font-bold opacity-80 truncate">
+                                <span className="block text-base font-bold">
                                     {activeApplication.store_name}
                                 </span>
                             </div>
                             <h4 className="text-sm font-black mt-1">
                                 {isAwaitingSignature ? 'Action Required: Sign Your Seller Contract' : 'Application Under Review'}
                             </h4>
-                            <p className="text-xs opacity-80 mt-0.5 leading-relaxed">
+                            <p className="text-sm mt-1">
                                 {isAwaitingSignature
                                     ? `Your seller agreement for ${activeApplication.store_name} is ready. Sign electronically to proceed.`
                                     : `Your application for ${activeApplication.store_name} is currently being reviewed by the Chapuu onboarding team.`}
@@ -371,195 +353,208 @@ export default function CustomerProfile() {
                 </div>
             )}
 
-            {/* 3-Stat Card (Orders, Points, Saved Spots) */}
-            <div className="grid grid-cols-3 gap-3">
+            {!merchant && <>
+            <div className="grid grid-cols-3 gap-1 rounded-2xl bg-ui-panel p-1 [overflow-wrap:anywhere]">
                 {/* Orders */}
                 <button
                     onClick={() => navigate('/orders')}
-                    className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600 rounded-2xl p-3.5 sm:p-4 text-center space-y-1 transition-all shadow-xs cursor-pointer group"
+                    className="min-w-0 rounded-xl p-2 sm:p-4 text-center space-y-1 hover:bg-ui-inset transition-colors cursor-pointer"
                 >
-                    <div className="w-8 h-8 rounded-full bg-rose-500/10 text-[#EB4D2D] flex items-center justify-center mx-auto group-hover:scale-110 transition-transform">
+                    <div className="flex justify-center text-ui-muted">
                         <ShoppingBag size={16} />
                     </div>
                     <div className="text-base sm:text-lg font-black text-neutral-900 dark:text-white">
                         {orderCount}
                     </div>
-                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400 font-semibold">
+                    <div className="text-xs text-neutral-500 dark:text-neutral-400 font-semibold">
                         Orders
                     </div>
                 </button>
 
                 {/* Loyalty Points */}
-                <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-3.5 sm:p-4 text-center space-y-1 shadow-xs">
-                    <div className="w-8 h-8 rounded-full bg-amber-500/10 text-amber-500 flex items-center justify-center mx-auto">
+                <div className="min-w-0 p-2 sm:p-4 text-center space-y-1">
+                    <div className="flex justify-center text-ui-muted">
                         <Award size={16} />
                     </div>
                     <div className="text-base sm:text-lg font-black text-neutral-900 dark:text-white">
                         {loyaltyPoints}
                     </div>
-                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400 font-semibold">
+                    <div className="text-xs text-neutral-500 dark:text-neutral-400 font-semibold">
                         Points
                     </div>
                 </div>
 
                 {/* Saved Spots (Real data from savedStores) */}
                 <button
-                    onClick={() => navigate('/stores')}
-                    className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600 rounded-2xl p-3.5 sm:p-4 text-center space-y-1 transition-all shadow-xs cursor-pointer group"
+                    onClick={() => navigate('/?view=places')}
+                    className="min-w-0 rounded-xl p-2 sm:p-4 text-center space-y-1 hover:bg-ui-inset transition-colors cursor-pointer"
                 >
-                    <div className="w-8 h-8 rounded-full bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto group-hover:scale-110 transition-transform">
-                        <Heart size={16} className="fill-rose-500" />
+                    <div className="flex justify-center text-ui-muted">
+                        <Heart size={16} />
                     </div>
                     <div className="text-base sm:text-lg font-black text-neutral-900 dark:text-white">
                         {safeSavedStores.length}
                     </div>
-                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400 font-semibold">
+                    <div className="text-xs text-neutral-500 dark:text-neutral-400 font-semibold">
                         Saved
                     </div>
                 </button>
             </div>
 
             {/* Loyalty Rewards Progress Bar Card */}
-            <div className="bg-gradient-to-br from-neutral-900 to-neutral-950 text-white rounded-3xl p-5 border border-neutral-800 shadow-md space-y-3 relative overflow-hidden">
-                <div className="flex items-center justify-between">
+            <div className="rounded-2xl bg-ui-warning-bg text-ui-warning-text p-4 sm:p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                        <Award size={18} className="text-amber-400" />
-                        <span className="text-xs font-black uppercase tracking-wider text-amber-400">
+                        <Award size={18} className="shrink-0" />
+                        <span className="text-sm font-semibold">
                             Chapuu Rewards
                         </span>
                     </div>
-                    <span className="text-xs font-bold text-neutral-300">
+                    <span className="text-sm font-semibold">
                         {rewardProgress}% unlocked
                     </span>
                 </div>
 
                 <div>
-                    <h3 className="text-sm sm:text-base font-bold text-white">
+                    <h3 className="text-base font-bold">
                         {pointsToNextReward} pts to your next free treat!
                     </h3>
-                    <p className="text-xs text-neutral-400 mt-0.5">
+                    <p className="text-sm mt-0.5">
                         Order your favorite dishes to earn 1 pt for every TSh 1,000 spent.
                     </p>
                 </div>
 
                 {/* Visual Progress Bar */}
-                <div className="w-full h-2 rounded-full bg-neutral-800 overflow-hidden">
+                <div className="w-full h-2 rounded-full bg-ui-warning-border overflow-hidden">
                     <div
-                        className="h-full bg-gradient-to-r from-amber-400 to-[#EB4D2D] transition-all duration-700"
+                        className="h-full bg-ui-warning-text transition-all duration-700"
                         style={{ width: `${rewardProgress}%` }}
                     />
                 </div>
             </div>
 
+            </>}
             {/* Grouped Settings Menus (ORDERING, PREFERENCES, APPEARANCE, SUPPORT) */}
             <div className="space-y-6">
-                {/* 1. ORDERING SECTION */}
+                {!merchant && <>
                 <div className="space-y-2">
-                    <h3 className="text-[11px] font-black uppercase tracking-wider text-neutral-400 dark:text-neutral-500 px-3">
+                    <h3 className="px-3 text-sm font-semibold text-ui-text">
                         Ordering
                     </h3>
-                    <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl divide-y divide-neutral-100 dark:divide-neutral-800 shadow-xs overflow-hidden">
+                    <div className="rounded-2xl bg-ui-panel divide-y divide-ui-border">
                         <button
                             onClick={() => navigate('/orders')}
-                            className="w-full flex items-center justify-between p-4 hover:bg-neutral-50 dark:hover:bg-neutral-800/40 transition-colors cursor-pointer text-left"
+                            className="w-full flex items-center justify-between gap-3 px-3 py-3.5 rounded-xl hover:bg-ui-inset transition-colors cursor-pointer text-left"
                         >
                             <div className="flex items-center gap-3">
-                                <div className="w-9 h-9 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-700 dark:text-neutral-300">
+                                <div className="shrink-0 text-ui-muted">
                                     <ShoppingBag size={17} />
                                 </div>
                                 <div>
-                                    <div className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-white">
+                                    <div className="text-sm font-semibold text-neutral-900 dark:text-white">
                                         Your Orders & Receipts
                                     </div>
-                                    <div className="text-[11px] text-neutral-400">
+                                    <div className="text-sm text-ui-muted">
                                         Track active orders and review order history
                                     </div>
                                 </div>
                             </div>
-                            <ChevronRight size={16} className="text-neutral-400" />
+                            <ChevronRight size={16} className="shrink-0 text-ui-muted" />
                         </button>
 
                         <button
-                            onClick={() => navigate('/reserve')}
-                            className="w-full flex items-center justify-between p-4 hover:bg-neutral-50 dark:hover:bg-neutral-800/40 transition-colors cursor-pointer text-left"
+                            onClick={() => navigate('/orders?tab=reservations')}
+                            className="w-full flex items-center justify-between gap-3 px-3 py-3.5 rounded-xl hover:bg-ui-inset transition-colors cursor-pointer text-left"
                         >
                             <div className="flex items-center gap-3">
-                                <div className="w-9 h-9 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-700 dark:text-neutral-300">
+                                <div className="shrink-0 text-ui-muted">
                                     <Award size={17} />
                                 </div>
                                 <div>
-                                    <div className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-white">
+                                    <div className="text-sm font-semibold text-neutral-900 dark:text-white">
                                         Table Reservations
                                     </div>
-                                    <div className="text-[11px] text-neutral-400">
+                                    <div className="text-sm text-ui-muted">
                                         Book a table or view upcoming dining spots
                                     </div>
                                 </div>
                             </div>
-                            <ChevronRight size={16} className="text-neutral-400" />
+                            <ChevronRight size={16} className="shrink-0 text-ui-muted" />
                         </button>
                     </div>
                 </div>
 
+                </>}
                 {/* 2. PREFERENCES SECTION */}
                 <div className="space-y-2">
-                    <h3 className="text-[11px] font-black uppercase tracking-wider text-neutral-400 dark:text-neutral-500 px-3">
+                    <h3 className="px-3 text-sm font-semibold text-ui-text">
                         Preferences
                     </h3>
-                    <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl divide-y divide-neutral-100 dark:divide-neutral-800 shadow-xs overflow-hidden">
+                    <div className="rounded-2xl bg-ui-panel divide-y divide-ui-border">
+                        <CurrencySetting />
+                        {!merchant && <>
                         {/* Veg Mode Switch */}
-                        <div className="flex items-center justify-between p-4">
+                        <div className="flex items-center justify-between gap-3 px-3 py-3.5">
                             <div className="flex items-center gap-3">
-                                <div className="w-9 h-9 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+                                <div className="shrink-0 text-ui-muted">
                                     <Leaf size={17} />
                                 </div>
                                 <div>
-                                    <div className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-white">
+                                    <div className="text-sm font-semibold text-neutral-900 dark:text-white">
                                         Vegetarian / Healthy Mode
                                     </div>
-                                    <div className="text-[11px] text-neutral-400">
+                                    <div className="text-sm text-ui-muted">
                                         Prioritize vegetarian and healthy dishes in discovery
                                     </div>
                                 </div>
                             </div>
                             <button
+                                type="button"
+                                role="switch"
+                                aria-label="Vegetarian and healthy mode"
+                                aria-checked={vegMode}
                                 onClick={handleToggleVegMode}
-                                className={`w-11 h-6 rounded-full transition-colors relative cursor-pointer ${
-                                    vegMode ? 'bg-emerald-600' : 'bg-neutral-300 dark:bg-neutral-700'
+                                className={`w-11 h-6 shrink-0 rounded-full transition-colors relative cursor-pointer ${
+                                    vegMode ? 'bg-ui-primary' : 'bg-ui-outline'
                                 }`}
                             >
-                                <div className={`w-5 h-5 rounded-full bg-white transition-transform transform ${
+                                <div className={`w-5 h-5 rounded-full bg-ui-on-primary transition-transform transform ${
                                     vegMode ? 'translate-x-5.5' : 'translate-x-0.5'
                                 } shadow-xs`} />
                             </button>
                         </div>
 
+                        </>}
                         {/* Notifications */}
-                        <div className="flex items-center justify-between p-4">
+                        <div className="flex items-center justify-between gap-3 px-3 py-3.5">
                             <div className="flex items-center gap-3">
-                                <div className="w-9 h-9 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-700 dark:text-neutral-300">
+                                <div className="shrink-0 text-ui-muted">
                                     <Bell size={17} />
                                 </div>
                                 <div>
-                                    <div className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-white">
+                                    <div className="text-sm font-semibold text-neutral-900 dark:text-white">
                                         Order Notifications & SMS
                                     </div>
-                                    <div className="text-[11px] text-neutral-400">
+                                    <div className="text-sm text-ui-muted">
                                         Real-time delivery milestones and kitchen updates
                                     </div>
                                 </div>
                             </div>
                             <button
+                                type="button"
+                                role="switch"
+                                aria-label="Order notifications and SMS"
+                                aria-checked={notificationsEnabled}
                                 onClick={() => {
                                     triggerHaptic(hapticPatterns.light);
                                     setNotificationsEnabled(!notificationsEnabled);
                                     toast.success(!notificationsEnabled ? "Notifications enabled" : "Notifications muted");
                                 }}
-                                className={`w-11 h-6 rounded-full transition-colors relative cursor-pointer ${
-                                    notificationsEnabled ? 'bg-neutral-900 dark:bg-white' : 'bg-neutral-300 dark:bg-neutral-700'
+                                className={`w-11 h-6 shrink-0 rounded-full transition-colors relative cursor-pointer ${
+                                    notificationsEnabled ? 'bg-ui-primary' : 'bg-ui-outline'
                                 }`}
                             >
-                                <div className={`w-5 h-5 rounded-full bg-white dark:bg-neutral-950 transition-transform transform ${
+                                <div className={`w-5 h-5 rounded-full bg-ui-on-primary transition-transform transform ${
                                     notificationsEnabled ? 'translate-x-5.5' : 'translate-x-0.5'
                                 } shadow-xs`} />
                             </button>
@@ -569,30 +564,34 @@ export default function CustomerProfile() {
 
                 {/* 3. APPEARANCE SECTION */}
                 <div className="space-y-2">
-                    <h3 className="text-[11px] font-black uppercase tracking-wider text-neutral-400 dark:text-neutral-500 px-3">
+                    <h3 className="px-3 text-sm font-semibold text-ui-text">
                         Appearance
                     </h3>
-                    <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-4 flex items-center justify-between shadow-xs">
+                    <div className="rounded-2xl bg-ui-panel p-3 flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3">
-                            <div className="w-9 h-9 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-700 dark:text-neutral-300">
+                            <div className="shrink-0 text-ui-muted">
                                 {isDarkMode ? <Moon size={17} /> : <Sun size={17} />}
                             </div>
                             <div>
-                                <div className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-white">
+                                <div className="text-sm font-semibold text-neutral-900 dark:text-white">
                                     Dark Mode
                                 </div>
-                                <div className="text-[11px] text-neutral-400">
+                                <div className="text-sm text-ui-muted">
                                     {isDarkMode ? "Dark theme active" : "Light theme active"}
                                 </div>
                             </div>
                         </div>
                         <button
+                            type="button"
+                            role="switch"
+                            aria-label="Dark mode"
+                            aria-checked={isDarkMode}
                             onClick={handleToggleTheme}
-                            className={`w-11 h-6 rounded-full transition-colors relative cursor-pointer ${
-                                isDarkMode ? 'bg-amber-500' : 'bg-neutral-300'
+                            className={`w-11 h-6 shrink-0 rounded-full transition-colors relative cursor-pointer ${
+                                isDarkMode ? 'bg-ui-primary' : 'bg-ui-outline'
                             }`}
                         >
-                            <div className={`w-5 h-5 rounded-full bg-white transition-transform transform ${
+                            <div className={`w-5 h-5 rounded-full bg-ui-on-primary transition-transform transform ${
                                 isDarkMode ? 'translate-x-5.5' : 'translate-x-0.5'
                             } shadow-xs`} />
                         </button>
@@ -601,48 +600,48 @@ export default function CustomerProfile() {
 
                 {/* 4. SUPPORT & LEGAL */}
                 <div className="space-y-2">
-                    <h3 className="text-[11px] font-black uppercase tracking-wider text-neutral-400 dark:text-neutral-500 px-3">
+                    <h3 className="px-3 text-sm font-semibold text-ui-text">
                         Support & Info
                     </h3>
-                    <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl divide-y divide-neutral-100 dark:divide-neutral-800 shadow-xs overflow-hidden">
+                    <div className="rounded-2xl bg-ui-panel divide-y divide-ui-border">
                         <Link
                             to="/faq"
-                            className="flex items-center justify-between p-4 hover:bg-neutral-50 dark:hover:bg-neutral-800/40 transition-colors"
+                            className="flex items-center justify-between gap-3 px-3 py-3.5 rounded-xl hover:bg-ui-inset transition-colors"
                         >
                             <div className="flex items-center gap-3">
-                                <div className="w-9 h-9 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-700 dark:text-neutral-300">
+                                <div className="shrink-0 text-ui-muted">
                                     <HelpCircle size={17} />
                                 </div>
                                 <div>
-                                    <div className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-white">
+                                    <div className="text-sm font-semibold text-neutral-900 dark:text-white">
                                         Help Center & FAQs
                                     </div>
-                                    <div className="text-[11px] text-neutral-400">
+                                    <div className="text-sm text-ui-muted">
                                         Ordering guides, payments, and delivery help
                                     </div>
                                 </div>
                             </div>
-                            <ChevronRight size={16} className="text-neutral-400" />
+                            <ChevronRight size={16} className="shrink-0 text-ui-muted" />
                         </Link>
 
                         <Link
                             to="/terms"
-                            className="flex items-center justify-between p-4 hover:bg-neutral-50 dark:hover:bg-neutral-800/40 transition-colors"
+                            className="flex items-center justify-between gap-3 px-3 py-3.5 rounded-xl hover:bg-ui-inset transition-colors"
                         >
                             <div className="flex items-center gap-3">
-                                <div className="w-9 h-9 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-700 dark:text-neutral-300">
+                                <div className="shrink-0 text-ui-muted">
                                     <Shield size={17} />
                                 </div>
                                 <div>
-                                    <div className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-white">
+                                    <div className="text-sm font-semibold text-neutral-900 dark:text-white">
                                         Terms & Privacy Policy
                                     </div>
-                                    <div className="text-[11px] text-neutral-400">
+                                    <div className="text-sm text-ui-muted">
                                         User agreement and data security
                                     </div>
                                 </div>
                             </div>
-                            <ChevronRight size={16} className="text-neutral-400" />
+                            <ChevronRight size={16} className="shrink-0 text-ui-muted" />
                         </Link>
                     </div>
                 </div>
@@ -651,10 +650,10 @@ export default function CustomerProfile() {
                 <div className="pt-2">
                     <button
                         onClick={handleLogout}
-                        className="w-full py-3.5 px-4 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98 shadow-xs"
+                        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-ui-error-bg px-4 text-sm font-semibold text-ui-error-text"
                     >
                         <LogOut size={16} />
-                        <span>Log Out of Chapuu</span>
+                        <span>Sign out</span>
                     </button>
                 </div>
             </div>
@@ -706,7 +705,7 @@ export default function CustomerProfile() {
 
                             <div className="grid grid-cols-2 gap-3">
                                 <div className="space-y-1">
-                                    <label className="text-[11px] font-bold text-neutral-500 dark:text-neutral-400">First Name</label>
+                                    <label className="text-xs font-bold text-neutral-500 dark:text-neutral-400">First Name</label>
                                     <input
                                         type="text"
                                         value={firstName}
@@ -715,7 +714,7 @@ export default function CustomerProfile() {
                                     />
                                 </div>
                                 <div className="space-y-1">
-                                    <label className="text-[11px] font-bold text-neutral-500 dark:text-neutral-400">Last Name</label>
+                                    <label className="text-xs font-bold text-neutral-500 dark:text-neutral-400">Last Name</label>
                                     <input
                                         type="text"
                                         value={lastName}
@@ -726,7 +725,7 @@ export default function CustomerProfile() {
                             </div>
 
                             <div className="space-y-1">
-                                <label className="text-[11px] font-bold text-neutral-500 dark:text-neutral-400">Phone Number</label>
+                                <label className="text-xs font-bold text-neutral-500 dark:text-neutral-400">Phone Number</label>
                                 <div className="flex items-center rounded-xl bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 px-3 py-2">
                                     <span className="text-xs font-bold text-neutral-400 mr-2">+255</span>
                                     <input
@@ -763,7 +762,7 @@ export default function CustomerProfile() {
             <AnimatePresence>
                 {showSignatureModal && activeApp && (
                     <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-                        <motion.div
+                        <Motion.div
                             initial={{ scale: 0.95, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
                             exit={{ scale: 0.95, opacity: 0 }}
@@ -795,7 +794,7 @@ export default function CustomerProfile() {
 
                                 <div className="space-y-4">
                                     <div className="border-l-2 border-neutral-300 dark:border-neutral-700 pl-3.5">
-                                        <h4 className="font-bold text-neutral-900 dark:text-white uppercase tracking-wider text-[11px] mb-1">
+                                        <h4 className="font-bold text-neutral-900 dark:text-white uppercase tracking-wider text-xs mb-1">
                                             Liability and Quality Compliance
                                         </h4>
                                         <p className="text-xs text-neutral-600 dark:text-neutral-400">
@@ -805,7 +804,7 @@ export default function CustomerProfile() {
 
                                     {activeApp.trial_period_days > 0 && (
                                         <div className="border-l-2 border-emerald-500 pl-3.5 bg-emerald-500/5 py-2 pr-2 rounded-r-xl">
-                                            <h4 className="font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider text-[11px] mb-1 flex items-center gap-1.5">
+                                            <h4 className="font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider text-xs mb-1 flex items-center gap-1.5">
                                                 <Star size={13} /> Free Trial Period
                                             </h4>
                                             <p className="text-xs text-neutral-600 dark:text-neutral-400">
@@ -815,7 +814,7 @@ export default function CustomerProfile() {
                                     )}
 
                                     <div className="border-l-2 border-neutral-300 dark:border-neutral-700 pl-3.5">
-                                        <h4 className="font-bold text-neutral-900 dark:text-white uppercase tracking-wider text-[11px] mb-1">
+                                        <h4 className="font-bold text-neutral-900 dark:text-white uppercase tracking-wider text-xs mb-1">
                                             Electronic Binding Signature
                                         </h4>
                                         <p className="text-xs text-neutral-600 dark:text-neutral-400">
@@ -872,7 +871,7 @@ export default function CustomerProfile() {
                                     {isSigning ? "Signing..." : "Sign & Agree"}
                                 </button>
                             </div>
-                        </motion.div>
+                        </Motion.div>
                     </div>
                 )}
             </AnimatePresence>
