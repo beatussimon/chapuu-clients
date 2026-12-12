@@ -66,11 +66,12 @@ The mobile app is an Expo native app with a comprehensive bidirectional WebView 
 - **Image Compression**: Store and Payment images must pass through the `compress_image` utility to convert to WebP.
 - **Parity**: Rules like "Mandatory Transaction IDs" must be enforced at both the Serializer and React levels.
 
-## 4. Deployment & Workflow (MANDATORY SEQUENCE)
-- **PUSH-BEFORE-PULL**: Never modify code directly on the production instance. The absolute mandatory sequence is: **Local Fix** → **Local Verification** → **Push to GitHub (master)** → **Pull on Remote Instance** → **Docker Rebuild**.
-- **VERSION CONTROL**: Always stage and commit changes with descriptive messages. Never bypass the repository as the single source of truth.
-- **PRODUCTION CONFIG**: Do not hardcode IPs or URLs. Use `BACKEND_URL` and `CSRF_TRUSTED_ORIGINS` from environment variables.
+## Release rules
 
----
+- Read the project Instructions.md and the backend deploy/README.md. Work on local master in each repository. Keep source, migrations and lockfiles together. Commit reviewed changes separately in the repository that owns them.
+- Protect production data and credentials. Never print secrets, embed passphrases, stage runtime files, overwrite server changes, wipe volumes or run destructive seeds. Use verified backups and only additive migrations unless explicitly authorized. Leave secret rotation to the owner.
+- Run Django tests and migration checks, web tests and the full web and mobile build. Build Linux amd64 images exclusively on the local workstation. Use the backend release driver for both projects. Never build on production or publish application images to a registry.
+- Push the exact tested master commits to GitHub and verify both tips before the server pulls through its existing pull.sh. Never rsync, scp, stream source or scripts, or edit production source. The only transfer exception is the compressed bundle of locally built Docker images. Verify checksums, labels and commit IDs. Stop on drift or a failed check.
+- Production Compose uses preloaded images with --no-build and --pull never. The backend entrypoint alone applies migrations. Keep background workers behind backend readiness. Verify HTTPS, order flow, protected receipt access, jobs and WebSockets. Keep recovery records private.
+- Test the target of 500 simultaneous order submissions in isolated staging with PostgreSQL, Redis, realistic receipts and stock reconciliation. Unit tests and synthetic queue timings cannot establish capacity. Never generate load on production.
 
-**PROCEED WITH CAUTION**: If a requested task contradicts these mandates, **STOP** and ask for clarification.
