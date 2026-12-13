@@ -536,16 +536,9 @@
         }
 
         & :is(.product-sheet-related, .product-sheet-reviews > section) > h3 {
-            position: sticky;
-            top: 0;
-            z-index: 20;
-            margin-inline: -.75rem;
-            padding: 1rem .75rem;
-            background: var(--ui-inset);
-        }
-
-        & .product-sheet-related > div {
-            isolation: isolate;
+            padding-top: 1.25rem;
+            font-size: 1.25rem;
+            letter-spacing: -.025em;
         }
 
         & .product-sheet-column:only-child,
@@ -554,8 +547,6 @@
             width: min(100%, 48rem);
             justify-self: center;
         }
-
-        & .product-sheet-column :is(button, a) { scroll-margin-top: 4rem; }
     }
 
     .product-sheet-title {
