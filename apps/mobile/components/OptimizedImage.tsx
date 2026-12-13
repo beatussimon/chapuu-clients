@@ -6,7 +6,6 @@ import {
   StyleProp,
   Image,
   ImageProps,
-  ActivityIndicator,
   ImageResizeMode,
 } from 'react-native';
 import { ChefHat, ShoppingBag, Utensils, User } from 'lucide-react-native';
@@ -22,8 +21,7 @@ interface OptimizedImageProps extends Omit<ImageProps, 'source' | 'resizeMode'> 
   /** Style applied to the outer wrapper View */
   wrapperStyle?: StyleProp<ViewStyle>;
   /**
-   * When true, shows a gold ActivityIndicator spinner while the image loads.
-   * Ideal for hero / lightbox images where the user is actively waiting.
+   * Show a neutral placeholder while the image loads.
    */
   showLoader?: boolean;
   /**
@@ -111,9 +109,7 @@ export default function OptimizedImage({
 
       {/* Loading skeleton — only when showLoader is enabled and image is still fetching */}
       {showLoader && isLoading && (
-        <View style={styles.loaderOverlay} pointerEvents="none">
-          <ActivityIndicator size="large" color={colors.primary[500]} />
-        </View>
+        <View style={styles.loaderOverlay} pointerEvents="none" />
       )}
     </View>
   );

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Modal, ActivityIndicator, Platform, TouchableWithoutFeedback } from 'react-native';
+import { View, Text, StyleSheet, Modal, Platform, TouchableWithoutFeedback } from 'react-native';
 import ScalePressable, { ScaleIconButton } from '../../components/ScalePressable';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { X, Clock, AlertCircle } from 'lucide-react-native';
@@ -96,7 +96,7 @@ export function RescheduleModal({ visible, orderId, currentScheduledTime, onClos
                   <Text style={styles.cancelBtnText}>Cancel</Text>
                 </ScalePressable>
                 <ScalePressable style={[styles.btn, styles.submitBtn]} onPress={handleSubmit} disabled={loading}>
-                  {loading ? <ActivityIndicator color="#020617" /> : <Text style={styles.submitBtnText}>Confirm Change</Text>}
+                  {loading ? <Text style={styles.submitBtnText}>Sending…</Text> : <Text style={styles.submitBtnText}>Confirm Change</Text>}
                 </ScalePressable>
               </View>
             </View>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, StyleSheet } from 'react-native';
 import ScalePressable, { ScaleIconButton } from '../ScalePressable';
 import { MapPin } from 'lucide-react-native';
 import * as Location from 'expo-location';
@@ -164,13 +164,11 @@ export function DeliveryLocationPicker({
           <ScalePressable
             style={styles.gpsButton}
             onPress={handleGetLocation}
+            accessibilityLabel={activeIsLocating ? 'Locating' : 'Use current location'}
+            accessibilityState={{ busy: activeIsLocating }}
             disabled={activeIsLocating}
           >
-            {activeIsLocating ? (
-              <ActivityIndicator size="small" color={colors.primary[500]} />
-            ) : (
-              <MapPin size={20} color={colors.primary[500]} />
-            )}
+            <MapPin size={20} color={activeIsLocating ? activeColors.border : colors.primary[500]} />
           </ScalePressable>
         </View>
       </View>

@@ -1,6 +1,6 @@
 import { SeasonalWordmark } from './SeasonalAccent';
 import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
-import { StyleSheet, View, ActivityIndicator, Platform, Image, Linking, BackHandler, Vibration, Text, Animated, Keyboard } from 'react-native';
+import { StyleSheet, View, Platform, Image, Linking, BackHandler, Vibration, Text, Animated, Keyboard } from 'react-native';
 import ScalePressable, { ScaleIconButton } from './ScalePressable';
 import { CustomAlert } from './CustomAlert';
 import { WebView } from 'react-native-webview';
@@ -392,7 +392,6 @@ export default function WebViewTab({ path, onStateUpdate }: WebViewTabProps) {
           {showLoader && (
             <Animated.View pointerEvents="none" style={[styles.loadingContainer, { opacity: overlayOpacity, backgroundColor: activeBg }]}>
               <Image source={require('../assets/favicon.png')} style={{ width: 80, height: 80, resizeMode: 'contain' }} />
-              <ActivityIndicator size="small" color="#eab308" style={{ marginTop: 24 }} />
             </Animated.View>
           )}
         </View>

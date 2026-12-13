@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Modal, ActivityIndicator, TextInput, Platform, TouchableWithoutFeedback, Keyboard } from 'react-native';
+import { View, Text, StyleSheet, Modal, TextInput, Platform, TouchableWithoutFeedback, Keyboard } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { X, Star } from 'lucide-react-native';
 import Animated, { SlideInDown } from 'react-native-reanimated';
@@ -132,7 +132,7 @@ export function ReviewModal({ items, reviewed, visible, orderId, storeId, onClos
             />
 
             <ScalePressable style={[styles.submitBtn, loading && { opacity: 0.7 }]} onPress={handleSubmit} disabled={loading}>
-              {loading ? <ActivityIndicator color="#020617" /> : <Text style={styles.submitBtnText}>Submit Review</Text>}
+              {loading ? <Text style={styles.submitBtnText}>Submitting…</Text> : <Text style={styles.submitBtnText}>Submit Review</Text>}
             </ScalePressable>
           </Animated.View>
         </KeyboardAwareScrollView>

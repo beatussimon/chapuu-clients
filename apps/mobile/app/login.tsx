@@ -5,7 +5,6 @@ import {
   Text, 
   TextInput, 
   Platform, 
-  ActivityIndicator,
   Animated
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
@@ -237,7 +236,7 @@ export default function LoginScreen() {
                 disabled={isLoading}
               >
                 {isLoading ? (
-                  <ActivityIndicator size="small" color="#020617" />
+                  <Text style={styles.loginButtonText}>Signing in…</Text>
                 ) : (
                   <Text style={styles.loginButtonText}>LOG IN</Text>
                 )}

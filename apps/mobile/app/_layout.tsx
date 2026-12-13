@@ -5,7 +5,6 @@ import * as SecureStore from 'expo-secure-store';
 import * as Linking from 'expo-linking';
 import { 
   View, 
-  ActivityIndicator, 
   Modal, 
   Text, 
   StyleSheet, 
@@ -579,7 +578,6 @@ export default function RootLayout() {
             source={require('../assets/favicon.png')} 
             style={{ width: 80, height: 80, resizeMode: 'contain' }} 
           />
-          <ActivityIndicator size="small" color="#eab308" />
         </Animated.View>
       )}
 

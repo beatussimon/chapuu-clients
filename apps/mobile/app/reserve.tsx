@@ -1,6 +1,6 @@
 import StoreName from '../components/StoreName';
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Platform, Alert } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import LoadingSkeleton from '../components/LoadingSkeleton';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -231,7 +231,7 @@ export default function ReservationScreen() {
 
         <View style={[styles.footer, { borderTopColor: activeColors.border }]}>
           <ScalePressable style={[styles.primaryBtn, submitting && { opacity: 0.7 }]} onPress={handleReserve} disabled={submitting || loading}>
-            {submitting ? <ActivityIndicator color={colors.dark[950]} /> : (
+            {submitting ? <Text style={styles.primaryBtnText}>Reserving…</Text> : (
               <Text style={styles.primaryBtnText}>Confirm Reservation</Text>
             )}
           </ScalePressable>

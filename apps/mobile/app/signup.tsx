@@ -5,7 +5,6 @@ import {
   Text, 
   TextInput, 
   Platform, 
-  ActivityIndicator,
   Animated,
   ScrollView
 } from 'react-native';
@@ -387,7 +386,7 @@ export default function SignupScreen() {
             ) : (
               <ScalePressable style={[styles.actionButton, isLoading && styles.disabledButton]} onPress={handleSignup} disabled={isLoading}>
                 {isLoading ? (
-                  <ActivityIndicator size="small" color="#020617" />
+                  <Text style={styles.actionButtonText}>Creating account…</Text>
                 ) : (
                   <>
                     <Text style={styles.actionButtonText}>AGREE & SIGN UP</Text>

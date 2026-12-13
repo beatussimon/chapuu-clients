@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform, Modal, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, TextInput, KeyboardAvoidingView, Platform, Modal, ScrollView } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, User, Mail, Phone, CheckCircle2, Camera, PenTool, FileText, X } from 'lucide-react-native';
@@ -424,7 +424,7 @@ export default function EditProfileScreen() {
 
         <View style={[styles.footer, { borderTopColor: activeColors.border }]}>
           <ScalePressable style={[styles.saveBtn, loading && { opacity: 0.7 }]} onPress={handleSave} disabled={loading}>
-            {loading ? <ActivityIndicator color={colors.dark[950]} /> : (
+            {loading ? <Text style={styles.saveBtnText}>Saving…</Text> : (
               <>
                 <CheckCircle2 size={18} color={colors.dark[950]} />
                 <Text style={styles.saveBtnText}>Save Changes</Text>
@@ -526,7 +526,7 @@ export default function EditProfileScreen() {
                     disabled={isSigning}
                   >
                     {isSigning ? (
-                      <ActivityIndicator color={colors.dark[950]} />
+                      <Text style={styles.agreeBtnText}>Signing…</Text>
                     ) : (
                       <>
                         <PenTool size={16} color={colors.dark[950]} />

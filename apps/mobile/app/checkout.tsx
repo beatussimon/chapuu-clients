@@ -2,7 +2,7 @@ import StoreName from '../components/StoreName';
 import { SendOrderArt } from '../components/orders/OrderMotion';
 import { releaseReceipt } from '../utils/receipt';
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Switch, ActivityIndicator, KeyboardAvoidingView, Platform, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, Switch, KeyboardAvoidingView, Platform, StatusBar } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import * as Location from 'expo-location';
@@ -470,7 +470,7 @@ export default function CheckoutScreen() {
             disabled={isSubmitting || !verified}
           >
             {isSubmitting ? (
-              <ActivityIndicator color="#020617" />
+              <Text style={styles.submitButtonText}>Placing order…</Text>
             ) : (
               <Text style={styles.submitButtonText}>Confirm Order</Text>
             )}
