@@ -26,14 +26,15 @@ export function homepagePreviewVisibility(index: number) {
     return '';
 }
 
-export function DiscoveryProducts({ items, onSelect, shelf, preview = false }: {
+export function DiscoveryProducts({ items, onSelect, shelf, preview = false, twoColumns = false }: {
     items: Item[];
     onSelect: (item: Product) => void;
     shelf?: string;
     preview?: boolean;
+    twoColumns?: boolean;
 }) {
     const { formatPrice } = useCurrency();
-    return <div className={'grid grid-cols-2 gap-x-3 gap-y-5 lg:gap-x-5 ' + responsiveProductColumns}>
+    return <div className={'grid grid-cols-2 gap-x-3 gap-y-5 lg:gap-x-5 ' + (twoColumns ? '' : responsiveProductColumns)}>
         {items.map((item, index) => {
             const distance = distanceLabel(item.distance_km);
             const prep = item.estimated_prep_time_minutes || item.prep_time_minutes;

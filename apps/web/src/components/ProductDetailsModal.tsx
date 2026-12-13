@@ -77,7 +77,7 @@ function ProductForm({ product, store, onRelated, onClose, initialItem, onConfir
     }, []);
     const belowPhoto = wide && images.length > 0;
     const related = onRelated && store && !initialItem && !onConfirm
-        ? <RelatedProducts product={product} storeId={store.id} onSelect={onRelated} formatPrice={formatPrice} />
+        ? <RelatedProducts product={product} store={store} onSelect={onRelated} />
         : null;
 
     function confirm() {

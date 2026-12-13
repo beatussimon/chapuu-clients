@@ -192,7 +192,7 @@
 }
 
 .product-sheet-group legend,
-.product-sheet-related h3,
+.product-sheet-related > h3,
 .product-sheet-reviews h3 {
     font-size: 1.0625rem;
     font-weight: 720;
