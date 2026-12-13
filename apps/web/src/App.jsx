@@ -161,7 +161,7 @@ function StoreBack() {
 
 function TopNavigation({ storeId, storeName, storeBusiness, setBellHost, themeSettings, onChooseLocation, setSearchHost }) {
   const { location: geoLoc, radius: geoRadius, hasLocation } = useGeoLocation();
-  const { cart = [], token, userRole } = useAppStore();
+  const { cart = [], token, userRole, currentUser } = useAppStore();
   const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
   const initialQuery = new URLSearchParams(location.search).get('q') || '';
@@ -196,12 +196,14 @@ function TopNavigation({ storeId, storeName, storeBusiness, setBellHost, themeSe
   if (!showNavigation) return null;
 
   if (userRole === 'SELLER') return (
-    <nav ref={navRef} aria-label="Header" className="app-navigation sticky top-0 z-50 flex items-center justify-between gap-3 bg-ui-canvas px-4 py-2 text-ui-text sm:px-8">
+    <nav ref={navRef} aria-label="Header" className="app-navigation sticky top-0 z-50 flex items-center justify-between gap-3 bg-ui-canvas has-[[aria-expanded=true]]:z-[60] px-4 py-2 text-ui-text sm:px-8">
       <Link to="/seller" className="inline-flex min-h-11 items-center gap-2 font-black tracking-wider"><SeasonalMark alt="" /><SeasonalWordmark /></Link>
-      <div className="flex items-center gap-4">
+      <div className="flex min-w-0 items-center gap-4">
         <div ref={setBellHost} className="hidden lg:flex" />
-        <div className="hidden lg:block"><ProfileDropdown storeId={storeId} storeName={storeName} storeBusiness={storeBusiness} themeControl={<ThemeToggle {...themeSettings} />} /></div>
-        <span className="max-w-[42vw] truncate text-sm font-semibold lg:hidden"><StoreName truncate business={storeBusiness}>{storeName}</StoreName></span>
+        <div className={currentUser?.is_business ? 'min-w-0' : 'hidden lg:block'}>
+          <ProfileDropdown storeId={storeId} storeName={storeName} storeBusiness={storeBusiness} themeControl={<ThemeToggle {...themeSettings} />} />
+        </div>
+        {!currentUser?.is_business && <span className="max-w-[42vw] truncate text-sm font-semibold lg:hidden"><StoreName truncate business={storeBusiness}>{storeName}</StoreName></span>}
       </div>
     </nav>
   );
@@ -882,9 +884,9 @@ function AppLayout() {
             <Route path="/reserve" element={<ProtectedRoute><ReservationForm /></ProtectedRoute>} />
             <Route path="/profile" element={<ProtectedRoute><CustomerProfile /></ProtectedRoute>} />
             <Route path="/renew" element={<ProtectedRoute>{paused || userRole === 'SELLER' ? <SellerBilling renewal /> : <Navigate to="/" replace />}</ProtectedRoute>} />
-            <Route path="/seller" element={<ProtectedRoute role={paused ? 'CUSTOMER' : 'SELLER'}>{paused ? <SellerBilling renewal /> : <SellerDashboard />}</ProtectedRoute>} />
+            <Route path="/seller" element={<ProtectedRoute role={paused ? 'CUSTOMER' : 'SELLER'}>{paused ? <SellerBilling renewal /> : <SellerDashboard businessInHeader={businessOwner && !hideNavigation} />}</ProtectedRoute>} />
             <Route path="/seller/tv" element={<ProtectedRoute role="SELLER"><TVSettings storeId={storeId} /></ProtectedRoute>} />
-            <Route path="/seller/locations" element={<ProtectedRoute role="SELLER">{businessOwner === false ? <Navigate to="/seller" replace /> : <SellerDashboard />}</ProtectedRoute>} />
+            <Route path="/seller/locations" element={<ProtectedRoute role="SELLER">{businessOwner === false ? <Navigate to="/seller" replace /> : <SellerDashboard businessInHeader={businessOwner && !hideNavigation} />}</ProtectedRoute>} />
             <Route path="/seller/menu" element={<ProtectedRoute role="SELLER"><MenuBuilder /></ProtectedRoute>} />
             <Route path="/seller/reservations" element={<ProtectedRoute role="SELLER"><ReservationManager storeId={storeId} /></ProtectedRoute>} />
             <Route path="/seller/inventory" element={<ProtectedRoute role="SELLER"><InventoryDashboard /></ProtectedRoute>} />

@@ -79,7 +79,7 @@ const parseTime12h = (time12hStr) => {
     return `${formattedHours}:${minutesStr}`;
 };
 
-export default function SellerDashboard() {
+export default function SellerDashboard({ businessInHeader = false }) {
     const [orders, setOrders] = useState([]);
     const [orderSyncFailed, setOrderSyncFailed] = useState(false);
     const [printingOrder, setPrintingOrder] = useState(null);
@@ -99,7 +99,7 @@ export default function SellerDashboard() {
         apiClient.get('/business/upgrade/').then(({ data }) => setAgreementStatus(data.request?.status)).catch(() => {});
     }, [userRole]);
     useEffect(() => {
-        if (userRole !== 'SELLER') return;
+        if (userRole !== 'SELLER' || businessInHeader) return;
         refreshAgreement();
         window.addEventListener('focus', refreshAgreement);
         window.addEventListener('chapuu:agreement', refreshAgreement);
@@ -107,7 +107,7 @@ export default function SellerDashboard() {
             window.removeEventListener('focus', refreshAgreement);
             window.removeEventListener('chapuu:agreement', refreshAgreement);
         };
-    }, [refreshAgreement, userRole]);
+    }, [refreshAgreement, userRole, businessInHeader]);
     const { formatPrice } = useCurrency('base');
 
     const restrictedView = {
@@ -964,10 +964,11 @@ export default function SellerDashboard() {
                 userProfile={userProfile}
                 business={userRole === 'SELLER' ? {
                     owner: currentUser?.is_business,
+                    inHeader: businessInHeader,
                     locationsActive,
                     preloadLocations: () => loadLocations().catch(() => {}),
                     label: agreementLabel,
-                    needsSignature: agreementStatus === 'SIGN',
+                    needsSignature: !businessInHeader && agreementStatus === 'SIGN',
                     openAgreement: () => setAgreementOpen(true),
                 } : null}
                 wsConnected={wsConnected} orderSyncFailed={orderSyncFailed}

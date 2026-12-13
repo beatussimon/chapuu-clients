@@ -72,7 +72,7 @@ function SellerNavigationList({ activeView, collapsed = false, items, onSelect, 
                     </button>
                 );
             })}
-            {business && <BusinessMenu business={business} collapsed={collapsed}
+            {business && !business.inHeader && <BusinessMenu business={business} collapsed={collapsed}
                 expandSidebar={expandSidebar} closeDrawer={closeDrawer} />}
         </nav>
     );

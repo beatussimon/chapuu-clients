@@ -1,14 +1,15 @@
 import { StoreName } from './SellerBadge';
 import { workspaceLinks } from './workspaceLinks';
-import { useLocation as useSignOutLocation } from 'react-router-dom';
 import React, { useState, useRef, useEffect, useId } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../store/useStore';
 import {
   ShoppingBag, LogOut, ChevronDown, User,
-  CircleHelp, FileText, Store,
+  CircleHelp, FileSignature, FileText, MapPin, Store,
 } from 'lucide-react';
 import { resolveMediaUrl } from '../utils/imageUtils';
+
+const BusinessAgreement = React.lazy(() => import('./BusinessAgreement'));
 
 interface ProfileDropdownProps {
   themeControl?: React.ReactNode;
@@ -18,10 +19,12 @@ interface ProfileDropdownProps {
 }
 
 export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({ themeControl, storeName, storeBusiness, storeId }) => {
-  const { userRole, currentUser, clearAuth } = useAppStore();
+  const { userRole, currentUser, clearAuth, refreshUserRole } = useAppStore();
   const [isOpen, setIsOpen] = useState(false);
+  const businessOwner = userRole === 'SELLER' && currentUser?.is_business;
+  const [agreementOpen, setAgreementOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const signOutLocation = useSignOutLocation();
+  const location = useLocation();
   const navigate = useNavigate();
 
   const trigger = useRef<HTMLButtonElement>(null);
@@ -56,9 +59,14 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({ themeControl, 
     };
   }, [isOpen]);
 
+  const closeAgreement = () => {
+    setAgreementOpen(false);
+    requestAnimationFrame(() => trigger.current?.focus());
+  };
+
   const handleLogout = () => {
     setIsOpen(false);
-    clearAuth(signOutLocation.key);
+    clearAuth(location.key);
     navigate('/signed-out', { replace: true });
   };
 
@@ -97,19 +105,21 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({ themeControl, 
         aria-controls={isOpen ? panelId : undefined}
         aria-expanded={isOpen}
         onClick={() => setIsOpen(open => !open)}
-        className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-2 py-1.5 text-ui-text hover:bg-ui-inset aria-expanded:bg-ui-inset"
+        className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-full px-2 py-1.5 text-ui-text hover:bg-ui-inset aria-expanded:bg-ui-inset"
       >
-        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-ui-primary text-sm font-bold text-ui-on-primary">
+        <span className={`${businessOwner ? 'hidden lg:grid' : 'grid'} size-7 shrink-0 place-items-center rounded-full bg-ui-primary text-sm font-bold text-ui-on-primary`}>
           {avatar}
         </span>
-        <span className="max-w-[clamp(7rem,14vw,16rem)] truncate text-sm font-semibold" title={storeName || displayName}>
+        <span className="min-w-0 max-w-[42vw] truncate text-sm font-semibold lg:max-w-[clamp(7rem,14vw,16rem)]" title={storeName || displayName}>
           {storeName ? <StoreName truncate business={storeBusiness}>{storeName}</StoreName> : displayName}
         </span>
-        <ChevronDown size={14} aria-hidden="true" className={isOpen ? 'rotate-180' : undefined} />
+        <ChevronDown size={14} aria-hidden="true" className={isOpen ? 'shrink-0 rotate-180' : 'shrink-0'} />
       </button>
 
       {isOpen && (
-        <div id={panelId} className="absolute right-0 top-full z-50 mt-2 w-80 max-w-[94vw] max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-2xl bg-ui-panel text-ui-text shadow-xl p-2">
+        <div id={panelId} className={`z-50 w-80 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-2xl bg-ui-panel p-2 text-ui-text shadow-xl ${businessOwner
+          ? 'fixed right-4 top-[var(--app-top-nav-height,4rem)] max-h-[calc(100dvh-var(--app-top-nav-height,4rem)-var(--app-bottom-nav-height,4rem)-1rem)] lg:absolute lg:right-0 lg:top-full lg:mt-2 lg:max-h-[calc(100dvh-5.5rem)]'
+          : 'absolute right-0 top-full mt-2 max-h-[calc(100dvh-5.5rem)]'}`}>
           <div className="flex items-center gap-1">
             <Link to="/profile" aria-label={`View profile for ${displayName}`} onClick={() => setIsOpen(false)}
               className="flex min-w-0 flex-1 items-center gap-3 rounded-full p-2 hover:bg-ui-inset">
@@ -124,6 +134,24 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({ themeControl, 
             </Link>
             {themeControl}
           </div>
+          {businessOwner && (
+            <section aria-label="Business" className="mt-3">
+              <h3 className="px-3 text-sm font-semibold text-ui-muted">Business</h3>
+              <Link to="/seller/locations" onClick={() => setIsOpen(false)}
+                aria-current={location.pathname === '/seller/locations' ? 'page' : undefined}
+                className="flex min-h-11 items-center gap-3 rounded-full px-3 text-sm font-medium hover:bg-ui-inset aria-[current=page]:bg-ui-inset">
+                <MapPin size={18} className="text-ui-muted" aria-hidden="true" />
+                All locations
+              </Link>
+              <button type="button" aria-haspopup="dialog" onClick={() => {
+                setIsOpen(false);
+                setAgreementOpen(true);
+              }} className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-full px-3 text-sm font-medium hover:bg-ui-inset">
+                <FileSignature size={18} className="text-ui-muted" aria-hidden="true" />
+                Business agreement
+              </button>
+            </section>
+          )}
           {sections.filter(s => s.items.length).map(section => (
             <section key={section.title} aria-label={section.title} className="mt-3">
               <h3 className="text-sm px-3 font-semibold text-ui-muted">{section.title}</h3>
@@ -140,6 +168,11 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({ themeControl, 
             <LogOut size={18} /> Sign out
           </button>
         </div>
+      )}
+      {businessOwner && agreementOpen && (
+        <React.Suspense fallback={<span role="status" className="sr-only">Loading agreement…</span>}>
+          <BusinessAgreement user={undefined} close={closeAgreement} refresh={refreshUserRole} />
+        </React.Suspense>
       )}
     </div>
   );
