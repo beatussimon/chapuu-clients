@@ -1,3 +1,4 @@
+import { releaseReceipt } from '../utils/receipt';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Switch, ActivityIndicator, KeyboardAvoidingView, Platform, StatusBar } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -42,6 +43,9 @@ export default function CheckoutScreen() {
   const [paymentMessage, setPaymentMessage] = useState('');
   const [isInstantPayment, setIsInstantPayment] = useState(false);
   const [receiptUri, setReceiptUri] = useState<string | null>(null);
+  useEffect(() => () => {
+    if (receiptUri) releaseReceipt(receiptUri);
+  }, [receiptUri]);
   
   const [deliveryLocation, setDeliveryLocation] = useState(userLocation?.name || '');
   const [deliveryLatitude, setDeliveryLatitude] = useState<number | null>(userLocation?.lat || null);
@@ -409,6 +413,7 @@ export default function CheckoutScreen() {
             onInstantPaymentChange={setIsInstantPayment}
             userRole={userRole || 'CUSTOMER'}
             receiptUri={receiptUri}
+            locked={isSubmitting}
             onReceiptChange={setReceiptUri}
             total={total}
           />

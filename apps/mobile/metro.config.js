@@ -10,7 +10,8 @@ const config = getDefaultConfig(projectRoot);
 
 // 1. Watch only mobile and shared packages (do not watch root node_modules)
 config.watchFolders = [
-  path.resolve(workspaceRoot, 'packages/shared')
+  path.resolve(workspaceRoot, 'packages/shared'),
+  path.resolve(workspaceRoot, 'apps/web/src/utils/receipt')
 ];
 
 // 2. Let Metro know where to resolve packages and in what order
@@ -22,7 +23,7 @@ config.resolver.nodeModulesPaths = [
 // 4. Ignore non-JS/TS backend files, other monorepo apps, and build outputs
 config.resolver.blockList = [
   /[/\\]chapuu-backend[/\\]/,
-  /[/\\]apps[/\\]web[/\\]/,
+  /[/\\]apps[/\\]web[/\\](?!src[/\\]utils[/\\]receipt(?:[/\\]|$))/,
   /\.git[/\\]/,
   /[/\\]apps[/\\]mobile[/\\]dist[/\\]/,
 ].concat(config.resolver.blockList || []);

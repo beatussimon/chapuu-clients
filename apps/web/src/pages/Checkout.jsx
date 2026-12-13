@@ -1,3 +1,4 @@
+import { ReceiptField, useReceipt } from '../components/ReceiptField';
 import { useAvailability } from '../hooks/useBillingLive';
 import { lineKey, unitPrice, optionText, orderLine } from '../utils/productOptions';
 import ProductDetailsModal from '../components/ProductDetailsModal';
@@ -5,7 +6,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import apiClient from '../api/client';
 import { useAppStore } from '../store/useStore';
-import { CreditCard, ShoppingCart, MapPin, Store, Utensils, ArrowLeft, Send, ShoppingBag, Clock, Upload, CheckCircle2, X } from 'lucide-react';
+import { CreditCard, ShoppingCart, MapPin, Store, Utensils, ArrowLeft, Send, ShoppingBag, Clock, X } from 'lucide-react';
 import { useCurrency } from '../utils/useCurrency';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
@@ -63,15 +64,14 @@ export default function Checkout() {
     const [phoneEdit, setPhoneEdit] = useState(null);
     const [profilePhone, setProfilePhone] = useState(null);
     const customerPhone = phoneEdit ?? parseLocalPhoneNumber(profilePhone ?? currentUser?.phone_number).replace(/[^0-9]/g, '');
-    const receiptInput = useRef(null);
-    const [receiptError, setReceiptError] = useState('');
+    const receipt = useReceipt();
+    const { file: paymentReceipt, input: receiptInput, setError: setReceiptError } = receipt;
     const [deliveryLocation, setDeliveryLocation] = useState('');
     const [deliveryLatitude, setDeliveryLatitude] = useState('');
     const [deliveryLongitude, setDeliveryLongitude] = useState('');
     const [deliveryDirections, setDeliveryDirections] = useState('');
     const [isLocatingCustomer, setIsLocatingCustomer] = useState(false);
     const [paymentMessage, setPaymentMessage] = useState('');
-    const [paymentReceipt, setPaymentReceipt] = useState(null);
     const [isCheckingOut, setIsCheckingOut] = useState(false);
     const [isInstantPayment, setIsInstantPayment] = useState(false);
 
@@ -237,7 +237,7 @@ export default function Checkout() {
     const cartTotal = storeCart.reduce((sum, item) => sum + unitPrice(item) * item.quantity, 0);
 
     const handleCheckout = async () => {
-        if (isCheckingOut) return;
+        if (isCheckingOut || (!isInstantPayment && receipt.busy)) return;
         if (!isInstantPayment && !verifiedStore) {
             toast.error('Wait for the store payment details to load before submitting.');
             return;
@@ -705,37 +705,7 @@ export default function Checkout() {
                                         className="mb-3 w-full resize-none rounded-xl bg-ui-inset px-3 py-3 text-base text-ui-text focus-visible:outline-2 focus-visible:outline-ui-text"
                                     ></textarea>
 
-                                    <div className="mb-1.5 flex items-center justify-between text-sm">
-                                        <label htmlFor="checkout-receipt" className="font-semibold">Payment receipt</label>
-                                        <span className="text-ui-muted">Required</span>
-                                    </div>
-                                    <div className="flex min-h-12 items-center gap-2 rounded-xl bg-ui-inset px-3">
-                                        <label className="flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-2 text-sm font-medium focus-within:underline">
-                                            <input ref={receiptInput} id="checkout-receipt" type="file" required={!paymentReceipt} accept="image/*"
-                                                className="sr-only" aria-invalid={!!receiptError} aria-label={paymentReceipt ? "Replace receipt image" : "Upload receipt image"}
-                                                aria-describedby={receiptError ? 'receipt-error' : undefined}
-                                                onChange={e => {
-                                                    const file = e.target.files?.[0];
-                                                    if (!file) return;
-                                                    e.target.value = '';
-                                                    if (file.size > 5 * 1024 * 1024 || !file.type.startsWith('image/')) {
-                                                        setPaymentReceipt(null);
-                                                        setReceiptError('Choose a receipt image up to 5 MiB.');
-                                                        return;
-                                                    }
-                                                    setReceiptError('');
-                                                    setPaymentReceipt(file);
-                                                }} />
-                                            {paymentReceipt ? <CheckCircle2 size={18} className="shrink-0 text-ui-success-text" /> : <Upload size={18} />}
-                                            <span className="truncate">{paymentReceipt?.name || 'Upload receipt image'}</span>
-                                        </label>
-                                        {paymentReceipt && <button type="button" aria-label="Remove receipt"
-                                            onClick={() => setPaymentReceipt(null)}
-                                            className="grid size-11 shrink-0 place-items-center rounded-full text-ui-muted hover:text-ui-text">
-                                            <X size={18} />
-                                        </button>}
-                                    </div>
-                                    {receiptError && <p role="alert" id="receipt-error" className="mt-1.5 text-sm text-ui-error-text">{receiptError}</p>}
+                                    <ReceiptField receipt={receipt} disabled={isCheckingOut} label="Payment receipt" />
                                 </>
                             )}
                         </div>
@@ -786,7 +756,7 @@ export default function Checkout() {
                                 triggerHaptic(hapticPatterns.medium);
                                 handleCheckout();
                             }}
-                            disabled={isCheckingOut}
+                            disabled={isCheckingOut || (!isInstantPayment && receipt.busy)}
                             className="w-full bg-ui-primary hover:opacity-90 text-ui-on-primary font-bold py-4 px-6 rounded-full flex items-center justify-center gap-2 transition-all hover:shadow-xl hover:shadow-primary-500/20 disabled:opacity-50 transform hover:-translate-y-0.5 active:translate-y-0"
                         >
                             {isCheckingOut ? (

@@ -1,3 +1,4 @@
+import { ReceiptField, useReceipt } from './ReceiptField';
 import ProviderMark from './ProviderMark';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -61,6 +62,7 @@ export function BillingReminder({ onOpen }) {
 const recipientKey = m => JSON.stringify([m.id, m.provider, m.account_name, m.account_number]);
 
 export function PaymentProof({ invoice, onDone, cancel }) {
+    const receipt = useReceipt();
     const [busy, setBusy] = useState(false);
     const { data: methods, error: methodsFailed } = useBilling('/billing/payment-methods/');
     const [selection, select] = useState('');
@@ -68,8 +70,10 @@ export function PaymentProof({ invoice, onDone, cancel }) {
     const available = methods?.filter(m => m.is_active && m.template_available);
     async function submit(event) {
         event.preventDefault();
-        if (busy || !recipient) return;
+        if (busy || !recipient || receipt.busy) return;
+        if (!receipt.file) return receipt.setError('Attach a clear receipt before submitting.');
         const body = new FormData(event.currentTarget);
+        body.set('receipt_screenshot', receipt.file);
         body.set('payment_method', recipient.id);
         for (const field of ['provider', 'account_name', 'account_number']) body.set(field, recipient[field]);
         body.set('amount', invoice.total_commission);
@@ -110,8 +114,8 @@ export function PaymentProof({ invoice, onDone, cancel }) {
         </div>
         <div className="grid min-w-0 grid-cols-1 content-start gap-4">
         <label>Payment reference<input required name="transaction_id" maxLength={255} className={field}/></label>
-        <label>Receipt image<input required type="file" name="receipt_screenshot" accept="image/*" className={field}/></label>
-        <div className="flex flex-wrap justify-center gap-3 sm:justify-start"><button className={action} disabled={busy || !recipient}>{busy ? 'Sending…' : 'Submit payment'}</button>
+        <ReceiptField receipt={receipt} disabled={busy} />
+        <div className="flex flex-wrap justify-center gap-3 sm:justify-start"><button className={action} disabled={busy || !recipient || receipt.busy}>{busy ? 'Sending…' : 'Submit payment'}</button>
         <button type="button" disabled={busy} className="min-h-11 px-2" onClick={cancel}>Cancel</button></div>
         </div>
     </form>;

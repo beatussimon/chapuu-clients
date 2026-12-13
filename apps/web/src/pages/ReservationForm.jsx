@@ -1,3 +1,4 @@
+import { ReceiptField, useReceipt } from '../components/ReceiptField';
 import './StoreTools.css';
 import PaymentNumbers from './PaymentNumbers';
 import {useState,useEffect} from 'react';
@@ -13,6 +14,7 @@ function Booking({id,resId,move}) {
     const navigate=useNavigate();
     const [config,setConfig]=useState(null);
     const [booking,setBooking]=useState(null);
+    const receipt=useReceipt();
     const [busy,setBusy]=useState(false);
     const [error,setError]=useState('');
     const [now,setNow]=useState(Date.now);
@@ -27,10 +29,13 @@ function Booking({id,resId,move}) {
     },[id,resId]);
     async function send(event){
         event.preventDefault();
+        if (busy || receipt.busy) return;
         const body=new FormData(event.currentTarget);
         setBusy(true);
         try {
             if(booking && !move){
+                if(!receipt.file) return receipt.setError('Attach a clear receipt before submitting.');
+                body.set('receipt',receipt.file);
                 await api.post('/reservations/'+resId+'/pay/',body,{headers:{'Content-Type':'multipart/form-data'}});
                 toast.success('Receipt sent for review. Wait for confirmation before visiting.');
                 navigate(orders,{replace:true});
@@ -64,8 +69,8 @@ function Booking({id,resId,move}) {
                     <p>Submit your receipt within {Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')}. The restaurant must verify your transfer before the booking is confirmed.</p>
                     <PaymentNumbers numbers={booking.payment_numbers}/>
                     <label>Transaction reference<input name="reference" required minLength={3} maxLength={120}/></label>
-                    <label>Receipt image · up to 5 MB<input type="file" required name="receipt" accept="image/*"/></label>
-                    <button type="submit" disabled={busy}>Submit for verification</button>
+                    <ReceiptField receipt={receipt} disabled={busy} />
+                    <button type="submit" disabled={busy || receipt.busy}>Submit for verification</button>
                 </form>}
         </section> : <form onSubmit={send}>
             <h2>{move?'Move your reservation':'Reserve a table'}</h2>

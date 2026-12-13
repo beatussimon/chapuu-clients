@@ -11,3 +11,7 @@
 - Test at least 100 simultaneous order submissions (three bursts, p95 within six seconds and p99 below ten seconds, plus a 30-minute sustained trial) through an isolated TLS proxy in isolated staging with PostgreSQL, Redis, realistic receipts and stock reconciliation. Unit tests and synthetic queue timings cannot establish capacity. Never generate load on production.
 
 - Revalidate menu data on each read, including bulk writes. Keep checkout prices, stock, payment destinations and order decisions authoritative in the database. Test sellout, restock and price changes with a warm cache.
+
+## Receipt uploads and release
+Use ReceiptField for checkout, reservation deposits and seller billing. Native checkout uses the same sizing plan. Submit only the processed preview. Keep amounts, dates and references visible. Prefer 100–200 KB, accept smaller files and never send more than 300,000 bytes. Preserve existing receipts.
+Run the sibling backend's deploy/README.md steps from local Ubuntu. The mobile export verifies the bundles. Native modules require an updated iOS/Android binary distributed separately. Do not use an over-the-air JS update to introduce native modules.

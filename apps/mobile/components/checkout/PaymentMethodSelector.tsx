@@ -1,5 +1,7 @@
+import { prepareReceipt, releaseReceipt } from '../../utils/receipt';
+import { CustomAlert } from '../CustomAlert';
 import React from 'react';
-import { View, Text, StyleSheet, Image, TextInput, Platform } from 'react-native';
+import { View, Text, StyleSheet, Image, Modal, ScrollView, TextInput, Platform } from 'react-native';
 import ScalePressable, { ScaleIconButton } from '../ScalePressable';
 import { Upload, X, CreditCard, Banknote } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
@@ -25,6 +27,7 @@ interface PaymentMethodSelectorProps {
   isInstantPayment: boolean;
   onInstantPaymentChange: (val: boolean) => void;
   userRole: string;
+  locked: boolean;
   receiptUri: string | null;
   onReceiptChange: (uri: string | null) => void;
   total: number;
@@ -39,6 +42,7 @@ export function PaymentMethodSelector({
   userRole,
   receiptUri,
   onReceiptChange,
+  locked,
   total
 }: PaymentMethodSelectorProps) {
   const { theme } = useUser();
@@ -49,16 +53,34 @@ export function PaymentMethodSelector({
     inputBorder: theme === 'legacy' ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.16)',
   };
 
+  const [processing, setProcessing] = React.useState(false);
+  const [aspect, setAspect] = React.useState(1);
+  React.useEffect(() => {
+    if (receiptUri) Image.getSize(receiptUri, (w, h) => setAspect(h / w), () => setAspect(1));
+  }, [receiptUri]);
+  const [preview, setPreview] = React.useState(false);
+  const mounted = React.useRef(true);
+  React.useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const pickImage = async () => {
+    if (locked || processing) return;
     triggerLightHaptic();
-    let result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      quality: 0.8,
-    });
-
-    if (!result.canceled && result.assets[0].uri) {
-      onReceiptChange(result.assets[0].uri);
+    setProcessing(true);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'], allowsEditing: false, quality: 1,
+      });
+      if (result.canceled) return;
+      const ready = await prepareReceipt(result.assets[0]);
+      if (mounted.current) onReceiptChange(ready);
+      else releaseReceipt(ready);
+    } catch {
+      CustomAlert.alert('Choose another receipt',
+        'Use a clearer screenshot or crop the background. Keep the amount, date and reference visible. Maximum upload is 300 KB.');
+    } finally {
+      if (mounted.current) setProcessing(false);
     }
   };
 
@@ -163,13 +185,29 @@ export function PaymentMethodSelector({
             numberOfLines={2}
           />
 
-          <Text style={styles.inputLabel}>Payment Receipt (Optional Image)</Text>
+          <Text style={styles.inputLabel}>Payment receipt (required, up to 300 KB)</Text>
+          {receiptUri && <Text style={styles.inputLabel}>Tap to check the amount, date and reference.</Text>}
           <View style={styles.uploadSection}>
             {receiptUri ? (
               <View style={styles.receiptPreview}>
-                <Image source={{ uri: receiptUri }} style={styles.receiptImage} />
+                <ScalePressable style={{ flex: 1 }} onPress={() => setPreview(true)} accessibilityLabel="Preview receipt">
+                  <Image source={{ uri: receiptUri }} style={styles.receiptImage} />
+                </ScalePressable>
+                <Modal visible={preview} onRequestClose={() => setPreview(false)}>
+                  <View style={{ flex: 1, paddingVertical: 48, backgroundColor: '#fff' }}>
+                    <ScalePressable onPress={() => setPreview(false)} style={{ padding: 16 }}>
+                      <Text style={{ color: '#222' }}>Close preview</Text>
+                    </ScalePressable>
+                    <ScrollView horizontal>
+                      <ScrollView>
+                        <Image source={{ uri: receiptUri }} resizeMode="contain"
+                          style={{ width: 900, height: 900 * aspect }} />
+                      </ScrollView>
+                    </ScrollView>
+                  </View>
+                </Modal>
                 <ScaleIconButton 
-                  style={styles.removeReceiptBtn}
+                  disabled={locked} style={styles.removeReceiptBtn}
                   onPress={() => {
                     triggerLightHaptic();
                     onReceiptChange(null);
@@ -179,9 +217,9 @@ export function PaymentMethodSelector({
                 </ScaleIconButton>
               </View>
             ) : (
-              <ScalePressable style={styles.uploadBtn} onPress={pickImage}>
+              <ScalePressable style={styles.uploadBtn} disabled={locked || processing} onPress={pickImage}>
                 <Upload size={24} color={colors.primary[500]} />
-                <Text style={styles.uploadText}>Upload Receipt Image</Text>
+                <Text style={styles.uploadText}>{processing ? 'Preparing receipt…' : 'Choose receipt image'}</Text>
               </ScalePressable>
             )}
           </View>
@@ -429,7 +467,7 @@ const styles = StyleSheet.create({
   receiptImage: {
     width: '100%',
     height: '100%',
-    resizeMode: 'cover',
+    resizeMode: 'contain',
   },
   removeReceiptBtn: {
     position: 'absolute',

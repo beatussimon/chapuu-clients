@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Platform } from 'react-native';
+import { randomUUID } from 'expo-crypto';
+import { attachReceipt } from '../utils/receipt';
+import { useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import apiClient from '../services/api';
 import { CustomAlert } from '../components/CustomAlert';
@@ -9,6 +10,8 @@ import { triggerLightHaptic, triggerNotificationHaptic } from './useHaptics';
 
 export function useCheckoutSubmit() {
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const sending = useRef(false);
+  const retry = useRef<{ signature: string; key: string } | null>(null);
   const router = useRouter();
   const { updateCart, updateActiveOrderCount, activeOrderCount, token, userRole } = useUser();
 
@@ -53,7 +56,11 @@ export function useCheckoutSubmit() {
     selectedTable: string;
     storeConfig: any;
   }) => {
-    if (cart.length === 0) return;
+    if (sending.current || cart.length === 0) return;
+    if (!isInstantPayment && !receiptUri) {
+      CustomAlert.alert('Missing receipt', 'Choose a clear receipt image and wait for the preview.');
+      return;
+    }
 
     if (orderMethod === 'DELIVERY') {
       if (!deliveryLocation.trim()) {
@@ -108,6 +115,7 @@ export function useCheckoutSubmit() {
     }
 
     triggerLightHaptic();
+    sending.current = true;
     setIsSubmitting(true);
 
     try {
@@ -149,23 +157,21 @@ export function useCheckoutSubmit() {
         }
       }
 
-      const res = await apiClient.post('/orders/', payload);
-      const orderId = res.data?.id;
-
-      if (receiptUri && orderId) {
-        const filename = receiptUri.split('/').pop() || 'receipt.jpg';
-        const match = /\.(\w+)$/.exec(filename);
-        const type = match ? `image/${match[1]}` : 'image/jpeg';
-        
-        const patchData = new FormData();
-        patchData.append('payment_receipt', {
-          uri: Platform.OS === 'ios' ? receiptUri.replace('file://', '') : receiptUri,
-          name: filename,
-          type,
-        } as any);
-
-        await apiClient.patch(`/orders/${orderId}/`, patchData);
+      const encoded = JSON.stringify(payload);
+      const signature = JSON.stringify([encoded, isInstantPayment ? null : receiptUri]);
+      if (retry.current?.signature !== signature) retry.current = { signature, key: randomUUID() };
+      const key = retry.current.key;
+      let body = payload;
+      if (!isInstantPayment && receiptUri) {
+        body = new FormData();
+        body.append('order_payload', encoded);
+        await attachReceipt(body, receiptUri);
       }
+      const res = await apiClient.post('/orders/?confirmation=id', body, {
+        headers: { 'Idempotency-Key': key },
+      });
+      if (!res.data?.id) throw new Error('No order confirmation. Retry with the same receipt.');
+      retry.current = null;
 
       // Clear the local cart
       updateCart([]);
@@ -192,10 +198,10 @@ export function useCheckoutSubmit() {
       );
 
     } catch (err: any) {
-      console.warn('[Checkout] Submission Failed:', err);
       const detail = err?.message || err?.response?.data?.detail || 'Failed to place order. Please try again.';
       CustomAlert.alert("Checkout Failed", detail);
     } finally {
+      sending.current = false;
       setIsSubmitting(false);
     }
   };
