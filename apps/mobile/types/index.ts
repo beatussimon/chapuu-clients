@@ -117,6 +117,7 @@ export interface Order {
   reviewed_products?: number[];
   has_review?: boolean;
   review_details?: any;
+  feedback?: { id: number; product: number | null; rating: number; comment: string }[];
   pos_custom_items?: any[];
 }
 

@@ -7,7 +7,8 @@ import InfiniteScrollTrigger from './InfiniteScrollTrigger';
 import useInfiniteScroll from '../hooks/useInfiniteScroll';
 import type { Review, Store } from '../types';
 
-type Target = { productId: number; storeId?: never } | { storeId: number; productId?: never };
+type Target = { productId: number; storeId?: never; sellerId?: number }
+    | { storeId: number; productId?: never; sellerId?: never };
 
 function RatingSummary({ counts }: { counts: Record<number, number> }) {
     const summary = ratingSummary(counts);
@@ -46,13 +47,15 @@ function RatingSummary({ counts }: { counts: Record<number, number> }) {
     </div>;
 }
 
-export function CustomerReviews({ productId, storeId }: Target) {
-    const { items, metadata, error, isLoading, isLoadingMore, loadMore, hasMore, refresh } = useInfiniteScroll(
-        '/reviews/', productId ? { product: productId } : { store: storeId }
-    );
+export function CustomerReviews({ productId, storeId, sellerId }: Target) {
+    const product = useInfiniteScroll('/reviews/', { product: productId }, !!productId);
+    const showStore = !!storeId || (!!sellerId && !product.isLoading && !product.error && product.items.length === 0);
+    const store = useInfiniteScroll('/reviews/', { store: storeId ?? sellerId }, showStore);
+    const { items, metadata, error, isLoading, isLoadingMore, loadMore, hasMore, refresh } = showStore ? store : product;
 
     return <section className="mt-5">
-        <h3 className="text-lg font-semibold">Customer reviews</h3>
+        <h3 className="text-lg font-semibold">{showStore ? 'Store reviews' : 'Product reviews'}</h3>
+        {showStore && productId && <p className="mt-2 text-sm text-ui-muted">No reviews for this product yet.</p>}
         <RatingSummary counts={metadata?.star_counts} />
         {isLoading && <p role="status" className="py-3 text-sm text-ui-muted">Loading reviews…</p>}
         {!isLoading && !error && !items.length && <p className="py-3 text-sm text-ui-muted">No reviews yet</p>}
@@ -66,7 +69,7 @@ export function CustomerReviews({ productId, storeId }: Target) {
                         <ReviewStar size={15} />{review.rating}/5
                     </span>
                 </div>
-                {!productId && review.product_name && <p className="mt-1 text-sm text-ui-muted">{review.product_name}</p>}
+                {showStore && review.product_name && <p className="mt-1 text-sm text-ui-muted">{review.product_name}</p>}
                 {review.comment && <p className="mt-1 whitespace-pre-line break-words">{review.comment}</p>}
             </article>
         ))}

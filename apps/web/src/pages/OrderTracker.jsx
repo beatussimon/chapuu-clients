@@ -49,7 +49,6 @@ export default function OrderTracker({ historyView = false }) {
     const [productId, setProductId] = useState(0);
     const [rating, setRating] = useState(0);
     const [comment, setComment] = useState('');
-    const [reviewedOrderId, setReviewedOrderId] = useState(null);
     const [submittingReview, setSubmittingReview] = useState(false);
 
     const promptedOrder = useRef(null);
@@ -98,7 +97,6 @@ export default function OrderTracker({ historyView = false }) {
             comment: comment
         }).then(() => {
             toast.success("Review submitted!");
-            setReviewedOrderId(order.id);
             setShowReviewModal(false);
             fetchOrder(); // Refresh to show review details
         }).catch(() => {
@@ -568,30 +566,39 @@ export default function OrderTracker({ historyView = false }) {
             </div>
 
             {/* Display Review if it exists */}
-            {order.has_review && order.review_details && (
-                <div className="customer-order-panel space-y-3">
+            {(order.feedback ?? (order.review_details ? [order.review_details] : [])).map(review => (
+                <div key={review.id} className="customer-order-panel space-y-3">
                     <h2 className="customer-order-heading">
-                        Your feedback
+                        {order.items?.find(item => item.product?.id === review.product)?.product?.name || 'Your feedback'}
                     </h2>
-                    <div role="img" aria-label={order.review_details.rating + ' out of 5 stars'} className="flex gap-1">
+                    <div role="img" aria-label={review.rating + ' out of 5 stars'} className="flex gap-1">
                         {[1, 2, 3, 4, 5].map(star => (
-                            <ReviewStar key={star} size={16} filled={order.review_details.rating >= star} />
+                            <ReviewStar key={star} size={16} filled={review.rating >= star} />
                         ))}
                     </div>
-                    {order.review_details.comment && (
+                    {review.comment && (
                         <p className="text-ui-text text-sm italic leading-relaxed">
-                            {order.review_details.comment}
+                            {review.comment}
                         </p>
                     )}
                     <p className="text-sm text-ui-muted">
-                        Submitted on {new Date(order.review_details.created_at).toLocaleDateString()}
+                        Submitted on {new Date(review.created_at).toLocaleDateString()}
                     </p>
                 </div>
+            ))}
+
+            {order.state === 'COMPLETED' && remainingProducts(order).length > 0 && (
+                <button type="button" className="customer-order-button" onClick={() => {
+                    setProductId(remainingProducts(order)[0][0]);
+                    setRating(0);
+                    setComment('');
+                    setShowReviewModal(true);
+                }}>Review a product</button>
             )}
 
             {/* Review Modal */}
             <AnimatePresence>
-                {showReviewModal && !historyView && !order.has_review && reviewedOrderId !== order.id && order.state === 'COMPLETED' && (
+                {showReviewModal && !order.has_review && order.state === 'COMPLETED' && (
                     <Motion.div
                         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                         className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60"

@@ -607,23 +607,31 @@ export default function OrderTrackerScreen() {
           </View>
         </View>
 
+        {order.state === 'COMPLETED' && !order.has_review && (
+          <ScalePressable style={styles.card} onPress={() => setShowReviewModal(true)}>
+            <Text style={styles.sectionTitle}>Review a product</Text>
+          </ScalePressable>
+        )}
+
         {/* Review Feedback Display */}
-        {order.has_review && order.review_details && (
-          <View style={[styles.card, { backgroundColor: 'rgba(234, 179, 8, 0.05)', borderColor: 'rgba(234, 179, 8, 0.2)' }]}>
+        {(order.feedback ?? (order.review_details ? [order.review_details] : [])).map(review => (
+          <View key={review.id} style={[styles.card, { backgroundColor: 'rgba(234, 179, 8, 0.05)', borderColor: 'rgba(234, 179, 8, 0.2)' }]}>
             <View style={styles.flexRow}>
               <Star size={18} color="#eab308" fill="#eab308" />
-              <Text style={[styles.sectionTitle, { color: '#eab308', marginBottom: 0, marginLeft: 8 }]}>Your Feedback</Text>
+              <Text style={[styles.sectionTitle, { color: '#eab308', marginBottom: 0, marginLeft: 8 }]}>
+                {order.items?.find(item => item.product?.id === review.product)?.product?.name || 'Your Feedback'}
+              </Text>
             </View>
             <View style={[styles.flexRow, { marginTop: spacing.md, marginBottom: spacing.sm }]}>
               {[1, 2, 3, 4, 5].map(star => (
-                <Star key={star} size={16} color={order.review_details.rating >= star ? '#eab308' : colors.text.tertiary} fill={order.review_details.rating >= star ? '#eab308' : 'transparent'} />
+                <Star key={star} size={16} color={review.rating >= star ? '#eab308' : colors.text.tertiary} fill={review.rating >= star ? '#eab308' : 'transparent'} />
               ))}
             </View>
-            {!!order.review_details.comment && (
-              <Text style={styles.reviewComment}>"{order.review_details.comment}"</Text>
+            {!!review.comment && (
+              <Text style={styles.reviewComment}>"{review.comment}"</Text>
             )}
           </View>
-        )}
+        ))}
 
       </ScrollView>
 
@@ -645,7 +653,7 @@ export default function OrderTrackerScreen() {
             orderId={order.id}
             storeId={order.store}
             onClose={() => setShowReviewModal(false)}
-            onSuccess={() => { setShowReviewModal(false); setReviewSubmitted(true); fetchOrder(); }}
+            onSuccess={() => { setShowReviewModal(false); setReviewSubmitted(true); if (reviewSubmitted) fetchOrder(); }}
           />
         </>
       )}

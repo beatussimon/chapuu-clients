@@ -169,7 +169,7 @@ function ProductForm({ product, store, onRelated, onClose, initialItem, onConfir
                         <h2 id={headingId} className="product-sheet-title">{product.name}</h2>
                         <div className="product-sheet-meta">
                             <strong>{formatPrice(product.price)}</strong>
-                            {!onConfirm && (reviewSummary || groups.length > 0) && <button type="button"
+                            {!onConfirm && <button type="button"
                                 className="product-sheet-review-jump"
                                 aria-label={reviewSummary ? reviewSummary + ' out of 5, ' + reviewCount + (reviewCount === 1 ? ' review' : ' reviews') : undefined}
                                 onClick={() => {
@@ -242,7 +242,7 @@ function ProductForm({ product, store, onRelated, onClose, initialItem, onConfir
                 </div>}
                 <div className="product-sheet-column">
                     <div className="product-sheet-reviews" ref={reviews} tabIndex={-1} role="region" aria-label="Customer reviews">
-                        <CustomerReviews productId={product.id} />
+                        <CustomerReviews productId={product.id} sellerId={store?.id ?? product.store} />
                     </div>
                 </div>
             </div>}
