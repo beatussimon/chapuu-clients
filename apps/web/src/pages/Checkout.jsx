@@ -804,7 +804,7 @@ export default function Checkout() {
                 </div>
             </div>
             {recommended && <ProductDetailsModal product={recommended} store={selectedStore}
-                onClose={() => setRecommended(null)} formatPrice={formatPrice} />}
+                onRelated={setRecommended} onClose={() => setRecommended(null)} formatPrice={formatPrice} />}
         </div>
     );
 }

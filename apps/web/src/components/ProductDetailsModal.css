@@ -192,6 +192,7 @@
 }
 
 .product-sheet-group legend,
+.product-sheet-related h3,
 .product-sheet-reviews h3 {
     font-size: 1.0625rem;
     font-weight: 720;
@@ -303,6 +304,7 @@
     font-variant-numeric: tabular-nums;
 }
 
+.product-sheet-related,
 .product-sheet-reviews {
     margin-top: 1.35rem;
     padding-top: 1rem;
@@ -433,10 +435,22 @@
         padding: .5rem var(--gutter) 1.5rem;
     }
 
-    .product-sheet-media {
+    .product-sheet-visuals {
+        min-width: 0;
+    }
+
+    .product-sheet-visuals:not(:has(.product-sheet-related)) {
         position: sticky;
         top: .5rem;
+    }
+
+    .product-sheet-media {
         width: 100%;
+    }
+
+    .product-sheet-visuals .product-sheet-related {
+        padding-top: 0;
+        border-top: 0;
     }
 
     .product-sheet-body--with-image .product-sheet-content {

@@ -8,9 +8,13 @@ import { useAppStore } from '../store/useStore';
 import apiClient from '../api/client';
 import toast from 'react-hot-toast';
 import OptimizedImage from './OptimizedImage';
+import { RelatedProducts } from './RelatedProducts';
 import { CustomerReviews } from './CustomerReviews';
 import { availableQuantity, initialOptions, limits, unitPrice, validGroup } from '../utils/productOptions';
 import './ProductDetailsModal.css';
+
+// Keep the reading order in sync with the two-column layout in ProductDetailsModal.css.
+const wideSheet = '(min-width: 48rem), (min-width: 40rem) and (max-height: 36rem)';
 
 type Props = {
     product: Product;
@@ -19,11 +23,12 @@ type Props = {
     initialItem?: CartItem;
     cartItems?: CartItem[];
     onConfirm?: (item: CartItem) => boolean | void;
+    onRelated?: (next: Product) => void;
     onClose: () => void;
     formatPrice: (price: number | string) => string;
 };
 
-function ProductForm({ product, store, onClose, initialItem, onConfirm, cartItems, formatPrice, headingId }: Props & {
+function ProductForm({ product, store, onRelated, onClose, initialItem, onConfirm, cartItems, formatPrice, headingId }: Props & {
     headingId: string;
 }) {
     const { cart, addToCart } = useAppStore();
@@ -63,6 +68,18 @@ function ProductForm({ product, store, onClose, initialItem, onConfirm, cartItem
     const choicesId = (groupId: string) => headingId + '-choices-' + groupId;
     const feedback = reason || error || (attempted && missing ? 'Review your choice for ' + missing.title + '.' : '');
 
+    const [wide, setWide] = useState(() => window.matchMedia(wideSheet).matches);
+    useEffect(() => {
+        const media = window.matchMedia(wideSheet);
+        const update = () => setWide(media.matches);
+        media.addEventListener('change', update);
+        return () => media.removeEventListener('change', update);
+    }, []);
+    const belowPhoto = wide && images.length > 0;
+    const related = onRelated && store && !initialItem && !onConfirm
+        ? <RelatedProducts product={product} storeId={store.id} onSelect={onRelated} formatPrice={formatPrice} />
+        : null;
+
     function confirm() {
         if (reason) return;
         if (missing) {
@@ -92,14 +109,17 @@ function ProductForm({ product, store, onClose, initialItem, onConfirm, cartItem
 
     return <>
         <div className={'product-sheet-body' + (images.length ? ' product-sheet-body--with-image' : '')}>
-            {images.length > 0 && <div className="product-sheet-media">
-                <OptimizedImage key={image} eager src={images[image]} alt={product.name} placeholderType="product"
-                    wrapperClassName="product-sheet-image" className="h-full w-full object-cover" />
-                {images.length > 1 && <button type="button" className="product-sheet-gallery"
-                    onClick={() => setImage(nextImage)} aria-label={'Show product photo ' + (nextImage + 1) + ' of ' + images.length}>
-                    <span aria-live="polite">{image + 1} / {images.length}</span>
-                    <ArrowRight size={16} aria-hidden="true" />
-                </button>}
+            {images.length > 0 && <div className="product-sheet-visuals">
+                <div className="product-sheet-media">
+                    <OptimizedImage key={image} eager src={images[image]} alt={product.name} placeholderType="product"
+                        wrapperClassName="product-sheet-image" className="h-full w-full object-cover" />
+                    {images.length > 1 && <button type="button" className="product-sheet-gallery"
+                        onClick={() => setImage(nextImage)} aria-label={'Show product photo ' + (nextImage + 1) + ' of ' + images.length}>
+                        <span aria-live="polite">{image + 1} / {images.length}</span>
+                        <ArrowRight size={16} aria-hidden="true" />
+                    </button>}
+                </div>
+                {belowPhoto && related}
             </div>}
             <div className="product-sheet-content">
                 <header className="product-sheet-intro">
@@ -170,6 +190,7 @@ function ProductForm({ product, store, onClose, initialItem, onConfirm, cartItem
                         </div>
                     </fieldset>;
                 })}
+                {!belowPhoto && related}
                 {!onConfirm && <div className="product-sheet-reviews" ref={reviews} tabIndex={-1} role="region" aria-label="Customer reviews">
                     <CustomerReviews productId={product.id} />
                 </div>}
@@ -196,7 +217,7 @@ function ProductForm({ product, store, onClose, initialItem, onConfirm, cartItem
     </>;
 }
 
-type PublicProduct = Pick<Props, 'onClose' | 'formatPrice'> & { productId: number };
+type PublicProduct = Pick<Props, 'onClose' | 'formatPrice' | 'onRelated'> & { productId: number };
 
 export function ProductDetailsModal(props: Props | PublicProduct) {
     const dialog = useRef<HTMLDialogElement>(null);

@@ -9,5 +9,6 @@ export default function ProductPage() {
     const { formatPrice } = useCurrency();
     if (!Number.isSafeInteger(id) || id <= 0) return <Navigate to="/" replace />;
     return <ProductDetailsModal key={id} productId={id} formatPrice={formatPrice}
+        onRelated={next => navigate('/products/' + next.id, { replace: true, state })}
         onClose={() => state?.background ? navigate(-1) : navigate('/', { replace: true })} />;
 }

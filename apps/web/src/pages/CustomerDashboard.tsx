@@ -677,6 +677,7 @@ export default function CustomerDashboard() {
                 {previewImageProduct && (
                     <ProductDetailsModal
                         product={previewImageProduct}
+                        onRelated={setPreviewImageProduct}
                         store={selectedStore}
                         onClose={() => setPreviewImageProduct(null)}
                         formatPrice={formatPrice}
