@@ -4,10 +4,12 @@ import { ArrowLeft, ArrowUpRight, MapPin, Plus, RefreshCw, Users } from 'lucide-
 import toast from 'react-hot-toast';
 import apiClient from '../api/client';
 import { ActionDialog } from '../components/BusinessAgreement';
-import SellerBadge, { StoreName } from '../components/SellerBadge';
+import { StoreName } from '../components/SellerBadge';
 import { useAppStore } from '../store/useStore';
 import { locationKey } from '../utils/branchSelection';
 import { useCurrency } from '../utils/useCurrency';
+import { dateRange } from '../utils/locationDates';
+import { LocationReport, PeriodFilter } from './LocationReport';
 
 const panel = 'rounded-3xl border border-ui-border bg-ui-panel p-5';
 const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-ui-inset px-4 text-sm font-bold transition hover:opacity-80 disabled:opacity-50';
@@ -93,14 +95,16 @@ function Team({ location, owner, version, busy, save, ask }) {
 export default function BusinessDashboard() {
     const user = useAppStore(state => state.currentUser);
     const { formatPrice } = useCurrency('base');
-    const [days, setDays] = useState(30);
+    const [period, setPeriod] = useState('last30');
+    const [custom, setCustom] = useState(null);
+    const { from, to } = period === 'custom' ? custom : dateRange(period);
     const [version, setVersion] = useState(0);
     const [expanded, setExpanded] = useState(null);
     const [decision, ask] = useState(null);
     const [creating, setCreating] = useState(false);
     const [branchName, setBranchName] = useState('');
     const [busy, setBusy] = useState(false);
-    const { data, error } = useData('/business/?days=' + days, version);
+    const { data, error } = useData('/business/?from=' + from + '&to=' + to, version);
     const refresh = () => setVersion(value => value + 1);
 
     const save = async (id, payload) => {
@@ -141,47 +145,42 @@ export default function BusinessDashboard() {
             </Link>
             <button className={button} onClick={refresh} disabled={busy}><RefreshCw size={15} /> Refresh</button>
         </div>
-        {error ? <p role="alert" className={panel}>{error}</p> : !data ? <p role="status">Loading locations…</p> : <>
-            <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                    {data.owner && <SellerBadge business />}
-                    <h1 className="mt-1 text-3xl font-black tracking-tight">{data.owner ? 'All locations' : 'My branch'}</h1>
-                </div>
-                {data.owner && <button className={primary} aria-expanded={creating} onClick={() => setCreating(!creating)}>
-                    {!creating && <Plus size={17} />}{creating ? 'Cancel' : 'Add location'}
-                </button>}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+            <h1 className="text-2xl font-black tracking-tight sm:text-3xl">{user?.role === 'SELLER' ? 'All locations' : 'My branch'}</h1>
+            {data?.owner && <button className={primary} aria-expanded={creating} onClick={() => setCreating(!creating)}>
+                {!creating && <Plus size={17} />}{creating ? 'Cancel' : 'Add location'}
+            </button>}
+        </div>
+        {data?.owner && creating && <form className={panel} onSubmit={event => {
+            event.preventDefault();
+            save(null, Object.fromEntries(new FormData(event.currentTarget)));
+        }}>
+            <h2 className="mb-3 font-bold">New location</h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+                <input className={field} name="name" maxLength={255} required value={branchName}
+                    onChange={event => setBranchName(event.target.value)}
+                    placeholder={data.brand ? 'Branch name, e.g. Masaki' : 'Brand name'}
+                    aria-label={data.brand ? 'Branch name' : 'Brand name'} />
+                <input className={field} name="location" required placeholder="Street and area" aria-label="Street and area" />
+                {!data.brand && <select className={field} name="store_type" aria-label="Type of business">
+                    <option value="RESTAURANT">Restaurant</option><option value="SHOP">Shop</option>
+                </select>}
+                <input className={field} name="contact_phone" type="tel" maxLength={50} placeholder="Phone (optional)" aria-label="Contact phone" />
             </div>
-            {data.owner && creating && <form className={panel} onSubmit={event => {
-                event.preventDefault();
-                save(null, Object.fromEntries(new FormData(event.currentTarget)));
-            }}>
-                <h2 className="mb-3 font-bold">New location</h2>
-                <div className="grid gap-3 sm:grid-cols-2">
-                    <input className={field} name="name" maxLength={255} required value={branchName}
-                        onChange={event => setBranchName(event.target.value)}
-                        placeholder={data.brand ? 'Branch name, e.g. Masaki' : 'Brand name'}
-                        aria-label={data.brand ? 'Branch name' : 'Brand name'} />
-                    <input className={field} name="location" required placeholder="Street and area" aria-label="Street and area" />
-                    {!data.brand && <select className={field} name="store_type" aria-label="Type of business">
-                        <option value="RESTAURANT">Restaurant</option><option value="SHOP">Shop</option>
-                    </select>}
-                    <input className={field} name="contact_phone" type="tel" maxLength={50} placeholder="Phone (optional)" aria-label="Contact phone" />
-                </div>
-                {data.brand && <p className="mt-4 font-semibold">{data.brand} - {branchName.trim() || 'Masaki'} branch</p>}
-                <p className="my-4 text-sm text-ui-muted">Each location has its own menu, payment details and team. Set these up before opening.</p>
-                <button className={primary} disabled={busy}>Create closed location</button>
-            </form>}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm text-ui-muted">Orders placed in the last {days} days · Sales exclude unfinished orders</p>
-                <div className="flex gap-1" role="group" aria-label="Reporting period">
-                    {[7, 30, 90].map(n => <button key={n} aria-pressed={days === n} className={days === n ? primary : button}
-                        disabled={busy} onClick={() => setDays(n)}>{n}d</button>)}
-                </div>
-            </div>
-            {data.owner && <section className={panel + ' !bg-ui-inset'}>
-                <h2 className="mb-4 font-bold">Combined · {data.stores.length} locations</h2>
+            {data.brand && <p className="mt-4 font-semibold">{data.brand} - {branchName.trim() || 'Masaki'} branch</p>}
+            <p className="my-4 text-sm text-ui-muted">Each location has its own menu, payment details and team. Set these up before opening.</p>
+            <button className={primary} disabled={busy}>Create closed location</button>
+        </form>}
+        <PeriodFilter period={period} from={from} to={to} onChange={(preset, range) => {
+            setPeriod(preset);
+            if (range) setCustom(range);
+        }} />
+        <LocationReport data={data}>
+            {data && <section aria-label="Location totals" className={panel}>
                 <Metrics values={data.totals} formatPrice={formatPrice} />
             </section>}
+        </LocationReport>
+        {error ? <p role="alert" className={panel}>{error}</p> : !data ? <p role="status">Loading locations…</p> : <>
             {!data.stores.length && <p className="text-ui-muted">No locations are available.</p>}
             {data.stores.map(store => {
                 const available = store.is_active && !store.billing_paused;
@@ -196,7 +195,7 @@ export default function BusinessDashboard() {
                         </div>
                         <span className={status === 'Open' ? 'text-ui-success-text' : 'text-ui-muted'}>{status}</span>
                     </div>
-                    <Metrics values={store} formatPrice={formatPrice} />
+                    {data.stores.length > 1 && <Metrics values={store} formatPrice={formatPrice} />}
                     {available && <div className="mt-5 flex flex-wrap gap-2">
                         {data.owner && <button className={primary} onClick={() => manage(store.id)}>Manage location <ArrowUpRight size={16} /></button>}
                         <button className={button} onClick={() => setExpanded(expanded === store.id ? null : store.id)}
