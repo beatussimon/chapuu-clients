@@ -19,5 +19,5 @@ const palettes = {
 export type Season = keyof typeof palettes;
 
 export function seasonPalette(season?: string) {
-  return season && Object.hasOwn(palettes, season) ? palettes[season as Season] : undefined;
+  return season && Object.prototype.hasOwnProperty.call(palettes, season) ? palettes[season as Season] : undefined;
 }

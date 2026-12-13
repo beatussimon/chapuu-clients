@@ -60,7 +60,7 @@ function Motif({ season }) {
     }
 }
 
-export function SeasonalAccent({ season }) {
+export function SeasonalAccent({ season = undefined }) {
     const { config } = useSeason();
     const active = season ?? config?.active;
     if (!seasonPalette(active)) return null;
