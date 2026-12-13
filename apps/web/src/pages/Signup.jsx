@@ -1,3 +1,4 @@
+import AuthField from '../components/AuthField';
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAppStore } from '../store/useStore';
@@ -186,60 +187,15 @@ export default function Signup() {
                             className="space-y-4"
                         >
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                    <label htmlFor="signup-firstName" className="block text-sm font-semibold text-ui-text">First name <span className="text-ui-error-text">*</span></label>
-                                    <div className="relative">
-                                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                                            <User size={16} className="text-ui-muted" />
-                                        </div>
-                                        <input
-                                            type="text"
-                                            required
-                                            id="signup-firstName" autoComplete="given-name"
-                                            value={firstName}
-                                            onChange={(e) => setFirstName(e.target.value)}
-                                            className="w-full min-w-0 bg-ui-inset rounded-xl py-3 pl-10 pr-3 text-base text-ui-text placeholder:text-ui-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus"
-                                            placeholder="Amina"
-                                        />
-                                    </div>
-                                </div>
+                                <AuthField id="signup-firstName" label="First name" icon={User} type="text" autoFocus
+                                    autoComplete="given-name" value={firstName} onChange={e => setFirstName(e.target.value)} />
 
-                                <div className="space-y-2">
-                                    <label htmlFor="signup-lastName" className="block text-sm font-semibold text-ui-text">Last name <span className="text-ui-error-text">*</span></label>
-                                    <div className="relative">
-                                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                                            <User size={16} className="text-ui-muted" />
-                                        </div>
-                                        <input
-                                            type="text"
-                                            required
-                                            id="signup-lastName" autoComplete="family-name"
-                                            value={lastName}
-                                            onChange={(e) => setLastName(e.target.value)}
-                                            className="w-full min-w-0 bg-ui-inset rounded-xl py-3 pl-10 pr-3 text-base text-ui-text placeholder:text-ui-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus"
-                                            placeholder="Juma"
-                                        />
-                                    </div>
-                                </div>
+                                <AuthField id="signup-lastName" label="Last name" icon={User} type="text"
+                                    autoComplete="family-name" value={lastName} onChange={e => setLastName(e.target.value)} />
                             </div>
 
-                            <div className="space-y-2">
-                                <label htmlFor="signup-email" className="block text-sm font-semibold text-ui-text">Email address <span className="text-ui-error-text">*</span></label>
-                                <div className="relative">
-                                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                                        <Mail size={16} className="text-ui-muted" />
-                                    </div>
-                                    <input
-                                        type="email"
-                                        required
-                                        id="signup-email" autoComplete="email"
-                                        value={email}
-                                        onChange={(e) => setEmail(e.target.value)}
-                                        className="w-full min-w-0 bg-ui-inset rounded-xl py-3 pl-10 pr-3 text-base text-ui-text placeholder:text-ui-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus"
-                                        placeholder="amina@example.com"
-                                    />
-                                </div>
-                            </div>
+                            <AuthField id="signup-email" label="Email address" icon={Mail} type="email"
+                                autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} />
 
                             <div className="flex justify-end pt-4">
                                 <button
@@ -259,60 +215,14 @@ export default function Signup() {
                             key="step-2"
                             className="space-y-4"
                         >
-                            <div className="space-y-2">
-                                <label htmlFor="signup-phone" className="block text-sm font-semibold text-ui-text">Phone number <span className="text-ui-error-text">*</span></label>
-                                <div className="relative">
-                                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                                        <Phone size={16} className="text-ui-muted" />
-                                    </div>
-                                    <input
-                                        type="tel"
-                                        required
-                                        id="signup-phone" autoComplete="tel"
-                                        value={phone}
-                                        onChange={(e) => setPhone(e.target.value)}
-                                        className="w-full min-w-0 bg-ui-inset rounded-xl py-3 pl-10 pr-3 text-base text-ui-text placeholder:text-ui-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus"
-                                        placeholder="0712 345 678"
-                                    />
-                                </div>
-                            </div>
+                            <AuthField id="signup-phone" label="Phone number" icon={Phone} type="tel" autoFocus
+                                autoComplete="tel" value={phone} onChange={e => setPhone(e.target.value)} />
 
-                            <div className="space-y-2">
-                                <label htmlFor="signup-username" className="block text-sm font-semibold text-ui-text">Username <span className="text-ui-error-text">*</span></label>
-                                <div className="relative">
-                                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                                        <User size={16} className="text-ui-muted" />
-                                    </div>
-                                    <input
-                                        type="text"
-                                        required
-                                        id="signup-username" autoComplete="username"
-                                        value={username}
-                                        onChange={(e) => setUsername(e.target.value)}
-                                        className="w-full min-w-0 bg-ui-inset rounded-xl py-3 pl-10 pr-3 text-base text-ui-text placeholder:text-ui-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus"
-                                        placeholder="amina_juma"
-                                    />
-                                </div>
-                            </div>
+                            <AuthField id="signup-username" label="Username" icon={User} type="text" autoCapitalize="none" spellCheck={false}
+                                autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} />
 
-                            <div className="space-y-2">
-                                <label htmlFor="signup-password" className="block text-sm font-semibold text-ui-text">Password <span className="text-ui-error-text">*</span></label>
-                                <div className="relative">
-                                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                                        <Lock size={16} className="text-ui-muted" />
-                                    </div>
-                                    <input
-                                        type="password"
-                                        required
-                                        id="signup-password" autoComplete="new-password"
-                                        value={password}
-                                        onChange={(e) => setPassword(e.target.value)}
-                                        minLength={4}
-                                        className="w-full min-w-0 bg-ui-inset rounded-xl py-3 pl-10 pr-3 text-base text-ui-text placeholder:text-ui-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus"
-                                        placeholder="Create a password"
-                                    />
-                                </div>
-                            </div>
+                            <AuthField id="signup-password" label="Password" icon={Lock} type="password" minLength={4}
+                                autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} />
 
                             <div className="flex flex-wrap items-stretch justify-between pt-4 gap-3">
                                 <button

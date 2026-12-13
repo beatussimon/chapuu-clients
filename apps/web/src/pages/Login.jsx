@@ -1,3 +1,4 @@
+import AuthField from '../components/AuthField';
 import { useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
@@ -48,24 +49,16 @@ export default function Login() {
         <p className="mt-2 text-ui-muted">{destination === '/favorites' ? 'Sign in to see your favorite places.'
             : destination === '/cart' ? 'Sign in to continue with your cart.' : 'Sign in to your Chapuu account.'}</p>
         <form onSubmit={handleSubmit} className="mt-7 space-y-5">
-            <div>
-                <label htmlFor="login-username" className="mb-2 block text-sm font-semibold">Username</label>
-                <input type="text" required id="login-username" name="username" placeholder="Enter your username" autoComplete="username" autoCapitalize="none"
-                    spellCheck={false} value={username} onChange={e => setUsername(e.target.value)}
-                    className="w-full rounded-xl bg-ui-inset px-4 py-3 text-base" />
-            </div>
-            <div>
-                <label htmlFor="login-password" className="mb-2 block text-sm font-semibold">Password</label>
-                <div className="relative">
-                    <input type={visible ? 'text' : 'password'} required id="login-password" name="password" placeholder="Enter your password"
-                        autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)}
-                        className="w-full rounded-xl bg-ui-inset py-3 pl-4 pr-12 text-base" />
-                    <button type="button" aria-label={visible ? 'Hide password' : 'Show password'}
-                        onClick={() => setVisible(!visible)} className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-xl text-ui-muted">
-                        {visible ? <EyeOff size={19} /> : <Eye size={19} />}
-                    </button>
-                </div>
-            </div>
+            <AuthField id="login-username" label="Username" type="text" name="username" autoFocus
+                autoComplete="username" autoCapitalize="none" spellCheck={false}
+                value={username} onChange={e => setUsername(e.target.value)} />
+            <AuthField id="login-password" label="Password" name="password" type={visible ? 'text' : 'password'}
+                autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)}>
+                <button type="button" aria-label={visible ? 'Hide password' : 'Show password'}
+                    onClick={() => setVisible(!visible)} className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-xl text-ui-muted">
+                    {visible ? <EyeOff size={19} /> : <Eye size={19} />}
+                </button>
+            </AuthField>
             {error && <p role="alert" className="text-sm font-medium text-ui-error-text">{error}</p>}
             <button type="submit" className="auth-primary" disabled={loading}>
                 {loading && <Loader2 aria-hidden="true" size={18} className="animate-spin" />}

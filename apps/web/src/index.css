@@ -370,6 +370,52 @@ html {
 .auth-content h1 { font-size: clamp(1.875rem, 5vw, 2.25rem); line-height: 1.12; font-weight: 750; letter-spacing: -.04em; }
 .auth-content button:not(:disabled) { cursor: pointer; }
 .auth-content input:focus-visible { outline: 2px solid var(--ui-text); outline-offset: 1px; }
+.auth-field {
+  position: relative;
+  min-width: 0;
+  --field-inset: 1rem;
+}
+.auth-field-icon {
+  position: absolute;
+  left: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ui-muted);
+  pointer-events: none;
+}
+.auth-field:has(.auth-field-icon) { --field-inset: 2.5rem; }
+.auth-field input {
+  width: 100%;
+  padding: .875rem 1rem .875rem var(--field-inset);
+  border: 1px solid var(--ui-border);
+  border-radius: .75rem;
+  background: var(--ui-inset);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.auth-field:has(button) input { padding-right: 3rem; }
+.auth-field label {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--field-inset) - .25rem);
+  padding-inline: .25rem;
+  color: var(--ui-muted);
+  transform: translateY(-50%);
+  line-height: 1.25;
+  cursor: text;
+}
+.auth-field input:is(:focus, :not(:placeholder-shown), :autofill) + label {
+  top: 0;
+  left: .75rem;
+  font-size: .8125rem;
+  font-weight: 600;
+  color: var(--ui-text);
+  background: linear-gradient(var(--ui-panel) 50%, var(--ui-inset) 50%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .auth-field label { transition: top .14s, left .14s, font-size .14s; }
+}
+
 .auth-primary {
   display: flex;
   min-height: 3rem;
