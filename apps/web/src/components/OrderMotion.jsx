@@ -1,3 +1,4 @@
+import { StoreName } from './SellerBadge';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
@@ -182,7 +183,7 @@ export function FloatingOrder({ orders, more }) {
             <OrderArt kind={kind} mini/>
             <span className="om-info" aria-live="polite" aria-atomic="true">
                 <strong>{label}</strong>
-                <span>#{order.id} · {order.store_name}</span>
+                <span className="om-store">#{order.id} · <StoreName truncate business={order.store_is_business}>{order.store_name}</StoreName></span>
             </span>
             {orders.length === 1 && <ArrowRight size={17}/>}
         </Link>

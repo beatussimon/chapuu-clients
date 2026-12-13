@@ -41,7 +41,8 @@
 .om-info {min-width:0;flex:1;line-height:1.4}
 .om-info > * {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .om-info strong {font-weight:650;font-size:.9rem;letter-spacing:-.015em}
-.om-info span {font-size:.78rem;color:var(--ui-muted)}
+.om-info .om-store {display:flex;align-items:center;gap:.25rem}
+.om-info > span {font-size:.78rem;color:var(--ui-muted)}
 .om-all {display:grid;place-items:center;min-height:44px;flex:none;padding-left:.6rem;border-left:1px solid var(--ui-border);font-size:.8rem;font-weight:600}
 .web-interface:has(.om-dock) > main {padding-bottom:calc(var(--app-bottom-nav-height,0px) + 5.75rem + var(--mobile-cart-space,0px))!important}
 @media(width < 64rem){
