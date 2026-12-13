@@ -291,7 +291,7 @@ function ProductForm({ product, store, onRelated, onClose, initialItem, onConfir
     </>;
 }
 
-type PublicProduct = Pick<Props, 'onClose' | 'formatPrice' | 'onRelated'> & { productId: number };
+type PublicProduct = Pick<Props, 'onClose' | 'formatPrice' | 'onRelated'> & { productId: number | string; onResolved?: (product: Product) => void };
 
 export function ProductDetailsModal(props: Props | PublicProduct) {
     const dialog = useRef<HTMLDialogElement>(null);
@@ -317,7 +317,7 @@ export function ProductDetailsModal(props: Props | PublicProduct) {
         async function load() {
             const { data: product } = await apiClient.get('/products/' + id + '/', { signal });
             const seller = product.store_id ?? product.store ?? storeId;
-            if (product.id !== id || !seller || (storeId && seller !== storeId)) throw new Error();
+            if ((product.id !== id && product.public_id !== id) || !seller || (storeId && seller !== storeId)) throw new Error();
             const { data: store } = await apiClient.get('/stores/' + seller + '/', { signal });
             if (store.id !== seller) throw new Error();
             if (!signal.aborted) setLoaded({ product, store });
@@ -325,7 +325,12 @@ export function ProductDetailsModal(props: Props | PublicProduct) {
         load().catch(() => { if (!signal.aborted) setLoaded(null); });
         return () => controller.abort();
     }, [id, storeId, refresh, retry, availability]);
-    const ready = refresh ? (loaded?.product.id === id ? loaded : null) : props;
+    const matching = loaded && (loaded.product.id === id || loaded.product.public_id === id);
+    const onResolved = 'productId' in props ? props.onResolved : undefined;
+    useEffect(() => {
+        if (matching) onResolved?.(loaded.product);
+    }, [matching, loaded, onResolved]);
+    const ready = refresh ? (matching ? loaded : null) : props;
     return <dialog ref={dialog} className="product-sheet" aria-label={ready ? undefined : 'Product details'}
         aria-labelledby={ready ? headingId : undefined}
         onCancel={props.onClose} onClick={event => { if (event.target === dialog.current) props.onClose(); }}>

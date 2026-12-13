@@ -1,3 +1,4 @@
+import { productReference } from './utils/publicLinks';
 import { StoreName } from './components/SellerBadge';
 import { workspaceLinks } from './components/workspaceLinks';
 import { useBillingLive } from './hooks/useBillingLive';
@@ -771,9 +772,9 @@ function AppLayout() {
     return <Navigate to={paused ? '/renew' : '/'} replace />;
   }
   const merchant = Boolean(token && userRole === 'SELLER');
-  const sharedProduct = merchant && location.pathname.match(/^\/products\/(\d+)\/?$/);
+  const sharedProduct = merchant && location.pathname.match(/^\/products\/([^/]+)\/?$/);
   if (sharedProduct) {
-    return <Navigate to="/seller/menu" state={{ sharedProductId: Number(sharedProduct[1]) }} replace />;
+    return <Navigate to="/seller/menu" state={{ sharedProductId: productReference(sharedProduct[1]) }} replace />;
   }
   if (merchant && !/^\/(seller(?:\/.*)?|profile|renew|faq|terms|tv(?:\/\d+)?|verify\/order\/\d+)\/?$/.test(location.pathname)) {
     return <Navigate to="/seller" replace />;

@@ -9,7 +9,7 @@ import StoreLocationMap from './StoreLocationMap';
 
 export default function ProductSeller({ store, product }: { store: Store; product: Product }) {
     const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    const contact = sellerContact(store, product.id, ios);
+    const contact = sellerContact(store, product, ios);
     const count = store.review_count || 0;
     const rating = Number(store.avg_rating);
     const photo = store.image_url || store.image;

@@ -2,13 +2,19 @@ import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import ProductDetailsModal from '../components/ProductDetailsModal';
 import { useCurrency } from '../utils/useCurrency';
 
+import { productPath, productReference } from '../utils/publicLinks';
+
 export default function ProductPage() {
-    const id = Number(useParams().id);
+    const id = productReference(useParams().id);
     const navigate = useNavigate();
-    const { state } = useLocation();
+    const { state, pathname } = useLocation();
     const { formatPrice } = useCurrency();
-    if (!Number.isSafeInteger(id) || id <= 0) return <Navigate to="/" replace />;
+    if (id == null) return <Navigate to="/" replace />;
     return <ProductDetailsModal key={id} productId={id} formatPrice={formatPrice}
-        onRelated={next => navigate('/products/' + next.id, { replace: true, state })}
+        onResolved={product => {
+            const canonical = productPath(product);
+            if (canonical && canonical !== pathname) navigate(canonical, { replace: true, state });
+        }}
+        onRelated={next => navigate(productPath(next), { replace: true, state })}
         onClose={() => state?.background ? navigate(-1) : navigate('/', { replace: true })} />;
 }

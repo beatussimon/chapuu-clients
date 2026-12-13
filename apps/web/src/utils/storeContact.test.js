@@ -14,7 +14,7 @@ test('store pins support decimal strings and zero without turning missing coordi
 });
 
 test('both drafts target the published store number and include only the public product link', () => {
-    const text = encodeURIComponent('I want this!\nhttps://chapuu.com/api/p/42/');
+    const text = encodeURIComponent('I want this!\nhttps://chapuu.com/products/42');
     for (const contact_phone of ['0712 345 678', '712345678', '+255 (712) 345-678', '255712345678', '00255712345678']) {
         assert.deepEqual(sellerContact({ contact_phone }, 42), {
             sms: 'sms:+255712345678?body=' + text,
@@ -26,7 +26,7 @@ test('both drafts target the published store number and include only the public 
 test('international numbers retain the country code and iOS SMS uses the body separator', () => {
     const contact = sellerContact({ contact_phone: '+1 (202) 555-0123' }, 84, true);
     assert.ok(contact.sms.startsWith('sms:+12025550123&body='));
-    assert.equal(decodeURIComponent(contact.whatsapp), 'https://wa.me/12025550123?text=I want this!\nhttps://chapuu.com/api/p/84/');
+    assert.equal(decodeURIComponent(contact.whatsapp), 'https://wa.me/12025550123?text=I want this!\nhttps://chapuu.com/products/84');
 });
 
 test('do not open a composer with no recipient or an invalid product', () => {

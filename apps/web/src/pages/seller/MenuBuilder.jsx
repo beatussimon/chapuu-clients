@@ -339,8 +339,8 @@ export default function MenuBuilder() {
 
                         return (
                             <li key={product.id} className="menu-builder-product focus:bg-ui-inset"
-                                ref={product.id === sharedProductId ? sharedRow : null}
-                                tabIndex={product.id === sharedProductId ? -1 : undefined}>
+                                ref={(product.id === sharedProductId || (sharedProductId && product.public_id === sharedProductId)) ? sharedRow : null}
+                                tabIndex={(product.id === sharedProductId || (sharedProductId && product.public_id === sharedProductId)) ? -1 : undefined}>
                                 <div className="menu-builder-thumbnail">
                                     {product.image_url ? (
                                         <OptimizedImage src={product.image_url} alt="" className="w-full h-full object-cover" wrapperClassName="w-full h-full" />

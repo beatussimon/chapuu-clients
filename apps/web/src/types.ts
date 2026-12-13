@@ -163,6 +163,8 @@ export interface UserLocation {
 }
 
 export interface Product {
+    public_id?: string;
+    slug?: string;
     volume_prices?: { min_quantity: number; unit_price: string | number }[];
     has_options?: boolean;
     avg_rating?: number | null;
