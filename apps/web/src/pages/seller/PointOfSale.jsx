@@ -1,4 +1,5 @@
 import loadDashboardList from '../../api/loadDashboardList';
+import { CategoryScroller } from '../../components/CategoryScroller';
 import BrandMark from '../../components/BrandMark';
 import '../SellerTools.css';
 import './PointOfSale.css';
@@ -383,17 +384,19 @@ export default function PointOfSale() {
                             />
                         </div>
                         {categories.length > 1 && (
-                            <div className="pos-categories" aria-label="Product categories">
-                                {categories.map(([cat, label]) => (
-                                    <button
-                                        key={cat}
-                                        onClick={() => setActiveCategory(cat)}
-                                        aria-pressed={activeCategory === cat}
-                                        className={`pos-button shrink-0 whitespace-nowrap ${activeCategory === cat ? 'seller-tool-primary' : ''}`}
-                                    >
-                                        {label}
-                                    </button>
-                                ))}
+                            <div role="group" aria-label="Product categories">
+                                <CategoryScroller variant="pills">
+                                    {categories.map(([cat, label]) => (
+                                        <button
+                                            key={cat}
+                                            onClick={() => setActiveCategory(cat)}
+                                            aria-pressed={activeCategory === cat}
+                                            className={`pos-button shrink-0 whitespace-nowrap ${activeCategory === cat ? 'seller-tool-primary' : ''}`}
+                                        >
+                                            {label}
+                                        </button>
+                                    ))}
+                                </CategoryScroller>
                             </div>
                         )}
                     </div>

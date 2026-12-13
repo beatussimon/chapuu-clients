@@ -115,6 +115,7 @@
 
 .pos-catalog-tools {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.625rem;
     flex-shrink: 0;
     padding-inline: 0.125rem;
@@ -133,15 +134,6 @@
     background: var(--ui-panel);
     padding-left: 2.75rem;
     min-height: 3rem;
-}
-
-.pos-categories {
-    display: flex;
-    gap: 0.4375rem;
-    overflow-x: auto;
-    scrollbar-width: thin;
-    padding: 0.25rem;
-    margin-inline: -0.25rem;
 }
 
 .pos-products {
@@ -226,7 +218,6 @@
 
 .pos-product:hover .pos-product-add { background: #065f46; }
 
-.pos-categories,
 .pos-products,
 .pos-history,
 .pos-cart-scroll {
