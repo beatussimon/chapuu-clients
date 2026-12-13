@@ -4,6 +4,7 @@ import SellerBilling from './components/SellerBilling';
 import NotificationCenter from './components/NotificationCenter';
 import MobileCart from './components/MobileCart';
 import BrandMark from './components/BrandMark';
+import chapuuHome from './assets/chapuu-home.svg';
 import ProductPage from './pages/ProductPage';
 import DesktopCart from './components/DesktopCart';
 import CollectionPage from './pages/CollectionPage';
@@ -47,7 +48,7 @@ const StoreBrandingPrint = lazy(() => import('./pages/admin/StoreBrandingPrint')
 const PrintReceipt = lazy(() => import('./pages/seller/PrintReceipt'));
 const StaffPortal = lazy(() => import('./pages/StaffPortal'));
 
-import { ArrowLeft, SlidersHorizontal, Heart, CircleHelp, FileText, Utensils, LogOut, ShoppingBag, TerminalSquare, Package, Shield, X, Navigation, BarChart3, Compass, ShoppingCart, LayoutGrid, User, ChevronDown, ClipboardList, Search, Sun, Moon } from 'lucide-react';
+import { ArrowLeft, SlidersHorizontal, Heart, CircleHelp, FileText, Utensils, LogOut, ShoppingBag, TerminalSquare, Package, Shield, X, Navigation, BarChart3, ShoppingCart, LayoutGrid, User, ChevronDown, ClipboardList, Search, Sun, Moon } from 'lucide-react';
 import { Toaster } from 'react-hot-toast';
 import apiClient, { setStoreResetFn } from './api/client';
 import { LocationModal } from './components/LocationModal';
@@ -323,6 +324,12 @@ const merchantLinks = [
   { path: '/seller/inventory', label: 'Stock', Icon: Package },
 ];
 
+function ChapuuHomeIcon({ size }) {
+  const mask = `url("${chapuuHome}") center / contain no-repeat`;
+  return <span aria-hidden="true" className="block bg-current"
+    style={{ width: size, height: size, mask, WebkitMask: mask }} />;
+}
+
 function BottomNav({ liveOrder, moreMenuOpen, onToggleMore, moreTrigger }) {
   const { userRole, currentUser, cart = [] } = useAppStore();
   const customer = userRole === 'CUSTOMER';
@@ -337,7 +344,7 @@ function BottomNav({ liveOrder, moreMenuOpen, onToggleMore, moreTrigger }) {
   let links = [];
   if (!userRole || userRole === 'CUSTOMER') {
     links = [
-      { path: '/', label: 'Home', Icon: Compass },
+      { path: '/', label: 'Home', Icon: ChapuuHomeIcon },
       { path: '/search', label: 'Search', Icon: Search },
     ];
     if (customer) links.push(
@@ -360,7 +367,7 @@ function BottomNav({ liveOrder, moreMenuOpen, onToggleMore, moreTrigger }) {
     links = [dashboardLink, { path: '/delivery', label: 'Deliveries', Icon: Navigation }];
   } else if (userRole === 'CHAPUUSTAFF') {
     links = [
-      { path: '/', label: 'Discover', Icon: Compass },
+      { path: '/', label: 'Discover', Icon: ChapuuHomeIcon },
       { path: '/staff-portal', label: 'Staff Portal', Icon: ClipboardList },
       { path: '/profile', label: 'Profile', Icon: User },
     ];
