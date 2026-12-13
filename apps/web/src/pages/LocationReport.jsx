@@ -3,7 +3,6 @@ import { motion as Motion, useReducedMotion } from 'framer-motion';
 import { CalendarDays, ChartNoAxesColumn, ChartPie, TrendingUp } from 'lucide-react';
 import './SellerTools.css';
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { StoreName } from '../components/SellerBadge';
 import { dateRange, periods, reportZone } from '../utils/locationDates';
 import { branchColor, branchCurves } from '../utils/branchCurves';
 import { compactAxis } from '../utils/compactAxis';
@@ -83,7 +82,7 @@ function BranchLegend({ curves, setHidden }) {
                 onClick={() => setHidden(shown ? [...hidden, line.store.id] : hidden.filter(id => id !== line.store.id))}
                 className="flex min-h-10 max-w-full items-center gap-1.5 rounded-full border border-ui-border px-2.5 text-xs font-semibold sm:gap-2 sm:px-3 sm:text-sm aria-pressed:bg-ui-inset aria-[pressed=false]:text-ui-muted aria-[pressed=false]:line-through">
                 <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: shown ? line.color : 'var(--ui-muted)' }} />
-                <StoreName truncate business={line.store.is_business}>{line.label}</StoreName>
+                <span className="truncate">{line.label}</span>
             </button>;
         })}
         {visible.length < series.length && <button className="min-h-10 px-2 text-xs font-bold" onClick={() => setHidden([])}>Show all</button>}
@@ -97,7 +96,7 @@ function BranchTooltip({ active, payload, lines, labelDate, format }) {
         <strong>{labelDate(point.at)}</strong>
         {lines.map(line => <div key={line.key} className="mt-2 flex items-center gap-2 text-xs">
             <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: line.color }} />
-            <StoreName truncate business={line.store.is_business}>{line.label}</StoreName>
+            <span className="truncate">{line.label}</span>
             <strong className="ml-auto whitespace-nowrap tabular-nums">{format(point[line.key])}</strong>
         </div>)}
     </div>;
@@ -176,7 +175,7 @@ function Trend({ report, metric, setMetric, hidden, setHidden }) {
                 {peakValue > 0 ? <>
                     <span className="text-ui-muted">Peak {interval} <strong className="ml-1 text-ui-text">{label(peak.at)}</strong></span>
                     <strong className="flex min-w-0 max-w-full items-center gap-2" style={{ color: peak.line?.color ?? color }}>
-                        {peak.line && <StoreName truncate business={peak.line.store.is_business}>{peak.line.label}</StoreName>}
+                        {peak.line && <span className="truncate">{peak.line.label}</span>}
                         <span className="whitespace-nowrap">{format(peakValue)}{!sales && (peakValue === 1 ? ' order' : ' orders')}</span>
                     </strong>
                 </> : <span className="text-ui-muted">No {sales ? 'completed sales' : 'orders'} at the visible locations.</span>}
@@ -245,7 +244,7 @@ function Comparison({ stores, metric, setMetric }) {
         <ol className="space-y-4 text-sm">
             {ranked.map(store => <li key={store.id}>
                 <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                    <span className="min-w-0 break-words"><StoreName business={store.is_business}>{store.name}</StoreName></span>
+                    <span className="min-w-0 break-words">{store.name}</span>
                     <span className="flex items-baseline gap-3 tabular-nums">
                         {total > 0 && <span className="text-xs text-ui-muted">{percent.format(store[metric] / total)} of total</span>}
                         <strong>{metric === 'sales' ? formatPrice(store.sales) : store.orders.toLocaleString()}</strong>
