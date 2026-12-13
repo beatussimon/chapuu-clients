@@ -1,3 +1,4 @@
+import type { ProductOptionGroup } from '../../web/src/types';
 import React from 'react';
 
 export interface UserLocation {
@@ -8,6 +9,9 @@ export interface UserLocation {
 }
 
 export interface Product {
+  options?: ProductOptionGroup[];
+  requires_inventory?: boolean;
+  stock_quantity?: number | null;
   volume_prices?: { min_quantity: number; unit_price: string | number }[];
   id: number;
   name: string;
@@ -17,6 +21,7 @@ export interface Product {
 }
 
 export interface CartItem {
+  selected_options?: Record<string, string | string[]>;
   id: number | string;
   product?: Product;
   quantity: number;

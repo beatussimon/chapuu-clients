@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   Platform,
   LayoutAnimation,
   UIManager,
+  Modal,
   TouchableOpacity,
   Alert
 } from 'react-native';
@@ -28,6 +29,8 @@ import { useRouter } from 'expo-router';
 import { useUser } from '../context/UserContext';
 import { colors, spacing, borderRadius } from '../theme';
 import OptimizedImage from './OptimizedImage';
+import ProductChoices from './ProductChoices';
+import { availableQuantity, optionText } from '../../web/src/utils/pricing/productOptions';
 import PriceDisplay from './PriceDisplay';
 import ScalePressable from './ScalePressable';
 import { triggerLightHaptic, triggerSelectionHaptic, triggerHeavyHaptic, triggerMediumHaptic } from '../hooks/useHaptics';
@@ -37,6 +40,7 @@ import { normalizeStoreName } from '../utils/cartNormalizer';
 
 export default function CartScreen() {
   const router = useRouter();
+  const [editing, setEditing] = useState<CartItem | null>(null);
   const { cart, updateCart, token, theme } = useUser();
 
 
@@ -79,6 +83,10 @@ export default function CartScreen() {
   }, [cart]);
 
   const adjust = (item: CartItem, delta: number) => {
+    if (delta > 0 && item.product && delta > availableQuantity(cart, item.product, undefined)) {
+      Alert.alert('Limited stock', 'The store has fewer units available. Check other options in your cart.');
+      return;
+    }
     triggerMediumHaptic();
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     updateCart(cart.flatMap(row => {
@@ -142,6 +150,20 @@ export default function CartScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: themeColors.bg }]}>
+      <Modal visible={!!editing} animationType="slide" onRequestClose={() => setEditing(null)}>
+        <SafeAreaView style={[styles.container, { backgroundColor: themeColors.bg }]}>
+          <ScrollView contentContainerStyle={{ padding: 20 }}>
+            <TouchableOpacity accessibilityRole="button" style={{ minHeight: 44 }} onPress={() => setEditing(null)}>
+              <Text style={{ color: themeColors.textSecondary }}>Cancel</Text>
+            </TouchableOpacity>
+            {editing?.product && <>
+              <Text style={[styles.headerMainTitle, { color: themeColors.textPrimary }]}>{editing.product.name}</Text>
+              <ProductChoices product={editing.product} store={editing.store} previous={editing}
+                onDone={() => setEditing(null)} light={isLight} />
+            </>}
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
       {/* 1. Header Bar */}
       <View style={styles.topHeader}>
         <ScalePressable onPress={() => router.back()} style={[styles.circleBtn, { backgroundColor: themeColors.pillSecondaryBg }]}>
@@ -203,10 +225,15 @@ export default function CartScreen() {
                     </ScalePressable>
                   </View>
 
+                  {!!item.product?.options?.length && <TouchableOpacity accessibilityRole="button"
+                    style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => setEditing(item)}>
+                    <Text style={{ color: themeColors.textSecondary }}>{optionText(item) || 'No extras'}</Text>
+                    <Text style={{ color: themeColors.textPrimary, fontWeight: '600' }}>Edit options</Text>
+                  </TouchableOpacity>}
                   {item.product && item.quantity > 1 && <Text style={{ color: themeColors.textSecondary }}>
                     <PriceDisplay amount={quote.unitPrice(item)} /> each
                   </Text>}
-                  {item.product?.volume_prices?.map(tier => (
+                  {!item.product?.options?.length && item.product?.volume_prices?.map(tier => (
                     <TouchableOpacity key={tier.min_quantity}
                       accessibilityRole="button"
                       accessibilityLabel={'Set quantity to ' + tier.min_quantity}

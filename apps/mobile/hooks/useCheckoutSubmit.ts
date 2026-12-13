@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import apiClient from '../services/api';
 import { CustomAlert } from '../components/CustomAlert';
+import { orderLine } from '../../web/src/utils/pricing/productOptions';
 import { quoteCart, remainingCart } from '../../web/src/utils/pricing/price';
 import { useUser } from '../context/UserContext';
 import { CartItem } from '../types';
@@ -121,12 +122,7 @@ export function useCheckoutSubmit() {
 
     try {
       const quote = quoteCart(cart, isInstantPayment ? null : storeConfig);
-      const orderItems = cart.map(item => ({
-        selected_options: item.selected_options ?? {},
-        expected_unit_price: quote.unitPrice(item),
-        product: item.product?.id,
-        quantity: item.quantity,
-      }));
+      const orderItems = cart.map(item => orderLine(item, quote));
 
       const payload: any = {
         store: parseInt(storeId, 10),

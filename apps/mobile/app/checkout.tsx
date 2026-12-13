@@ -12,6 +12,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { colors, spacing, borderRadius } from '../theme';
 import { useUser } from '../context/UserContext';
 import apiClient from '../services/api';
+import { optionText } from '../../web/src/utils/pricing/productOptions';
 import { currentCart, productIds, quoteCart, itemStoreId } from '../../web/src/utils/pricing/price';
 import { normalizeStoreName } from '../utils/cartNormalizer';
 import { triggerLightHaptic } from '../hooks/useHaptics';
@@ -165,7 +166,7 @@ export default function CheckoutScreen() {
   const liveItems = fresh ? currentCart(savedItems, storeConfig) : null;
   const verified = liveItems != null;
   const storeCart = liveItems ?? savedItems;
-  const { subtotal, total, discount, percent, volumeSaving } = quoteCart(
+  const { subtotal, total, discount, percent, volumeSaving, unitPrice } = quoteCart(
     storeCart, verified && !isInstantPayment ? storeConfig : null
   );
 
@@ -262,7 +263,11 @@ export default function CheckoutScreen() {
         >
           <View style={styles.orderSummary}>
             <Text style={styles.storeName}>Ordering from {getStoreName()}</Text>
-            <Text style={styles.itemCount}>{storeCart.length} items</Text>
+            <Text style={styles.itemCount}>{storeCart.reduce((sum, line) => sum + line.quantity, 0)} items</Text>
+            {storeCart.map((line, index) => line.product && <View key={line.id ?? index} style={{ marginTop: 10 }}>
+              <Text style={styles.totalsLabel}>{line.quantity} × {line.product.name} · <PriceDisplay amount={unitPrice(line)} /> each</Text>
+              {!!optionText(line) && <Text style={styles.itemCount}>{optionText(line)}</Text>}
+            </View>)}
           </View>
 
           <OrderMethodSelector 

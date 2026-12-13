@@ -16,6 +16,8 @@ import { useUser } from '../context/UserContext';
 import { colors, spacing, typography, borderRadius } from '../theme';
 import OptimizedImage from './OptimizedImage';
 import { quoteStores, tierPrice } from '../../web/src/utils/pricing/price';
+import ProductChoices from './ProductChoices';
+import type { ProductOptionGroup } from '../../web/src/types';
 import PriceDisplay from './PriceDisplay';
 import LoadingSkeleton from './LoadingSkeleton';
 import ScalePressable, { ScaleIconButton } from './ScalePressable';
@@ -23,6 +25,7 @@ import { triggerLightHaptic, triggerSelectionHaptic, triggerMediumHaptic } from 
 import { CustomAlert } from './CustomAlert';
 
 interface Product {
+  options?: ProductOptionGroup[];
   volume_prices?: { min_quantity: number; unit_price: string }[];
   id: number;
   name: string;
@@ -380,6 +383,7 @@ export default function StoreMenuScreen({ storeId }: StoreMenuScreenProps) {
   const renderProductItem = (p: Product) => {
     const isAvailable = p.computed_is_available !== undefined ? p.computed_is_available : p.is_active;
     const cartItem = cart.find(i => i.product?.id === p.id);
+    const count = cart.reduce((sum, line) => line.product?.id === p.id ? sum + line.quantity : sum, 0);
 
     return (
       <ScalePressable
@@ -413,10 +417,15 @@ export default function StoreMenuScreen({ storeId }: StoreMenuScreenProps) {
           <Text style={styles.productDesc} numberOfLines={2}>{p.description}</Text>
 
           <View style={styles.productFooter}>
-            <PriceDisplay amount={tierPrice(p, cartItem?.quantity ?? 1)} style={styles.productPrice} />
+            <PriceDisplay amount={tierPrice(p, count || 1)} style={styles.productPrice} />
 
             {!isAvailable ? (
               <Text style={styles.unavailableText}>Unavailable</Text>
+            ) : p.options?.length ? (
+              <ScalePressable accessibilityRole="button" accessibilityLabel={'Choose options for ' + p.name}
+                onPress={() => setLightboxProduct(p)} style={styles.addBtn}>
+                <Plus size={16} color={colors.text.primary} />
+              </ScalePressable>
             ) : cartItem ? (
               <View style={styles.cartControl}>
                 <ScalePressable onPress={() => { triggerMediumHaptic(); LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut); updateQuantity(p.id, cartItem.quantity - 1); }} style={styles.qtyBtn}>
@@ -700,7 +709,11 @@ export default function StoreMenuScreen({ storeId }: StoreMenuScreenProps) {
               <Text style={styles.lightboxTitle}>{lightboxProduct?.name}</Text>
               <Text style={styles.lightboxDesc}>{lightboxProduct?.description}</Text>
 
-              {/* Price & Action Row */}
+              {lightboxProduct?.options?.length ? (
+                <ProductChoices key={lightboxProduct.id}
+                  product={{ ...lightboxProduct, price: Number(lightboxProduct.price) }}
+                  store={store} onDone={() => setLightboxProduct(null)} />
+              ) : (
               <View style={{
                 flexDirection: 'row',
                 justifyContent: 'space-between',
@@ -784,6 +797,7 @@ export default function StoreMenuScreen({ storeId }: StoreMenuScreenProps) {
                   })()}
                 </View>
               </View>
+              )}
             </View>
           </ScrollView>
 
