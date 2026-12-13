@@ -1,3 +1,4 @@
+import { disposeSocket } from '../utils/liveSocket';
 import { StoreName } from './SellerBadge';
 import { FloatingOrder } from './OrderMotion';
 import { createPortal } from 'react-dom';
@@ -118,7 +119,7 @@ export default function NotificationCenter({ accountId, bellHost, workspace, mer
             if (event.key === key) setSeen(Number(event.newValue));
         }
         refresh();
-        connect();
+        retry = setTimeout(connect, 0);
         const poll = setInterval(refresh, 30000);
         window.addEventListener('storage', sync);
         window.addEventListener('chapuu:inbox', schedule);
@@ -129,8 +130,7 @@ export default function NotificationCenter({ accountId, bellHost, workspace, mer
             clearTimeout(retry);
             clearTimeout(timer);
             clearInterval(poll);
-            socket.onmessage = socket.onopen = socket.onclose = null;
-            socket.close();
+            disposeSocket(socket);
             window.removeEventListener('storage', sync);
             window.removeEventListener('chapuu:inbox', schedule);
             document.removeEventListener('visibilitychange', schedule);

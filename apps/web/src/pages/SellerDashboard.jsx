@@ -1,3 +1,4 @@
+import { disposeSocket } from '../utils/liveSocket';
 import { StoreName } from '../components/SellerBadge';
 import PrivateReceipt from '../components/PrivateReceipt';
 import { useLocation } from 'react-router-dom';
@@ -719,13 +720,9 @@ export default function SellerDashboard() {
             };
         };
 
-        connectWS();
+        reconnectTimeout = setTimeout(connectWS, 0);
         return () => {
-            if (socket) {
-                socket.onclose = null;
-                socket.onerror = null;
-                socket.close();
-            }
+            disposeSocket(socket);
             if (reconnectTimeout) clearTimeout(reconnectTimeout);
         };
     }, [userRole, storeDetails?.id, fetchDashboard]);

@@ -1,3 +1,4 @@
+import { disposeSocket } from '../utils/liveSocket';
 import { useCanonicalOrder } from '../hooks/useCanonicalOrder';
 import { StoreName } from '../components/SellerBadge';
 import { OrderArt } from '../components/OrderMotion';
@@ -167,17 +168,12 @@ export default function OrderTracker({ historyView = false }) {
             };
         };
 
-        if (id) connectWS();
+        if (id) reconnectTimeout = setTimeout(connectWS, 0);
 
         return () => {
             activeRequest.current?.abort();
             clearInterval(interval);
-            if (socket) {
-                socket.onopen = null;
-                socket.onclose = null;
-                socket.onerror = null;
-                socket.close();
-            }
+            disposeSocket(socket);
             if (reconnectTimeout) clearTimeout(reconnectTimeout);
         };
     }, [id, isTabFocused, fetchOrder, historyView]);

@@ -1,3 +1,4 @@
+import { disposeSocket } from '../utils/liveSocket';
 import { useEffect, useState } from 'react';
 import { getWebSocketURL } from '../api/client';
 import { useAppStore } from '../store/useStore';
@@ -57,14 +58,13 @@ export function useBillingLive(token, workspaceKey) {
                 delay = Math.min(delay * 2, 30000);
             };
         }
-        connect();
+        retry = setTimeout(connect, 0);
         return () => {
             stopped = true;
             clearTimeout(retry);
             clearTimeout(billing);
             clearTimeout(catalog);
-            socket.onmessage = socket.onclose = socket.onopen = null;
-            socket.close();
+            disposeSocket(socket);
         };
     }, [token, workspaceKey]);
 }

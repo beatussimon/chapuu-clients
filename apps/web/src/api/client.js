@@ -32,6 +32,10 @@ const apiClient = axios.create({
 
 // Interceptor to inject token
 apiClient.interceptors.request.use((config) => {
+    // Safe reads never require an XSRF header. Avoid parsing cookies for each
+    // menu refresh. Keep the existing protection on all write requests.
+    if (['get', 'head', 'options'].includes(config.method)) config.withXSRFToken = false;
+
     // Standardize URL
     if (config.url && !config.url.startsWith('/') && !config.url.startsWith('http')) {
         config.url = '/' + config.url;

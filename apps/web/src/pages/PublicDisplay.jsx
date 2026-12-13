@@ -1,3 +1,4 @@
+import { disposeSocket } from '../utils/liveSocket';
 import { storePath, validReference } from '../utils/publicLinks';
 import { StoreName } from '../components/SellerBadge';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -105,7 +106,7 @@ function useDisplay(id, override) {
         }
         refresh();
         queue();
-        connect();
+        retry = setTimeout(connect, 0);
         const poll = setInterval(() => { if (!loading) queue(); }, 15000);
         const menuTimer = setInterval(refresh, 60000);
         window.addEventListener('online', reconnect);
@@ -117,8 +118,7 @@ function useDisplay(id, override) {
             clearTimeout(retry);
             clearTimeout(stale);
             clearTimeout(debounce);
-            socket.onopen = socket.onmessage = socket.onclose = null;
-            socket.close();
+            disposeSocket(socket);
             chime.pause();
             window.removeEventListener('online', reconnect);
             window.removeEventListener('chapuu:availability', reconnect);
