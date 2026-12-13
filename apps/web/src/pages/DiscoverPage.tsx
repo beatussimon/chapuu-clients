@@ -8,7 +8,7 @@ import { useAppStore } from '../store/useStore';
 import { useLocation } from '../hooks/useLocation';
 import useInfiniteScroll from '../hooks/useInfiniteScroll';
 import InfiniteScrollTrigger from '../components/InfiniteScrollTrigger';
-import { DiscoveryPlaces, DiscoveryProducts, homepagePreviewVisibility, responsiveProductColumns } from '../components/DiscoveryCards';
+import { DiscoveryPlaces, DiscoveryProducts, homepagePreviewSize, homepagePreviewVisibility, responsiveProductColumns } from '../components/DiscoveryCards';
 import { useCatalogSearch } from '../hooks/useCatalogSearch';
 import {
     Product, Store, Category, BillboardStats
@@ -31,7 +31,7 @@ function RecommendationSkeleton() {
                         <div className="hidden h-3 w-56 rounded bg-ui-text/10 lg:block" />
                     </div>
                     <div className={'grid grid-cols-2 gap-x-3 gap-y-5 lg:gap-x-5 ' + responsiveProductColumns}>
-                        {[0, 1, 2, 3, 4].map(index => (
+                        {Array.from({ length: homepagePreviewSize }, (_, index) => (
                             <div key={index} className={homepagePreviewVisibility(index)}>
                                 <div className="aspect-square rounded-xl bg-ui-text/10" />
                                 <div className="flex h-[calc(5.75rem+1lh)] text-xs flex-col gap-2 pt-3">
@@ -318,7 +318,7 @@ export default function DiscoverPage() {
                             </div>
                             {sectionLink(key, title)}
                         </div>
-                        <DiscoveryProducts preview items={items.slice(0, 5)}
+                        <DiscoveryProducts preview items={items.slice(0, homepagePreviewSize)}
                             shelf={key} onSelect={openProduct} />
                     </section>
                 ))}

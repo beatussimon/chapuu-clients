@@ -21,10 +21,11 @@ export function ProductRating({ product, overlay = false }: { product: Product; 
 
 export const responsiveProductColumns = 'min-[600px]:grid-cols-3 lg:grid-cols-5';
 
+// Three rows of two on phones, two rows of three on tablets and two of five on desktop.
+export const homepagePreviewSize = 10;
+
 export function homepagePreviewVisibility(index: number) {
-    if (index >= 4) return 'hidden lg:block';
-    if (index === 3) return 'min-[600px]:hidden lg:block';
-    return '';
+    return index >= 6 ? 'hidden lg:block' : '';
 }
 
 export function DiscoveryProducts({ items, onSelect, shelf, preview = false, twoColumns = false }: {

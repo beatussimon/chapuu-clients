@@ -28,14 +28,22 @@ type Props = {
     formatPrice: (price: number | string) => string;
 };
 
-// Measure only when content or layout changes. CSS handles the scroll itself.
-function measureColumn(column: HTMLDivElement | null) {
-    if (!column) return;
-    const observer = new ResizeObserver(([entry]) => {
-        column.style.setProperty('--column-height', entry.borderBoxSize[0].blockSize + 'px');
-    });
-    observer.observe(column, { box: 'border-box' });
-    return () => observer.disconnect();
+// Let the overview scroll away before either list takes over wheel and touch input.
+function trackColumns(row: HTMLDivElement | null) {
+    const sheet = row?.parentElement;
+    if (!row || !sheet) return;
+    const update = () => {
+        row.classList.toggle('is-aligned', sheet.scrollHeight - sheet.clientHeight - sheet.scrollTop <= 1);
+    };
+    const resize = new ResizeObserver(update);
+    resize.observe(sheet);
+    if (row.previousElementSibling) resize.observe(row.previousElementSibling);
+    sheet.addEventListener('scroll', update, { passive: true });
+    update();
+    return () => {
+        resize.disconnect();
+        sheet.removeEventListener('scroll', update);
+    };
 }
 
 function ProductForm({ product, store, onRelated, onClose, initialItem, onConfirm, cartItems, formatPrice, headingId }: Props & {
@@ -228,11 +236,11 @@ function ProductForm({ product, store, onRelated, onClose, initialItem, onConfir
                     {!mapBelowPhoto && location}
                 </div>
             </div>
-            {!onConfirm && <div className="product-sheet-more">
-                {browsing && onRelated && <div ref={measureColumn} className="product-sheet-column">
+            {!onConfirm && <div ref={browsing ? trackColumns : undefined} className="product-sheet-more">
+                {browsing && onRelated && <div className="product-sheet-column">
                     <RelatedProducts product={product} store={store} onSelect={onRelated} />
                 </div>}
-                <div ref={measureColumn} className="product-sheet-column">
+                <div className="product-sheet-column">
                     <div className="product-sheet-reviews" ref={reviews} tabIndex={-1} role="region" aria-label="Customer reviews">
                         <CustomerReviews productId={product.id} />
                     </div>
@@ -269,8 +277,9 @@ export function ProductDetailsModal(props: Props | PublicProduct) {
     const availability = useAvailability();
     const [retry, setRetry] = useState(0);
     const id = 'productId' in props ? props.productId : props.product.id;
-    const refresh = 'productId' in props || props.refresh || (!props.store && !props.onConfirm);
-    const storeId = 'productId' in props ? undefined : props.store?.id ?? props.product.store;
+    const storeId = 'productId' in props ? undefined : props.product.store ?? props.store?.id;
+    const refresh = 'productId' in props || props.refresh || (!props.store && !props.onConfirm) ||
+        (props.store && storeId !== props.store.id);
     useLayoutEffect(() => {
         const el = dialog.current!;
         const overflow = document.body.style.overflow;

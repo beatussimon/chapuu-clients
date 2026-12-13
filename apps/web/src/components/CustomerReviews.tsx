@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Star, X } from 'lucide-react';
 import { ratingSummary } from '../utils/ratingSummary';
 import { ReviewStar } from './ReviewStars';
+import InfiniteScrollTrigger from './InfiniteScrollTrigger';
 import useInfiniteScroll from '../hooks/useInfiniteScroll';
 import type { Review, Store } from '../types';
 
@@ -72,10 +73,8 @@ export function CustomerReviews({ productId, storeId }: Target) {
         {error && <p role="alert" className="text-sm text-ui-muted">Reviews unavailable.
             <button type="button" onClick={refresh} className="min-h-11 px-3 underline">Retry</button>
         </p>}
-        {hasMore && <button type="button" disabled={isLoadingMore} onClick={loadMore}
-            className="min-h-11 text-sm font-semibold underline underline-offset-4">
-            {isLoadingMore ? 'Loading…' : 'Show more reviews'}
-        </button>}
+        {hasMore && <InfiniteScrollTrigger loadMore={loadMore} hasMore={hasMore}
+            isLoading={isLoading} isLoadingMore={isLoadingMore} />}
     </section>;
 }
 
