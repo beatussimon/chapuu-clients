@@ -1937,9 +1937,9 @@ export default function SellerDashboard({ businessInHeader = false }) {
                                         <p className="text-ui-muted">@{staff.username}{staff.store_name && <> · <StoreName business={staff.store_is_business}>{staff.store_name}</StoreName></>}</p>
                                     </div>
                                 </div>
-                                <div className="grid min-w-0 grid-cols-[5.25rem_1fr] items-center gap-x-8 gap-y-1">
+                                <div className="grid min-w-0 grid-cols-[5.25rem_minmax(0,5rem)] items-center gap-x-10 gap-y-1">
                                     <span>{{CHEF:'Chef',ACCOUNTANT:'Accountant',DELIVERY:'Delivery'}[staff.role] || staff.role}</span>
-                                    <span className={staff.is_active ? 'text-ui-success-text' : 'text-ui-error-text'}>{staff.is_active ? 'Active' : 'Inactive'}</span>
+                                    <span className={'justify-self-center ' + (staff.is_active ? 'text-ui-success-text' : 'text-ui-error-text')}>{staff.is_active ? 'Active' : 'Inactive'}</span>
                                     {staff.phone_number && <a href={'tel:' + staff.phone_number} className="col-span-full flex min-w-0 items-center gap-1.5 text-ui-muted"><Phone size={14}/>{staff.phone_number}</a>}
                                 </div>
                                 <div className="flex flex-wrap items-center gap-2">
