@@ -1,3 +1,4 @@
+import SalePrice from '../components/SalePrice';
 import { storeReference, storePath } from '../utils/publicLinks';
 import { StoreName } from '../components/SellerBadge';
 import { storeDirections } from '../utils/storeContact';
@@ -634,7 +635,7 @@ export default function CustomerDashboard() {
 
                                     <div className="mt-auto flex flex-wrap items-center justify-between gap-1 pt-1">
                                         <span className="min-w-0 text-sm font-bold text-ui-text tabular-nums [overflow-wrap:anywhere]">
-                                            {formatPrice(p.price)}
+                                            <SalePrice product={p} formatPrice={formatPrice} />
                                         </span>
 
                                         {!isAvailable ? (

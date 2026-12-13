@@ -68,7 +68,7 @@ export function ThermalReceipt({ order, receipt = false }) {
                         return (
                             <div className="thermal-item" key={item.id ?? index}>
                                 <ReceiptRow label={`${item.quantity} × ${orderItemName(item)}`} value={formatPrice(price * item.quantity)} />
-                                {receipt && <p className="thermal-unit-price">{formatPrice(price)} each</p>}
+                                {receipt && <p className="thermal-unit-price">{formatPrice(price)} each{Number(item.discount_percent) > 0 && ' · ' + item.discount_percent + '% off included'}</p>}
                                 <OrderOptions summary={item.option_summary} className="thermal-options" />
                             </div>
                         );

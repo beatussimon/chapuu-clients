@@ -63,3 +63,40 @@ test('native lines include default extras and block incomplete required selectio
     assert.equal(quoteCart(currentCart([item], store)).unitPrice(item), 850);
     assert.equal(currentCart([{ ...item, selected_options: { size: '' } }], store), null);
 });
+
+test('schedules start inclusively, end exclusively and stay fixed within one quote', () => {
+    const start = Date.parse('2026-12-14T00:00:00+03:00');
+    const sale = { discount_percent: 15, discount_starts_at: new Date(start).toISOString(),
+        discount_ends_at: new Date(start + 60000).toISOString() };
+    const item = { product: { ...product, ...sale }, quantity: 50, selected_options: { size: 'large' } };
+    const before = quoteCart([item], sale, start - 1);
+    const during = quoteCart([item], sale, start);
+    const after = quoteCart([item], sale, start + 60000);
+    assert.equal(before.total, 45000);
+    assert.equal(after.total, before.total);
+    assert.equal(during.volumeSaving, 10000);
+    assert.equal(during.itemSaving, 6000);
+    assert.equal(during.unitPrice(item), 780);
+    assert.equal(during.discount, 5850);
+    assert.equal(during.total, 33150);
+    assert.equal(orderLine(item, during).expected_unit_price, 780);
+    assert.equal('discount_percent' in orderLine(item, during), false);
+});
+
+test('POS overrides only the selected line and can remove a scheduled discount', () => {
+    const a = { product: { ...product, discount_percent: 20 }, quantity: 49 };
+    const b = { ...a, quantity: 1, selected_options: { size: 'large' } };
+    const quote = quoteCart([a, b], null, 0, new Map([[b, 0]]));
+    assert.equal(quote.unitPrice(a), 640);
+    assert.equal(quote.unitPrice(b), 900);
+    assert.equal(quote.total, 32260);
+    assert.equal(quoteCart([a, b], null, 0, new Map([[b, 50]])).unitPrice(b), 500);
+    assert.equal(quoteCart([a, b]).unitPrice(b), 740);
+});
+
+test('round each unit saving down to cents and ignore invalid schedule data', () => {
+    const item = { product: { id: 3, price: '1.99', discount_percent: 10 }, quantity: 3 };
+    assert.equal(quoteCart([item]).itemSaving, 0.57);
+    assert.equal(quoteCart([item]).subtotal, 5.4);
+    assert.equal(quoteCart([item], { discount_percent: 30, discount_ends_at: 'bad' }).percent, 0);
+});

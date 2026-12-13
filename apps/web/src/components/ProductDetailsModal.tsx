@@ -1,3 +1,5 @@
+import { useSaleClock } from './SalePrice';
+import { activePercent, salePrice } from '../utils/pricing/price';
 import { StoreName } from './SellerBadge';
 import { useAvailability } from '../hooks/useBillingLive';
 import { ProductFavorite } from './ProductActions';
@@ -70,6 +72,7 @@ function ProductForm({ product, store, onRelated, onClose, initialItem, onConfir
     const combinedQuantity = (cartItems ?? cart).reduce((sum, line) =>
         line.product.id === product.id && (!initialItem || lineKey(line) !== lineKey(initialItem))
             ? sum + line.quantity : sum, quantity);
+    const percent = activePercent(product, useSaleClock([product]));
     const price = unitPrice(item, combinedQuantity);
     const rates = [{ min_quantity: 1, unit_price: product.price }, ...(product.volume_prices ?? [])];
     const capacity = availableQuantity(cartItems ?? cart, product, initialItem);
@@ -173,7 +176,7 @@ function ProductForm({ product, store, onRelated, onClose, initialItem, onConfir
                         {sellerName && <p className="product-sheet-seller"><StoreName business={store?.is_business ?? product.store_is_business}>{sellerName}</StoreName></p>}
                         <h2 id={headingId} className="product-sheet-title">{product.name}</h2>
                         <div className="product-sheet-meta">
-                            <strong>{formatPrice(price)} each</strong>
+                            <strong>{formatPrice(price)} each{percent > 0 && <span className="ml-2 text-sm text-ui-success-text">{percent}% off before extras</span>}</strong>
                             {!onConfirm && <button type="button"
                                 className="product-sheet-review-jump"
                                 aria-label={reviewSummary ? reviewSummary + ' out of 5, ' + reviewCount + (reviewCount === 1 ? ' review' : ' reviews') : undefined}
@@ -195,7 +198,8 @@ function ProductForm({ product, store, onRelated, onClose, initialItem, onConfir
                     </header>
                     {rates.length > 1 && <section className="mt-3 rounded-xl bg-ui-inset p-3 text-sm">
                         <p className="mb-2 font-semibold">Quantity prices · before extras</p>
-                        {rates.map(({ min_quantity, unit_price }, i) => {
+                        {rates.map(({ min_quantity }, i) => {
+                            const unit_price = salePrice(product, min_quantity, percent);
                             const next = rates[i+1]?.min_quantity;
                             const active = combinedQuantity >= min_quantity && (!next || combinedQuantity < next);
                             const target = min_quantity - (combinedQuantity - quantity);

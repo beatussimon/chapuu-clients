@@ -1,3 +1,4 @@
+import { useCartClock } from './SalePrice';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, Minus, Plus, ShoppingCart } from 'lucide-react';
@@ -14,6 +15,7 @@ export default function DesktopCart({ items }: { items: CartItem[] }) {
     const root = useRef<HTMLDivElement>(null);
     const toggle = useRef<HTMLButtonElement>(null);
     const count = items.reduce((sum, line) => sum + line.quantity, 0);
+    useCartClock(items);
     const quote = quoteStores(items);
     const total = formatPrice(quote.total);
 

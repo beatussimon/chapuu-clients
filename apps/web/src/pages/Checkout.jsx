@@ -1,3 +1,4 @@
+import SalePrice, { useSaleClock } from '../components/SalePrice';
 import { StoreName } from '../components/SellerBadge';
 import { SendingOrder } from '../components/OrderMotion';
 import { ReceiptField, useReceipt } from '../components/ReceiptField';
@@ -205,6 +206,7 @@ export default function Checkout() {
         };
     }, [selectedStoreId, availability, paymentRetry, pricing]);
 
+    useSaleClock([paymentInfo?.offer, ...(paymentInfo?.checkout_prices ?? savedItems.map(item => item.product))]);
     if (isCheckingOut) return <SendingOrder />;
 
     if (selectedStoreId && unavailable === selectedStoreId) return (
@@ -754,7 +756,7 @@ export default function Checkout() {
                                                 )}
                                                 <div className="min-w-0">
                                                     <p className="text-sm text-ui-text font-medium line-clamp-2">{rec.name}</p>
-                                                    <p className="text-sm text-ui-text font-bold">{formatPrice(rec.price)}</p>
+                                                    <p className="text-sm text-ui-text font-bold"><SalePrice product={rec} formatPrice={formatPrice} /></p>
                                                 </div>
                                             </div>
                                             <button

@@ -2,6 +2,8 @@ export interface Store {
     public_id?: string;
     handle?: string;
     discount_percent?: number;
+    discount_starts_at?: string | null;
+    discount_ends_at?: string | null;
     discount_minimum?: number;
     id: number;
     owner?: number;
@@ -167,6 +169,9 @@ export interface UserLocation {
 export interface Product {
     public_id?: string;
     slug?: string;
+    discount_percent?: number;
+    discount_starts_at?: string | null;
+    discount_ends_at?: string | null;
     volume_prices?: { min_quantity: number; unit_price: string | number }[];
     has_options?: boolean;
     avg_rating?: number | null;

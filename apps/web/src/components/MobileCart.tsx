@@ -1,3 +1,4 @@
+import { useCartClock } from './SalePrice';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight, ShoppingCart } from 'lucide-react';
@@ -9,6 +10,7 @@ import { useCurrency } from '../utils/useCurrency';
 function CartLink({ items, count }: { items: CartItem[]; count: number }) {
     const { formatPrice } = useCurrency();
     const [compact, setCompact] = useState(false);
+    useCartClock(items);
     const quote = quoteStores(items);
     const total = formatPrice(quote.total);
     const quantity = count + (count === 1 ? ' item' : ' items');

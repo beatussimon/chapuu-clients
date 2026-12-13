@@ -1,6 +1,7 @@
 export type Quote<T> = {
     subtotal: number;
     volumeSaving: number;
+    itemSaving: number;
     percent: number;
     minimum: number;
     discount: number;
@@ -11,10 +12,12 @@ type Product = {
     price: number | string;
     volume_prices?: { min_quantity: number; unit_price: number | string }[];
 };
+export function activePercent(offer: unknown, now?: number): number;
+export function salePrice(product: Product, quantity?: number, percent?: number): number;
 export function tierPrice(product: Product, quantity: number): number;
 export function unitPrice(item: unknown, quantity?: number): number;
 export function selectedGroups(item: unknown): { title: string; choices: { name: string }[] }[];
-export function quoteCart<T>(items: T[], store?: unknown): Quote<T>;
+export function quoteCart<T>(items: T[], store?: unknown, now?: number, overrides?: Map<T, number>): Quote<T>;
 export function quoteStores<T>(items: T[]): {
     groups: { id: string; store: unknown; items: T[]; quote: Quote<T> }[];
     total: number;

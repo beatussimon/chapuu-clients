@@ -1,3 +1,4 @@
+import { useCartClock } from '../components/SalePrice';
 import { StoreName } from '../components/SellerBadge';
 import { useState } from 'react';
 import OfferSummary from '../components/OfferSummary';
@@ -17,6 +18,8 @@ export default function GlobalCart() {
 
     const [editing, setEditing] = useState(null);
     const safeCart = Array.isArray(cart) ? cart : [];
+
+    useCartClock(safeCart);
 
     // Group items by store
     const groupedCart = safeCart.reduce((acc, item) => {

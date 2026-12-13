@@ -26,8 +26,21 @@ export function tierPrice(product, quantity) {
     return price;
 }
 
-export function unitPrice(item, quantity = item.quantity ?? 1) {
-    let price = cents(tierPrice(item.product, quantity));
+export function activePercent(offer, now = Date.now()) {
+    const percent = Number(offer?.discount_percent);
+    if (!Number.isInteger(percent) || percent < 1 || percent > 99) return 0;
+    if (offer.discount_starts_at && !(Date.parse(offer.discount_starts_at) <= now)) return 0;
+    if (offer.discount_ends_at && !(now < Date.parse(offer.discount_ends_at))) return 0;
+    return percent;
+}
+
+export function salePrice(product, quantity = 1, percent = activePercent(product)) {
+    const base = cents(tierPrice(product, quantity));
+    return (base - Math.floor(base * percent / 100)) / 100;
+}
+
+export function unitPrice(item, quantity = item.quantity ?? 1, percent = activePercent(item.product)) {
+    let price = cents(salePrice(item.product, quantity, percent));
     for (const group of selectedGroups(item)) {
         for (const choice of group.choices) price += cents(choice.price_delta ?? 0);
     }
@@ -35,25 +48,28 @@ export function unitPrice(item, quantity = item.quantity ?? 1) {
 }
 
 // One store per checkout. Variants share quantity breaks, but keep their own option prices.
-export function quoteCart(items, store) {
+export function quoteCart(items, store, now = Date.now(), overrides = undefined) {
     const counts = new Map();
     for (const item of items) {
         const key = String(item.product.id);
         counts.set(key, (counts.get(key) || 0) + item.quantity);
     }
-    let subtotal = 0, saving = 0;
-    const unit = item => unitPrice(item, counts.get(String(item.product.id)));
+    let subtotal = 0, saving = 0, itemSaving = 0;
+    const count = item => counts.get(String(item.product.id));
+    const percentFor = item => overrides?.get(item) ?? activePercent(item.product, now);
+    const unit = item => unitPrice(item, count(item), percentFor(item));
     for (const item of items) {
+        const tier = cents(tierPrice(item.product, count(item)));
         subtotal += cents(unit(item)) * item.quantity;
-        saving += (cents(item.product.price) - cents(tierPrice(item.product,
-            counts.get(String(item.product.id))))) * item.quantity;
+        saving += (cents(item.product.price) - tier) * item.quantity;
+        itemSaving += Math.floor(tier * percentFor(item) / 100) * item.quantity;
     }
-    const percent = Number(store?.discount_percent || 0);
+    const percent = activePercent(store, now);
     const minimum = Number(store?.discount_minimum || 0);
     // Match the server's whole-shilling discount rounding.
     const discount = subtotal >= cents(minimum) ? Math.floor(subtotal * percent / 10000) : 0;
     return {
-        subtotal: subtotal / 100, volumeSaving: saving / 100, percent, minimum,
+        subtotal: subtotal / 100, volumeSaving: saving / 100, itemSaving: itemSaving / 100, percent, minimum,
         discount, total: (subtotal - discount * 100) / 100, unitPrice: unit,
     };
 }

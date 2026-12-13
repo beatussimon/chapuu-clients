@@ -1,3 +1,4 @@
+import SalePrice from '../../components/SalePrice';
 import { ListSkeleton } from '../../components/LoadingSkeleton';
 import { useLocation } from 'react-router-dom';
 import loadDashboardList from '../../api/loadDashboardList';
@@ -9,7 +10,7 @@ import { ArrowLeft, Edit2, Package, Plus, Trash2 } from 'lucide-react';
 import { useCurrency } from '../../utils/useCurrency';
 import toast from 'react-hot-toast';
 import OptimizedImage from '../../components/OptimizedImage';
-import { StoreDiscount, VolumePrices } from './SaleEditor';
+import { StoreDiscount, VolumePrices, ProductDiscount, offerDraft, serializeOffer } from './SaleEditor';
 import ProductModifierEditor from './ProductModifierEditor';
 import ProductPhotoInput from './ProductPhotoInput';
 import { createModifierDraft, prepareProductModifiers } from './productModifiers';
@@ -87,6 +88,7 @@ export default function MenuBuilder() {
             name: product.name,
             description: product.description,
             price: product.price,
+            ...offerDraft(product),
             volume_prices: product.volume_prices || [],
             category: product.category || '',
             requires_kitchen: product.requires_kitchen,
@@ -97,7 +99,7 @@ export default function MenuBuilder() {
             originalStock: product.stock_quantity ?? '',
             options: createModifierDraft(product.options),
         } : {
-            name: '', description: '', price: '', category: '', volume_prices: [],
+            ...offerDraft(), name: '', description: '', price: '', category: '', volume_prices: [],
             requires_kitchen: true, is_active: true, initial_stock: '', options: [],
         });
         setProductImageFile(null);
@@ -128,6 +130,8 @@ export default function MenuBuilder() {
         e.preventDefault();
         if (saving || !editingProduct) return;
 
+        const sale = serializeOffer(editingProduct);
+        if (!sale) return;
         const includeOptions = optionsEdited || !editingProduct.id;
         const { options, errors } = includeOptions
             ? prepareProductModifiers(editingProduct.options)
@@ -166,6 +170,7 @@ export default function MenuBuilder() {
         formData.append('name', editingProduct.name);
         formData.append('description', editingProduct.description);
         formData.append('price', editingProduct.price);
+        for (const [key, value] of Object.entries(sale)) formData.append(key, value ?? '');
         formData.append('volume_prices', JSON.stringify(editingProduct.volume_prices.map(tier => ({
             ...tier, min_quantity: Number(tier.min_quantity),
         }))));
@@ -203,6 +208,11 @@ export default function MenuBuilder() {
             setNewCategoryName('');
             if (storeId) fetchData(storeId);
         }).catch(error => {
+            const offerError = error.response?.data?.discount_ends_at || error.response?.data?.discount_percent;
+            if (offerError) {
+                toast.error(Array.isArray(offerError) ? offerError[0] : 'Check your item discount.', { id: toastId });
+                return;
+            }
             const tierError = error.response?.data?.volume_prices;
             if (tierError) {
                 toast.error(Array.isArray(tierError) ? tierError[0] : 'Check your quantity prices.', { id: toastId });
@@ -299,6 +309,7 @@ export default function MenuBuilder() {
                                 </label>
                             </div>
                         </div>
+                        <ProductDiscount draft={editingProduct} onChange={setEditingProduct} />
                         <VolumePrices tiers={editingProduct.volume_prices}
                             onChange={volume_prices => setEditingProduct({ ...editingProduct, volume_prices })} />
                         <ProductModifierEditor
@@ -352,7 +363,7 @@ export default function MenuBuilder() {
                                     {(category || product.description) && <p className="line-clamp-1">{category?.name || product.description}</p>}
                                 </div>
                                 <div className="menu-builder-product-meta">
-                                    <span className="menu-builder-price">{formatPrice(product.price)}</span>
+                                    <span className="menu-builder-price"><SalePrice product={product} formatPrice={formatPrice} /></span>
                                     <span>{stock == null || stock === '' ? 'Unlimited stock' : `${Number(stock).toLocaleString(undefined, { maximumFractionDigits: 2 })} in stock`}</span>
                                 </div>
                                 <div className="menu-builder-product-status">

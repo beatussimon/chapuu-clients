@@ -1,3 +1,4 @@
+import SalePrice from './SalePrice';
 import { StoreName } from './SellerBadge';
 import { ProductRating, responsiveProductColumns } from './DiscoveryCards';
 import { distanceLabel } from '../utils/discovery';
@@ -71,7 +72,7 @@ export default function SearchResults({ results, onSelectStore, onSelectProduct,
                                         <ProductRating product={product} />
                                     </span>
                                     <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold">
-                                        {formatPrice(product.price)}
+                                        <SalePrice product={product} formatPrice={formatPrice} />
                                         {time != null && time > 0 && <span className="inline-flex items-center gap-1 font-normal text-ui-muted"><Clock size={14} />{time} min</span>}
                                     </span>
                                 </span>

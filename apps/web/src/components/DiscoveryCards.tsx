@@ -1,3 +1,4 @@
+import SalePrice from './SalePrice';
 import { StoreName } from './SellerBadge';
 import { ProductFavorite, QuickAdd } from './ProductActions';
 import { Clock, Heart, TrendingUp } from 'lucide-react';
@@ -66,7 +67,7 @@ export function DiscoveryProducts({ items, onSelect, shelf, preview = false, two
                         {distance && <span className="shrink-0" title="Approximate straight-line distance">· {distance}</span>}
                     </p>
                     <div className="flex flex-wrap items-center justify-between gap-1 pt-1">
-                        <span className="text-xs font-bold tabular-nums text-ui-text sm:text-sm">{formatPrice(item.price)}</span>
+                        <span className="text-xs font-bold tabular-nums text-ui-text sm:text-sm"><SalePrice product={item} formatPrice={formatPrice} /></span>
                         {unavailable ? <span className="text-xs text-ui-muted">{unavailable}</span> :
                             <QuickAdd product={item} onSelect={onSelect} />}
                     </div>

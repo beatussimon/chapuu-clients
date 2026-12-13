@@ -1,3 +1,5 @@
+import SalePrice, { useSaleClock } from '../../components/SalePrice';
+import { activePercent } from '../../utils/pricing/price';
 import { ProductSkeleton } from '../../components/LoadingSkeleton';
 import { StoreName } from '../../components/SellerBadge';
 import loadDashboardList from '../../api/loadDashboardList';
@@ -33,6 +35,63 @@ function firstValidationMessage(value) {
     return '';
 }
 
+function SaleDiscounts({ cart, amount, extras, formatPrice, onApply, close }) {
+    const dialog = useRef(null);
+    const [fixed, setFixed] = useState(amount || '');
+    const [lines, setLines] = useState(() => cart.map(item => item.overridePercent ?? ''));
+    const now = useSaleClock(cart.map(item => item.product));
+    const overrides = new Map();
+    cart.forEach((item, i) => {
+        if (lines[i] !== '') overrides.set(item, Number(lines[i]));
+    });
+    const draft = quoteCart(cart, null, now, overrides);
+    const subtotal = Math.round((draft.subtotal + extras) * 100) / 100;
+    const invalid = Number(fixed) > subtotal || Number(fixed) < 0;
+    useEffect(() => {
+        const node = dialog.current;
+        node.showModal();
+        return () => node.close();
+    }, []);
+    return <dialog ref={dialog} onCancel={close} aria-label="Sale discounts"
+        className="m-auto max-h-[90dvh] w-[min(26rem,92vw)] overflow-auto rounded-2xl bg-ui-panel p-4 text-ui-text backdrop:bg-black/60">
+        <form className="space-y-4" onSubmit={event => {
+            event.preventDefault();
+            if (!invalid) onApply(cart.map(item => ({ ...item, overridePercent: overrides.get(item) })), Number(fixed));
+        }}>
+            <div className="flex items-center justify-between">
+                <h3 className="text-lg font-bold">Sale discounts</h3>
+                <button type="button" onClick={close} aria-label="Cancel discounts" className="pos-button pos-icon-button"><X size={18} /></button>
+            </div>
+            {cart.length > 0 && <>
+                <p className="text-sm text-ui-muted">Change the percentage on each item for this sale only. Enter 0 to remove its discount or leave blank to use the scheduled price.</p>
+                {cart.map((item, i) => {
+                    const rate = activePercent(item.product, now);
+                    return <label key={lineKey(item)} className="grid grid-cols-[1fr_5rem] items-center gap-2 text-sm">
+                        <span className="min-w-0 wrap-anywhere">
+                            <strong>{item.quantity} × {item.product.name}</strong>
+                            <span className="block text-ui-muted">{optionText(item)}</span>
+                            <span className="block text-ui-muted">{formatPrice(draft.unitPrice(item))} each · {rate}% scheduled</span>
+                        </span>
+                        <span className="relative">
+                            <input type="number" min="0" max="99" step="1" className="pos-field !pr-6" placeholder={String(rate)}
+                                aria-label={'Percent off ' + item.product.name + ' ' + optionText(item)}
+                                value={lines[i]} onChange={event => setLines(lines.map((line, j) => i === j ? event.target.value : line))} />
+                            <span className="pointer-events-none absolute right-2 top-3 text-ui-muted">%</span>
+                        </span>
+                    </label>;
+                })}
+            </>}
+            <label className="block text-sm font-semibold">Extra order discount (TSh)
+                <input type="number" min="0" step="0.01" max={subtotal} className="pos-field mt-1" placeholder="0"
+                    value={fixed} onChange={event => setFixed(event.target.value)} />
+            </label>
+            {invalid && <p role="alert" className="text-sm text-ui-error-text">Enter an amount between 0 and {formatPrice(subtotal)}.</p>}
+            <div className="flex flex-wrap justify-between gap-1 font-semibold">Subtotal after discounts <span>{formatPrice(Math.max(0, subtotal - Number(fixed)))}</span></div>
+            <button disabled={invalid} className="pos-button seller-tool-primary w-full">Apply discounts</button>
+        </form>
+    </dialog>;
+}
+
 export default function PointOfSale() {
     const navigate = useNavigate();
     const [params,setParams] = useSearchParams();
@@ -66,7 +125,6 @@ export default function PointOfSale() {
     const [customItemDraft, setCustomItemDraft] = useState({ name: '', price: '' });
 
     const [showDiscountModal, setShowDiscountModal] = useState(false);
-    const [discountDraft, setDiscountDraft] = useState('');
 
     const [lastSale, setLastSale] = useState(null);
     const [showSaleSuccess, setShowSaleSuccess] = useState(false);
@@ -118,10 +176,10 @@ export default function PointOfSale() {
     }, [activeTab, isLoading]);
 
     useEffect(() => {
-        if (!lastSale) return;
-        const timeout = window.setTimeout(() => setShowSaleSuccess(false), 1000);
+        if (!showSaleSuccess) return;
+        const timeout = window.setTimeout(() => setShowSaleSuccess(false), 1500);
         return () => window.clearTimeout(timeout);
-    }, [lastSale]);
+    }, [showSaleSuccess]);
 
     // Derived Data
     const categories = useMemo(() => {
@@ -142,21 +200,24 @@ export default function PointOfSale() {
     }, [products, activeCategory, searchQuery]);
 
     const itemCount = [...cart, ...customItems].reduce((count, item) => count + item.quantity, 0);
-    const quote = useMemo(() => quoteCart(cart), [cart]);
+    const now = useSaleClock(cart.map(item => item.product));
+    const overrides = new Map(cart.filter(item => item.overridePercent != null).map(item => [item, item.overridePercent]));
+    const quote = quoteCart(cart, null, now, overrides);
     const subtotal = useMemo(() => {
         const productsTotal = quote.subtotal;
         const customTotal = customItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-        return productsTotal + customTotal;
+        return Math.round((productsTotal + customTotal) * 100) / 100;
     }, [quote, customItems]);
 
     const total = Math.max(0, subtotal - discountAmount);
 
     const balance = Math.round((total-deposit)*100)/100;
-    const canSettle = bookingId ? !!booking && !pendingMeal && discountAmount<=subtotal : itemCount>0;
+    const canSettle = discountAmount <= subtotal && (bookingId ? !!booking && !pendingMeal : itemCount > 0);
 
     // Cart Actions
     const addProductLine = (item) => {
-        const updated = mergeCart(cart, item);
+        const existing = cart.find(line => lineKey(line) === lineKey(item));
+        const updated = mergeCart(cart, { ...item, overridePercent: existing?.overridePercent });
         if (!updated) {
             toast.error('Check your selections and available stock.');
             return false;
@@ -225,7 +286,7 @@ export default function PointOfSale() {
     };
 
     const handleCheckout = async () => {
-        if (isProcessing || (bookingId && !canSettle)) return;
+        if (isProcessing || !canSettle) return;
         const repeated = prepaid && meal.items.some(line=>cart.some(item=>Number(item.id)===line.product_id));
         if (repeated && !window.confirm('This cart includes food already paid for in the pre-order. Confirm these are extra servings.')) return;
         if (booking && !window.confirm((balance<0?'Return '+formatPrice(-balance):balance>0?'Collect '+formatPrice(balance):'Nothing due')+' · Table '+booking.table_number+'\nConfirm payment or change has been settled and close this table.')) return;
@@ -247,7 +308,10 @@ export default function PointOfSale() {
             payment_message: `POS Terminal: ${customerName.trim() || 'Walk-in'}`,
             discount_amount: discountAmount,
             pos_custom_items: customItems.map(i => ({ name: i.name, price: i.price, quantity: i.quantity })),
-            items: cart.map(item => orderLine(item, quote))
+            items: cart.map(item => ({
+                ...orderLine(item, quote),
+                ...(item.overridePercent == null ? {} : { discount_percent: item.overridePercent }),
+            }))
         };
 
         setIsProcessing(true);
@@ -429,7 +493,7 @@ export default function PointOfSale() {
                                             <div className="pos-product-details">
                                                 <span className="pos-product-name line-clamp-2">{product.name}</span>
                                                 <div className="pos-product-meta">
-                                                    <span className="pos-product-price">{formatPrice(product.price)}</span>
+                                                    <span className="pos-product-price"><SalePrice product={product} formatPrice={formatPrice} /></span>
                                                     {soldOut ? <span className="text-xs text-ui-muted">Sold out</span> : (
                                                         <span className="pos-product-add"><Plus size={14} aria-hidden="true" /> Add</span>
                                                     )}
@@ -480,6 +544,9 @@ export default function PointOfSale() {
                                                     {item.isCustom && <Tag size={12} aria-hidden="true" className="inline mr-1 text-ui-muted" />}
                                                     {name}
                                                 </h3>
+                                                {!item.isCustom && (item.overridePercent != null || activePercent(item.product, now) > 0) &&
+                                                    <p className="text-xs font-semibold text-ui-success-text">{item.overridePercent == null
+                                                        ? activePercent(item.product, now) + '% off' : 'POS override · ' + item.overridePercent + '%'}</p>}
                                                 {options && <p className="text-sm text-ui-muted">{options}</p>}
                                                 <p className="text-ui-muted font-semibold text-sm mt-0.5">{formatPrice(price)}</p>
                                             </div>
@@ -547,6 +614,7 @@ export default function PointOfSale() {
                             <span>{booking?'New items':'Subtotal'}</span>
                             <span>{formatPrice(subtotal)}</span>
                         </div>
+                        {discountAmount > subtotal && <p role="alert" className="text-sm text-ui-error-text">Reduce the order discount to continue.</p>}
                         {discountAmount > 0 && (
                             <div className="flex justify-between gap-2 text-sm text-ui-muted">
                                 <span>Discount</span>
@@ -626,28 +694,13 @@ export default function PointOfSale() {
                     </div>
                 )}
 
-                {showDiscountModal && (
-                    <div className="fixed inset-0 seller-tool-overlay backdrop-blur-sm z-[200] flex items-center justify-center p-4">
-                        <Motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="seller-tool-modal bg-ui-panel w-full max-w-sm rounded-2xl p-4 md:p-6">
-                            <div className="flex justify-between items-center mb-6">
-                                <h3 className="text-lg font-black text-ui-text uppercase tracking-tight">Apply Discount</h3>
-                                <button onClick={() => setShowDiscountModal(false)} aria-label="Close dialog" className="pos-button pos-icon-button"><X size={20} /></button>
-                            </div>
-                            <div className="space-y-4">
-                                <div>
-                                    <label className="text-xs font-bold text-ui-muted uppercase tracking-widest mb-1 block">Discount Amount (TZS)</label>
-                                    <input type="number" autoFocus value={discountDraft} onChange={e => setDiscountDraft(e.target.value)} className="w-full bg-ui-canvas rounded-xl px-4 py-3 text-ui-text text-sm focus:border-ui-focus outline-none" placeholder="e.g. 100" />
-                                </div>
-                                <button onClick={() => {
-                                    setDiscountAmount(parseFloat(discountDraft) || 0);
-                                    setShowDiscountModal(false);
-                                    setDiscountDraft('');
-                                }} className="w-full py-3.5 mt-2 rounded-full seller-tool-primary font-black text-sm transition-colors">Apply Discount</button>
-                            </div>
-                        </Motion.div>
-                    </div>
-                )}
-
+                {showDiscountModal && <SaleDiscounts cart={cart} amount={discountAmount}
+                    extras={subtotal - quote.subtotal} formatPrice={formatPrice} close={() => setShowDiscountModal(false)}
+                    onApply={(items, amount) => {
+                        setCart(items);
+                        setDiscountAmount(amount);
+                        setShowDiscountModal(false);
+                    }} />}
             </AnimatePresence>
 
             {printOrder && <PrintOrderSlip order={printOrder} receipt onDone={clearPrintOrder} />}
