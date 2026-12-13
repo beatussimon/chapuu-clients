@@ -11,6 +11,12 @@
 .om-wide,.om-success {width:min(100%,19.5rem);height:3.81rem;position:relative}
 .om-wide svg,.om-success svg {width:100%;position:absolute;top:50%;transform:translateY(-50%)}
 .om-success svg {width:13.25rem}
+.om-success {margin-inline:auto}
+@media print, (forced-colors:active) { .om-season {display:none} }
+@keyframes om-float {
+  0%,100% {transform:translateY(-5px) rotate(-12deg)}
+  50% {transform:translateY(2px) rotate(12deg)}
+}
 .om-success,.om-submit {--om-cut:var(--ui-canvas)}
 .om-art {width:12.5rem;margin:0 auto}
 .om-mini {width:2.9rem; height:2.9rem}
@@ -118,6 +124,8 @@ body:has(dialog[open],.catalog-search input:focus) .om-dock {display:none}
   .om-lens {animation:om-lens 3.4s ease-in-out infinite}
   .om-ride {animation:om-ride .93s ease-in-out infinite}
   .om-road {animation:om-road 1s linear infinite}
+  .om-ornament {animation:om-float 3.2s ease-in-out infinite}
+  .om-season > g:nth-child(3) .season-glint {animation-delay:-1.6s}
   .om-sparks {animation:om-glint 3.1s ease-in-out infinite}
   .om[data-paused] * {animation-play-state:paused!important}
 }

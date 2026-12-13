@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { phase, featuredOrder } from '../utils/orderPhase';
+import { SeasonalOrderArt } from './SeasonalMark';
 import './OrderMotion.css';
 
 function MotionFrame({ children, className }) {
@@ -152,11 +153,13 @@ export function OrderArt({ kind, mini = false, landing }) {
                 '--flight': 'matrix(' + [...landing.slice(0, 4), landing[4] - 156, landing[5] - 64].join(',') + ')',
             }}><Plane /></g>}
             <g key={kind} className="om-arrive">
-                {!wide && !mini && kind !== 'done' && <g className="om-sparks" fill="var(--om-green)">
-                    <path d="M-69-23q1 7 7 7-6 1-7 7-1-6-7-7 6 0 7-7M62-32q1 6 6 6-5 0-6 6-1-6-6-6 5 0 6-6"/>
-                    <circle cx="72" cy="17" r="2"/><circle cx="-57" cy="25" r="1.7"/>
-                </g>}
                 <Scene kind={kind}/>
+                {!wide && !mini && <SeasonalOrderArt kind={kind}>
+                    {kind !== 'done' && <g className="om-sparks" fill="var(--om-green)">
+                        <path d="M-69-23q1 7 7 7-6 1-7 7-1-6-7-7 6 0 7-7M62-32q1 6 6 6-5 0-6 6-1-6-6-6 5 0 6-6"/>
+                        <circle cx="72" cy="17" r="2"/><circle cx="-57" cy="25" r="1.7"/>
+                    </g>}
+                </SeasonalOrderArt>}
             </g>
         </svg>
     </MotionFrame>;

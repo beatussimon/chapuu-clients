@@ -1,7 +1,8 @@
 import React, { useCallback, useRef } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { Check, CookingPot, Package, ReceiptText, Search, Send, ShoppingBag, Ticket, Truck } from 'lucide-react-native';
+import { useSeasonTheme } from '../SeasonalAccent';
+import { Sparkle, Check, CookingPot, Package, ReceiptText, Search, Send, ShoppingBag, Ticket, Truck } from 'lucide-react-native';
 
 const green = '#00cf98';
 const positions = [0, .2, .38, .6, .8, 1];
@@ -64,6 +65,24 @@ export function SendOrderArt() {
   </View>;
 }
 
+function SeasonalOrderArt({ motion, confirmed }: { motion: Animated.Value; confirmed: boolean }) {
+  const theme = useSeasonTheme();
+  if (!theme) return null;
+  const { Icon, colors, color } = theme;
+  const rise = motion.interpolate({ inputRange: [0, .5, 1], outputRange: confirmed ? [8, -3, 0] : [0, -5, 0] });
+  return <Animated.View accessible={false} pointerEvents="none" style={{
+    position: 'absolute', width: 168, height: 76, transform: [{ translateY: rise }],
+  }}>
+    <Icon color={color} size={25} style={{ position: 'absolute', top: 3, left: 10 }} />
+    <Sparkle color={colors[1]} fill={colors[1]} size={17} style={{ position: 'absolute', right: 18, top: 9 }} />
+    <Sparkle color={colors[1]} fill={colors[1]} size={14} style={{ position: 'absolute', left: 24, top: 45 }} />
+    {[[2, 35], [16, 64], [158, 36], [137, 58]].map(([left, top], i) => (
+      <View key={left} style={{ position: 'absolute', left, top, width: 7, height: 8,
+        borderRadius: 4, backgroundColor: colors[i % colors.length] }} />
+    ))}
+  </Animated.View>;
+}
+
 export function OrderStageArt({ state, pickup }: { state: string; pickup?: boolean }) {
   const confirmed = state === 'PAID' || state === 'COMPLETED';
   const t = useMotion(confirmed ? 440 : 2450, confirmed);
@@ -74,6 +93,7 @@ export function OrderStageArt({ state, pickup }: { state: string; pickup?: boole
   const bob = t.interpolate({inputRange:[0,.5,1],outputRange:[0,-5,0]});
   if (['CANCELLED','EXPIRED','REFUNDED'].includes(state)) return null;
   return <View style={{height:84, justifyContent:'center', alignItems:'center'}}>
+    <SeasonalOrderArt motion={t} confirmed={confirmed} />
     {confirmed ? <Animated.View style={{
       borderRadius:31, width:62, height:62, backgroundColor:green, alignItems:'center', justifyContent:'center',
       transform:[{scale:t.interpolate({inputRange:[0,.72,1],outputRange:[.55,1.1,1]})}],

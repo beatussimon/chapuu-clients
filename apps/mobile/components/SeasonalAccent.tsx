@@ -58,7 +58,7 @@ function subscribe(listener: () => void) {
   };
 }
 
-function useTheme() {
+export function useSeasonTheme() {
   const current = useSyncExternalStore(subscribe, snapshot, snapshot);
   const colors = seasonPalette(current);
   if (!colors) return;
@@ -67,12 +67,12 @@ function useTheme() {
 }
 
 export default function SeasonalAccent() {
-  const theme = useTheme();
+  const theme = useSeasonTheme();
   return theme ? <theme.Icon size={20} color={theme.color} accessible={false} /> : null;
 }
 
 export function SeasonalWordmark({ children }: React.PropsWithChildren) {
-  const theme = useTheme();
+  const theme = useSeasonTheme();
   const animated = !!theme;
   const [reduce, setReduce] = useState(true);
   const scale = useRef(new Animated.Value(1)).current;

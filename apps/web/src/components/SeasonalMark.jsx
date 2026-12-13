@@ -93,6 +93,32 @@ function Ornament({ season }) {
     }
 }
 
+// Keep the middle clear for the ticket, rider or confirmation check.
+export function SeasonalOrderArt({ children, kind }) {
+    const { config } = useSeason();
+    const season = config?.active;
+    const colors = seasonPalette(season);
+    if (!colors) return children;
+
+    const success = kind === 'done';
+    const riderHat = kind === 'ride' && season === 'christmas';
+    return <g className="om-season">
+        {riderHat ? <g className="om-ride">
+            <g transform="translate(-7 -55) scale(.62)"><Motif season={season} /></g>
+        </g> : <g transform={success ? 'translate(-36 -45) scale(1.12)' : 'translate(-93 -41)'}>
+            <g className="season-motif"><Motif season={season} /></g>
+        </g>}
+        <Sparkle x={success ? -56 : -75} y={12} size={1.75} color={colors[1]} />
+        <Sparkle x={success ? 51 : 69} y={-19} size={2.1} color={colors[1]} />
+        {[[-85, -5], [-64, 23], [88, -7], [68, 21]].map(([x, y], i) =>
+            <g key={x} transform={`translate(${success ? x * .84 : x} ${y}) rotate(${x / 5})`}>
+                <g className="om-ornament" fill={colors[i % colors.length]} style={{ animationDelay: -i * .72 + 's' }}>
+                    <Ornament season={season} />
+                </g>
+            </g>)}
+    </g>;
+}
+
 export function SeasonalWordmark({ season, className = '' }) {
     const { config } = useSeason();
     const active = season ?? config?.active;
