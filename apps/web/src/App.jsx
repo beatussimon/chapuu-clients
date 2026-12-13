@@ -31,6 +31,7 @@ import TermsAndConditions from './pages/TermsAndConditions';
 import ReservationForm from './pages/ReservationForm';
 
 // Lazy imports for heavy role-specific pages (loaded on demand)
+const BusinessDashboard = lazy(() => import('./pages/BusinessDashboard'));
 const SellerDashboard = lazy(() => import('./pages/SellerDashboard'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 const MenuBuilder = lazy(() => import('./pages/seller/MenuBuilder'));
@@ -580,6 +581,7 @@ function AppLayout() {
   const [bellHost, setBellHost] = useState(null);
   const [liveOrderAccount, setLiveOrderAccount] = useState(null);
   const [ownedStore, setOwnedStore] = useState(null);
+  const branchAdmin = useAppStore(state => state.currentUser?.branch_admin_for);
   const accountId = useAppStore(state => state.currentUser?.id);
   const storeId = ownedStore?.accountId === accountId && ownedStore?.role === userRole ? ownedStore?.id : null;
   const themeSettings = useTheme();
@@ -786,6 +788,7 @@ function AppLayout() {
         {!printing && <header ref={minimalRef} className="sticky top-0 z-40 flex items-center gap-2 bg-ui-canvas px-4 py-2 sm:px-8">
           <span className="mr-auto inline-flex items-center gap-2 font-black tracking-wider"><BrandMark />CHAPUU</span>
           <span className="hidden max-w-52 truncate text-sm text-ui-muted sm:block">{workspaceLabel}</span>
+          {branchAdmin && <Link className="text-sm font-bold" to="/seller/locations">Branch</Link>}
           <span ref={setBellHost} />
           <ThemeToggle {...themeSettings} />
           <button type="button" aria-label="Sign out" className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full hover:bg-ui-inset"
@@ -795,6 +798,7 @@ function AppLayout() {
         <main className={printing ? undefined : "mx-auto max-w-[1600px] p-4 sm:p-6 lg:p-8"}>
           <Suspense fallback={<p role="status">Loading workspace…</p>}>
             <Routes>
+              {branchAdmin && <Route path="/seller/locations" element={<BusinessDashboard />} />}
               <Route path={workspace} element={platform ? <AdminDashboard /> : onboarding ? <StaffPortal /> : driver ? <DeliveryDashboard /> : <SellerDashboard />} />
               {platform && <Route path="/admin/print-branding/:id" element={<StoreBrandingPrint />} />}
               <Route path="*" element={<Navigate to={workspace} replace />} />
@@ -875,6 +879,7 @@ function AppLayout() {
             <Route path="/renew" element={<ProtectedRoute>{paused || userRole === 'SELLER' ? <SellerBilling renewal /> : <Navigate to="/" replace />}</ProtectedRoute>} />
             <Route path="/seller" element={<ProtectedRoute role={paused ? 'CUSTOMER' : 'SELLER'}>{paused ? <SellerBilling renewal /> : <SellerDashboard />}</ProtectedRoute>} />
             <Route path="/seller/tv" element={<ProtectedRoute role="SELLER"><TVSettings storeId={storeId} /></ProtectedRoute>} />
+            <Route path="/seller/locations" element={<ProtectedRoute role="SELLER"><BusinessDashboard /></ProtectedRoute>} />
             <Route path="/seller/menu" element={<ProtectedRoute role="SELLER"><MenuBuilder /></ProtectedRoute>} />
             <Route path="/seller/reservations" element={<ProtectedRoute role="SELLER"><ReservationManager storeId={storeId} /></ProtectedRoute>} />
             <Route path="/seller/inventory" element={<ProtectedRoute role="SELLER"><InventoryDashboard /></ProtectedRoute>} />

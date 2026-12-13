@@ -2,6 +2,7 @@ import { lineKey, mergeCart, validOptions } from '../utils/productOptions';
 import toast from 'react-hot-toast';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { withLocation } from '../utils/branchSelection';
 import apiClient, { BACKEND_URL } from '../api/client';
 
 let profileRevision = 0;
@@ -217,3 +218,6 @@ export const useAppStore = create(
         }
     )
 );
+
+apiClient.interceptors.request.use(config =>
+    withLocation(config, useAppStore.getState().currentUser, sessionStorage));

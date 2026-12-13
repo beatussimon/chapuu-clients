@@ -1,3 +1,4 @@
+import SellerBadge from '../components/SellerBadge';
 import PrivateReceipt from '../components/PrivateReceipt';
 import { useLocation } from 'react-router-dom';
 import ProviderMark from '../components/ProviderMark';
@@ -83,7 +84,7 @@ export default function SellerDashboard() {
     const [loading, setLoading] = useState(true);
     const [storeLookupAttempt, setStoreLookupAttempt] = useState(0);
     const [storeLookupFailure, setStoreLookupFailure] = useState(null);
-    const { userRole } = useAppStore();
+    const { userRole, currentUser } = useAppStore();
     const { formatPrice } = useCurrency('base');
 
     const restrictedView = {
@@ -148,18 +149,18 @@ export default function SellerDashboard() {
             .catch(err => console.error("Failed to fetch support config in SellerDashboard", err));
     }, []);
 
+    const [storeDetails, setStoreDetails] = useState(null);
+    const storeId = storeDetails?.id;
     const staffRequest = useRef(0);
     const fetchStaff = useCallback(() => {
         if (userRole === 'SELLER' || userRole === 'ADMIN' || userRole === 'SUPERUSER') {
             const request = ++staffRequest.current;
-            loadDashboardList('/staff/', { page_size: 100 })
+            loadDashboardList('/staff/', { page_size: 100, store: storeId })
                 .then(rows => { if (request === staffRequest.current) { setStaffList(rows); setStaffState('ready'); } })
                 .catch(() => { if (request === staffRequest.current) setStaffState('error'); });
         }
-    }, [userRole]);
+    }, [userRole, storeId]);
 
-    const [storeDetails, setStoreDetails] = useState(null);
-    const storeId = storeDetails?.id;
     const handleHire = (e) => {
         e.preventDefault();
         if (teamBusy || !storeId) return;
@@ -898,6 +899,7 @@ export default function SellerDashboard() {
                         ? 'Your account is not linked to an active store. Contact an administrator, then check again once your store has been assigned.'
                         : 'We could not check your store assignment. Try again to load your dashboard.'}
                 </p>
+                {currentUser?.is_business && <a className="seller-action" href="/seller/locations">Choose location</a>}
                 <button type="button" onClick={retryDashboard} disabled={loading} className="seller-action disabled:opacity-65">
                     <RefreshCw size={16} aria-hidden="true" className={loading ? 'motion-safe:animate-spin' : ''} />
                     {loading ? 'Checking…' : 'Check again'}
@@ -931,6 +933,13 @@ export default function SellerDashboard() {
                 canLaunchPos={canSeeAdminStuff}
                 onRefresh={refreshDashboard}
             >
+            {userRole === 'SELLER' && <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
+                <SellerBadge business={currentUser?.is_business} />
+                {currentUser?.is_business && <>
+                    <span className="min-w-0 flex-1 truncate text-ui-muted">{storeDetails?.name} · {storeDetails?.location}</span>
+                    <a className="seller-action" href="/seller/locations">All locations</a>
+                </>}
+            </div>}
             {userRole === 'SELLER' && activeView === 'KITCHEN' && <BillingReminder onOpen={() => setActiveView('BILLING')} />}
             <AnimatePresence>
                 {activeView !== 'KITCHEN' && selectedOrders.length > 0 && (
@@ -1229,11 +1238,11 @@ export default function SellerDashboard() {
                                             <div>
                                                 <span className="block text-xs font-semibold text-ui-muted uppercase tracking-widest">Est. Gross Sales</span>
                                                 <span className="block text-base font-bold text-ui-muted mt-1 font-mono">
-                                                    {formatPrice(currentMonthPreview.accrued_commission / (storeDetails?.store_type === 'RESTAURANT' ? 0.07 : 0.02))}
+                                                    {formatPrice(currentMonthPreview.total_order_amount)}
                                                 </span>
                                             </div>
                                             <div>
-                                                <span className="block text-xs font-semibold text-ui-muted uppercase tracking-widest">Commission ({storeDetails?.store_type === 'RESTAURANT' ? '7%' : '2%'})</span>
+                                                <span className="block text-xs font-semibold text-ui-muted uppercase tracking-widest">Commission</span>
                                                 <span className="block text-base font-semibold text-ui-text mt-1 font-mono">
                                                     {formatPrice(currentMonthPreview.accrued_commission)}
                                                 </span>
@@ -1316,7 +1325,7 @@ export default function SellerDashboard() {
                                                     <span className="block text-base font-bold text-ui-muted mt-1 font-mono">{formatPrice(inv.total_order_amount)}</span>
                                                 </div>
                                                 <div>
-                                                    <span className="block text-xs font-semibold text-ui-muted uppercase tracking-widest">Commission ({storeDetails?.store_type === 'RESTAURANT' ? '7%' : '2%'})</span>
+                                                    <span className="block text-xs font-semibold text-ui-muted uppercase tracking-widest">Commission</span>
                                                     <span className="block text-base font-semibold text-ui-text mt-1 font-mono">{formatPrice(inv.total_commission)}</span>
                                                 </div>
                                             </div>

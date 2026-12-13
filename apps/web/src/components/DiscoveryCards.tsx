@@ -1,3 +1,4 @@
+import SellerBadge from './SellerBadge';
 import { ProductFavorite, QuickAdd } from './ProductActions';
 import { Clock, Heart, TrendingUp } from 'lucide-react';
 import { ReviewStar } from './ReviewStars';
@@ -99,7 +100,7 @@ export function DiscoveryPlaces({ stores, saved, onSelect, onFavorite }: {
                     <div className="min-w-0">
                         <h3 className="text-base font-bold text-ui-text">
                             <button type="button" className="cursor-pointer text-left [overflow-wrap:anywhere] after:absolute after:inset-0"
-                                onClick={() => onSelect(store)}>{store.name}</button>
+                                onClick={() => onSelect(store)}>{store.name} {store.is_business != null && <SellerBadge compact business={store.is_business} />}</button>
                         </h3>
                         <p className="line-clamp-2 text-sm text-ui-muted [overflow-wrap:anywhere]">
                             {store.store_type === 'SHOP' ? 'Shop' : 'Restaurant'}{store.location && ' · ' + store.location}

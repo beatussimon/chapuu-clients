@@ -1,3 +1,4 @@
+import SellerBadge from '../components/SellerBadge';
 import PrivateReceipt from '../components/PrivateReceipt';
 import ProviderMark from '../components/ProviderMark';
 import CommissionAccounts from '../components/CommissionAccounts';
@@ -844,11 +845,14 @@ export default function AdminDashboard() {
     }, [fetchUsers]);
 
     const updateAccess = async (user, changes) => {
+        if (changes.is_business && !window.confirm('Upgrade @' + user.username + ' to Business? They can add locations and appoint branch admins.')) return;
         if (!canManage(user) || updatingUser !== null) return;
         if (changes.is_active === false && !window.confirm('Suspend @' + user.username + '? They will be signed out.')) return;
         setUpdatingUser(user.id);
         try {
-            const { data } = await apiClient.patch('/users/' + user.id + '/', changes);
+            const { data } = changes.is_business
+                ? await apiClient.post('/users/' + user.id + '/upgrade-business/')
+                : await apiClient.patch('/users/' + user.id + '/', changes);
             setUsers(rows => rows.map(row => row.id === user.id ? data : row));
             toast.success('Account access updated');
         } catch (error) {
@@ -1677,7 +1681,18 @@ export default function AdminDashboard() {
                             <tbody role="rowgroup">
                                 {filteredUsers.map(u => (
                                     <tr role="row" key={u.id} className="hover:bg-ui-inset transition-colors">
-                                        <RecordCell label="Username" className="p-4 font-semibold text-ui-text">@{u.username}</RecordCell>
+                                        <RecordCell label="Username" className="p-4 font-semibold text-ui-text">
+                                            @{u.username}
+                                            {u.role === 'SELLER' && <div className="mt-1 flex flex-wrap items-center gap-2">
+                                                <SellerBadge business={u.is_business} />
+                                                {!u.is_business && u.is_active && canManage(u) && <button type="button"
+                                                    disabled={updatingUser !== null}
+                                                    onClick={() => updateAccess(u, { is_business: true })}
+                                                    className="rounded-full bg-ui-inset px-3 py-2 text-xs font-bold disabled:opacity-50">
+                                                    Upgrade to Business
+                                                </button>}
+                                            </div>}
+                                        </RecordCell>
                                         <RecordCell label="Role" className="p-4">
                                             {!canManage(u) ? (
                                                 <div className="flex items-center gap-1.5 text-ui-muted bg-ui-inset px-3 py-2 rounded-lg text-sm w-full max-w-[150px] cursor-not-allowed" title="Editing Admin/Superuser requires Platform Owner role">

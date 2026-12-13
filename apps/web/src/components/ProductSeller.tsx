@@ -1,3 +1,4 @@
+import SellerBadge from './SellerBadge';
 import { Link } from 'react-router-dom';
 import { ChevronRight, MessageSquareText, Navigation, Store as StoreIcon } from 'lucide-react';
 import type { Product, Store } from '../types';
@@ -25,7 +26,7 @@ export default function ProductSeller({ store, product }: { store: Store; produc
                             <StoreIcon size={22} aria-hidden="true" />
                         </span>}
                     <div className="min-w-0 flex-1">
-                        <strong className="block text-base font-bold leading-tight">{store.name}</strong>
+                        <strong className="block text-base font-bold leading-tight">{store.name} {store.is_business != null && <SellerBadge compact business={store.is_business} />}</strong>
                         <span className="mt-1 flex flex-wrap items-center gap-1 text-xs text-ui-muted">
                             {count > 0 && rating > 0 ? <><ReviewStar size={14} />{rating.toFixed(1)} ({count.toLocaleString()})</> : 'No reviews yet'}
                             {store.is_open != null && <span> · {store.is_open ? 'Open now' : 'Closed'}</span>}

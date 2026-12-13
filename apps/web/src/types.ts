@@ -2,6 +2,7 @@ export interface Store {
     id: number;
     owner?: number;
     owner_username?: string;
+    is_business?: boolean;
     name: string;
     store_type: string;
     accepts_reservations?: boolean;
