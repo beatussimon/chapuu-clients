@@ -1,3 +1,4 @@
+import { SendingOrder } from '../components/OrderMotion';
 import { ReceiptField, useReceipt } from '../components/ReceiptField';
 import { useAvailability } from '../hooks/useBillingLive';
 import { lineKey, unitPrice, optionText, orderLine } from '../utils/productOptions';
@@ -198,6 +199,8 @@ export default function Checkout() {
         };
     }, [selectedStoreId, availability, paymentRetry]);
 
+    if (isCheckingOut) return <SendingOrder />;
+
     if (selectedStoreId && unavailable === selectedStoreId) return (
         <section role="status" className="mx-auto max-w-md py-16 text-center text-ui-text">
             <h1 className="text-xl font-bold">This store is currently unavailable</h1>
@@ -296,8 +299,9 @@ export default function Checkout() {
             }
         }
 
+        toast.remove('checkout-submit');
         setIsCheckingOut(true);
-        const toastId = toast.loading('Placing your order...');
+        window.scrollTo({ top: 0, behavior: 'instant' });
 
         const isReservationOrder = !!activeReservation;
 
@@ -347,7 +351,7 @@ export default function Checkout() {
             requestRef.current = {hash, key};
             try { sessionStorage.setItem(slot, JSON.stringify(requestRef.current)); } catch { /* in-memory retry */ }
         } catch {
-            toast.error('Checkout needs a secure browser connection. Please reload.', { id: toastId });
+            toast.error('Checkout needs a secure browser connection. Please reload.');
             setIsCheckingOut(false);
             return;
         }
@@ -356,6 +360,7 @@ export default function Checkout() {
             ...(body instanceof FormData ? { 'Content-Type': 'multipart/form-data' } : {})
         } })
             .then(res => {
+                if (!res.data?.id) throw new Error('Missing confirmation');
                 try {
                     // Trigger premium mobile haptic success vibration pattern (tactile double-pulse)
                     triggerHaptic(hapticPatterns.success);
@@ -366,20 +371,25 @@ export default function Checkout() {
                     console.error("Audio/Haptic trigger failed", e);
                 }
 
-                toast.success('Order placed successfully!', { id: toastId });
                 requestRef.current = null;
                 try { sessionStorage.removeItem(slot); } catch { /* tab storage disabled */ }
                 clearStoreCart(selectedStore.id);
-                localStorage.removeItem('scanned_table_id'); // Clear table session on checkout
+                try { localStorage.removeItem('scanned_table_id'); } catch { /* storage disabled */ }
                 if (activeReservation) useAppStore.getState().clearActiveReservation();
 
-                navigate(`/order/confirmation/${res.data.id}`);
+                // One layout read at acknowledgment. Let the plane finish from
+                // its actual position even when the server answers mid-flight.
+                const plane = document.querySelector('.om-plane')?.getCTM?.();
+                const landing = plane && [plane.a, plane.b, plane.c, plane.d, plane.e, plane.f];
+                navigate(`/order/confirmation/${res.data.id}`, {
+                    replace: true, state: { received: res.data.id, landing },
+                });
             })
             .catch(err => {
                 const data = err.response?.data;
                 const messages = data && typeof data === 'object' ? Object.values(data).flat(3) : [];
                 const errorMessage = messages.find(message => typeof message === 'string') || 'Review your cart and try again.';
-                toast.error("Checkout failed: " + errorMessage, { id: toastId, duration: 6000 });
+                toast.error(err.response ? errorMessage : 'We could not confirm your order. Check Orders before retrying. You do not need to pay again.', { id: 'checkout-submit', duration: 7000 });
                 setIsCheckingOut(false);
             });
     }
@@ -759,13 +769,7 @@ export default function Checkout() {
                             disabled={isCheckingOut || (!isInstantPayment && receipt.busy)}
                             className="w-full bg-ui-primary hover:opacity-90 text-ui-on-primary font-bold py-4 px-6 rounded-full flex items-center justify-center gap-2 transition-all hover:shadow-xl hover:shadow-primary-500/20 disabled:opacity-50 transform hover:-translate-y-0.5 active:translate-y-0"
                         >
-                            {isCheckingOut ? (
-                                <span className="w-5 h-5 border-2 border-dark-900 border-t-transparent rounded-full animate-spin"></span>
-                            ) : (
-                                <>
-                                    <Send size={20} /> Place Order
-                                </>
-                            )}
+                            <Send size={20} /> Place Order
                         </button>
                         <p className="mt-4 text-center text-sm text-ui-muted">
                             You can track this order and its payment status in Orders.

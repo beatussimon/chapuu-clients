@@ -1,7 +1,8 @@
+import { OrderArt } from '../components/OrderMotion';
 import { useState, useEffect } from 'react';
-import { useParams, Link, Navigate } from 'react-router-dom';
+import { useParams, Link, Navigate, useLocation } from 'react-router-dom';
 import apiClient from '../api/client';
-import { Check, Copy, ArrowRight, Send } from 'lucide-react';
+import { Copy, ArrowRight, Send } from 'lucide-react';
 import { useCurrency } from '../utils/useCurrency';
 import { orderItemName, orderOptionLines } from '../utils/orderItems';
 import toast from 'react-hot-toast';
@@ -9,6 +10,9 @@ import { triggerHaptic, hapticPatterns } from '../utils/haptics';
 
 export default function OrderConfirmation() {
     const { id } = useParams();
+    const { state } = useLocation();
+    const received = String(state?.received) === id;
+    const landing = received ? state.landing : null;
     const [order, setOrder] = useState(null);
     const [loading, setLoading] = useState(true);
     const { formatPrice } = useCurrency('base');
@@ -37,16 +41,15 @@ export default function OrderConfirmation() {
         };
     }, [id]);
 
-    if (loading) {
-        return (
-            <div className="flex justify-center items-center h-[calc(100vh-200px)]">
-                <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-ui-text"></div>
-            </div>
-        );
-    }
-
-    if (!order) {
-        return <div className="text-center py-20 text-ui-text">Order not found.</div>;
+    if (!order || String(order.id) !== id) {
+        return <section role="status" className="mx-auto flex max-w-md flex-col items-center py-8 text-center text-ui-text sm:py-14">
+            {received && <OrderArt kind="done" landing={landing} />}
+            <h1 className="mt-5 text-2xl font-bold tracking-tight sm:text-3xl">
+                {received ? 'Order received' : loading ? 'Loading order…' : 'Order unavailable'}
+            </h1>
+            {received && <p className="mt-2 text-sm">Order #{id}</p>}
+            {!loading && <Link className="mt-4 underline" to="/orders">View your orders</Link>}
+        </section>;
     }
 
     if (['COMPLETED', 'CANCELLED', 'EXPIRED', 'REFUNDED'].includes(order.state)) {
@@ -61,9 +64,9 @@ export default function OrderConfirmation() {
 
     const getConfirmationMessage = () => {
         let msg = `Hello, I just placed Order #${order.id} on Chapuu for ${formatPrice(order.total_amount)}.\n\nItems: ${itemsText}\n`;
-        
+
         if (order.fulfillment_mode === 'RESERVATION') {
-            const formattedResTime = order.reservation_time 
+            const formattedResTime = order.reservation_time
                 ? new Date(order.reservation_time).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
                 : 'TBD';
             msg += `Fulfillment: TABLE RESERVATION\nTable: ${order.table_number || 'TBD'}\nGuests: ${order.reservation_guest_count || 1}\nTime: ${formattedResTime}\n`;
@@ -95,11 +98,11 @@ export default function OrderConfirmation() {
 
     const handleSendSMS = () => {
         triggerHaptic(hapticPatterns.medium);
-        
+
         // 1. Sanitize phone number (remove spaces, dashes, etc., keep +)
         const rawPhone = order.store_phone || '';
         const sanitizedPhone = rawPhone.replace(/[^\d+]/g, '');
-        
+
         if (!sanitizedPhone) {
             toast.error("Seller phone number not found.");
             return;
@@ -109,18 +112,16 @@ export default function OrderConfirmation() {
         // iOS uses &body= while Android/Desktop use ?body=
         const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
         const separator = isIOS ? '&' : '?';
-        
+
         const smsUri = `sms:${sanitizedPhone}${separator}body=${encodeURIComponent(confirmationMessage)}`;
-        
+
         // 3. Trigger redirect
         window.location.href = smsUri;
     };
 
     return (
-        <section className="no-print mx-auto flex w-full max-w-md flex-col items-center py-8 text-center text-ui-text sm:py-14">
-            <span className="grid size-16 place-items-center rounded-full bg-emerald-700 text-white dark:bg-emerald-400 dark:text-emerald-950">
-                <Check size={36} strokeWidth={3} aria-hidden="true" />
-            </span>
+        <section className="om-ready no-print mx-auto flex w-full max-w-md flex-col items-center py-8 text-center text-ui-text sm:py-14">
+            <OrderArt kind="done" landing={landing} />
             <h1 className="mt-5 text-2xl font-bold tracking-tight sm:text-3xl">Order received</h1>
             <p className="mt-2 text-ui-muted">
                 Order <strong className="text-ui-text">#{order.id}</strong> · {formatPrice(order.total_amount)}

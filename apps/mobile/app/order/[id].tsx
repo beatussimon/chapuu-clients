@@ -1,3 +1,4 @@
+import { OrderStageArt } from '../../components/orders/OrderMotion';
 import React, { useEffect, useState, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, Linking, Platform, Share, Animated as RNAnimated } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -333,7 +334,7 @@ export default function OrderTrackerScreen() {
           case 'AWAITING_PAYMENT': return 'Payment Verification';
           case 'PAID':
           case 'QUEUED': return order.scheduled_time ? 'Scheduled & Confirmed' : 'Received & In Queue';
-          case 'PREPARING': return 'Kitchen is Preparing';
+          case 'PREPARING': return order.fulfillment_mode === 'PICKUP' ? 'Packing your order' : 'Preparing your order';
           case 'READY': return order.fulfillment_mode === 'DELIVERY' ? 'Ready for Dispatch' : 'Ready for Pickup / Service';
           case 'OUT_FOR_DELIVERY': return 'Out for Delivery';
           case 'COMPLETED': return 'Completed';
@@ -379,6 +380,7 @@ export default function OrderTrackerScreen() {
         {/* Modern Live Status Card */}
         <View style={[styles.statusHeroCard, { backgroundColor: activeColors.card, borderColor: activeColors.border }]}>
           <View style={styles.heroInfo}>
+            <OrderStageArt state={order.state} pickup={order.fulfillment_mode === 'PICKUP'} />
             <View style={styles.heroLabelGroup}>
               <PulseDot />
               <Text style={styles.heroStatusLabel}>Current Status</Text>

@@ -188,15 +188,7 @@ export function useCheckoutSubmit() {
 
       triggerNotificationHaptic('success');
 
-      CustomAlert.alert(
-        "Order Placed!",
-        `Your order #${res.data?.id || ''} has been received.`,
-        [{ 
-          text: "Track Order", 
-          onPress: () => router.replace(`/order/${res.data?.id || ''}` as any) 
-        }]
-      );
-
+      router.replace(`/order/confirmation/${res.data.id}` as any);
     } catch (err: any) {
       const detail = err?.message || err?.response?.data?.detail || 'Failed to place order. Please try again.';
       CustomAlert.alert("Checkout Failed", detail);

@@ -1,0 +1,159 @@
+.om {
+  --om-green: #00cf98;
+  --om-cut: var(--ui-panel);
+  color:var(--ui-text);
+  flex:none;
+  display:grid;
+  place-items:center;
+  pointer-events:none;
+}
+.om svg { display:block; width:100%; overflow:visible }
+.om-wide,.om-success {width:min(100%,19.5rem);height:3.81rem;position:relative}
+.om-wide svg,.om-success svg {width:100%;position:absolute;top:50%;transform:translateY(-50%)}
+.om-success svg {width:13.25rem}
+.om-success,.om-submit {--om-cut:var(--ui-canvas)}
+.om-art {width:12.5rem;margin:0 auto}
+.om-mini {width:2.9rem; height:2.9rem}
+.om-mini .om-road,.om-mini .om-sparks {display:none}
+.om-heading {text-align:center;letter-spacing:-.03em;font-size:clamp(1.25rem,4vw,1.625rem);font-weight:650}
+.om-dock {
+  --dock-bottom:max(var(--app-bottom-nav-height,0px),env(safe-area-inset-bottom,0px));
+  position:fixed;
+  bottom:calc(var(--dock-bottom) + .625rem);
+  z-index:51;
+  inset-inline:1rem;
+  display:flex;
+  align-items:center;
+  gap:.375rem;
+  max-width:24rem;
+  margin-inline:auto;
+  border-radius:1.25rem;
+  background:var(--ui-panel);
+  border:1px solid var(--ui-border);
+  color:var(--ui-text);
+  padding:.35rem .8rem .35rem .45rem;
+  box-shadow:0 6px 24px #0002;
+}
+.om-dock[data-ready="true"] {border-color:var(--ui-success-border);background:var(--ui-success-bg)}
+.om-dock[data-ready="true"] strong {color:var(--ui-success-text)}
+.om-main {display:flex;align-items:center;min-width:0;flex:1;gap:.5rem}
+.om-main > svg {flex:none}
+.om-info {min-width:0;flex:1;line-height:1.4}
+.om-info > * {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.om-info strong {font-weight:650;font-size:.9rem;letter-spacing:-.015em}
+.om-info span {font-size:.78rem;color:var(--ui-muted)}
+.om-all {display:grid;place-items:center;min-height:44px;flex:none;padding-left:.6rem;border-left:1px solid var(--ui-border);font-size:.8rem;font-weight:600}
+.web-interface:has(.om-dock) > main {padding-bottom:calc(var(--app-bottom-nav-height,0px) + 5.75rem + var(--mobile-cart-space,0px))!important}
+@media(width < 64rem){
+  .mobile-cart ~ .om-dock {bottom:calc(var(--dock-bottom) + 4.5rem)}
+  .om-dock:has(~ .inbox-bubble):not(.mobile-cart ~ .om-dock) {right:4.8rem}
+  :root:has(.om-dock) {--inbox-space:calc(5rem + var(--mobile-cart-space,0px))}
+  @media(width < 26rem){
+    .om-dock {left:.6rem;right:.6rem}
+    .om-mini {width:2.2rem}
+    .om-main {gap:.25rem}
+    .om-info strong {font-size:.82rem}
+    .om-all {font-size:.73rem;padding-left:.375rem}
+  }
+}
+@media(width >= 64rem){
+  .om-dock {right:auto;width:22rem;bottom:1rem}
+}
+body:has(dialog[open],.catalog-search input:focus) .om-dock {display:none}
+.om-plane {transform:rotate(-26deg)}
+.om-trail {opacity:0}
+.om-slip {display:none}
+.om-check {stroke-dasharray:34}
+.om-ready > :not(.om) {animation:om-reveal .32s ease-out both}
+@keyframes om-reveal {from{opacity:0;transform:translateY(7px)}}
+@keyframes om-in {from{opacity:0;transform:translateY(6px) scale(.89)}}
+@keyframes om-slip {
+  0%{opacity:0;transform:translateY(27px) scale(.6) rotate(-12deg)}
+  32%,60%{opacity:1;transform:translateY(-2px) rotate(6deg)}
+  100%{opacity:0;transform:rotate(-48deg) scale(.28,.65)}
+}
+@keyframes om-fold {0%,55%{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes om-fly {
+  0%{offset-distance:0%;transform:scale(.68)}
+  14%{transform:scale(1)}
+  54%{transform:scale(.62)}
+  100%{offset-distance:100%;transform:scale(.68)}
+}
+@keyframes om-tail {
+  0%{stroke-dashoffset:22;opacity:0}
+  20%,74%{opacity:.75}
+  100%{stroke-dashoffset:-100;opacity:0}
+}
+@keyframes om-stamp {0%{transform:scale(.4);opacity:.1}65%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
+@keyframes om-draw {from{stroke-dashoffset:34}to{stroke-dashoffset:0}}
+@keyframes om-steam {0%{opacity:0;transform:translateY(6px)}45%{opacity:.5}100%{opacity:0;transform:translate(3px,-10px)}}
+@keyframes om-pan {0%,48%,100%{transform:none}60%{transform:translate(2px,3px) rotate(-6deg)}71%{transform:translate(-2px,-4px) rotate(7deg)}}
+@keyframes om-toss {0%,64%,98%,100%{transform:none}80%{transform:translate(1px,-16px) rotate(-12deg)}}
+@keyframes om-bob {0%,55%,100%{transform:none}72%{transform:translateY(-5px) rotate(-4deg)}90%{transform:translateY(1px)}}
+@keyframes om-lid {0%,55%,100%{transform:none}80%{transform:translateY(-7px) rotate(-9deg)}}
+@keyframes om-swing {0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+@keyframes om-lens {0%,100%{transform:translate(-22px,-12px)}50%{transform:translate(-3px,9px)}}
+@keyframes om-ride {50%{transform:translateY(-2px) rotate(-1deg)}}
+@keyframes om-road {to{transform:translateX(-41px)}}
+@keyframes om-glint {50%{opacity:.34;transform:scale(.94)}}
+@media(prefers-reduced-motion:no-preference){
+  .om-arrive,.om-dock {animation:om-in .32s ease-out both}
+  .om-slip {display:block;animation:om-slip .94s ease-in-out both}
+  .om-fold {transform-origin:-24px 0;animation:om-fold .9s ease-in-out both}
+  .om-plane {animation:om-in .25s .75s ease-out both}
+  @supports(offset-path:path("M0 0L10 20")){
+    .om-plane {offset-path:path("M0 0C65-60 130-50 121-5S17 53-46 36-144-34-91-47-42-3 0 0");offset-anchor:0 0;transform:none;
+      animation:om-in .25s .73s ease-out backwards,om-fly 2.95s .75s ease-in-out infinite}
+    .om-trail {stroke-dasharray:22 110;animation:om-tail 2.95s .75s ease-in-out infinite}
+  }
+  .om-seal,.om-stamp {animation:om-stamp .44s cubic-bezier(.2,.7,.25,1) both}
+  .om-check {animation:om-draw .24s .14s ease-out both}
+  .om-steam {animation:om-steam 2.35s ease-in-out infinite}
+  .om-pan {transform-origin:42px 0;animation:om-pan 2.6s ease-in-out infinite}
+  .om-toss {animation:om-toss 2.6s ease-in-out infinite}
+  .om-bag,.om-pack {animation:om-bob 3.3s ease-in-out infinite}
+  .om-lid {animation:om-lid 3.6s ease-in-out infinite}
+  .om-swing {transform-origin:0 -28px;animation:om-swing 2.8s ease-in-out infinite}
+  .om-lens {animation:om-lens 3.4s ease-in-out infinite}
+  .om-ride {animation:om-ride .93s ease-in-out infinite}
+  .om-road {animation:om-road 1s linear infinite}
+  .om-sparks {animation:om-glint 3.1s ease-in-out infinite}
+  .om[data-paused] * {animation-play-state:paused!important}
+}
+@media(prefers-reduced-motion:reduce){.om-ready > :not(.om){animation:none}}
+.om-landing {display:none}
+@keyframes om-land {from{transform:var(--flight);opacity:1}to{transform:scale(.12);opacity:0}}
+@keyframes om-ring {0%{opacity:.7;transform:scale(.68)}to{opacity:0;transform:scale(1.8)}}
+@media(prefers-reduced-motion:no-preference){
+  .om-landing {display:block;animation:om-land .27s ease-in both}
+  .om-landed .om-seal {animation-delay:.15s}
+  .om-landed .om-check {animation-delay:.29s}
+  .om-landed::after {content:'';position:absolute;width:60px;height:60px;border-radius:50%;border:1px solid var(--om-green);animation:om-ring .48s .22s ease-out both}
+  .om-ready > :not(.om) {animation-delay:.06s}
+}
+@media (width < 46rem) {
+  .customer-order-panel:has(.om-heading) .customer-order-steps {
+    --step-marker:clamp(1.55rem,7.5vw,2rem);
+    --step-gap:0px;
+    grid-template-columns:none;
+    grid-auto-columns:minmax(0,1fr);
+    grid-auto-flow:column;
+    margin-inline:-.375rem;
+  }
+  .customer-order-panel:has(.om-heading) .customer-order-steps li {justify-content:center}
+  .customer-order-panel:has(.om-heading) .customer-order-steps li:not(:last-child)::after {
+    left:calc(50% + var(--step-marker) / 2 + 2px);
+    top:calc(var(--step-marker) / 2 - 1px);
+    width:calc(100% - var(--step-marker) - 4px);
+    height:2px;
+    bottom:auto;
+  }
+  .customer-order-panel:has(.om-heading) .customer-order-step-label {
+    position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);
+  }
+  .om-next {display:block;text-align:center;color:var(--ui-muted);font-size:.8125rem;line-height:1.4}
+}
+@media(width >= 46rem){.om-next{display:none}}
+.web-interface:has(.om-heading) .inbox-bubble {top:calc(var(--app-top-nav-height,3.5rem) + .625rem);bottom:auto;width:2.75rem;height:2.75rem}
+.web-interface:has(.om-heading) .inbox-bubble > span {top:0}
+.web-interface:has(.inbox-bubble) .customer-order-page:has(.om-heading) > header {padding-right:3.625rem}

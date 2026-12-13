@@ -1,3 +1,4 @@
+import { SendOrderArt } from '../components/orders/OrderMotion';
 import { releaseReceipt } from '../utils/receipt';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Switch, ActivityIndicator, KeyboardAvoidingView, Platform, StatusBar } from 'react-native';
@@ -193,6 +194,13 @@ export default function CheckoutScreen() {
       storeConfig
     });
   };
+
+  if (isSubmitting) {
+    return <SafeAreaView style={[styles.container, {backgroundColor: activeColors.bg, alignItems:'center', paddingTop:48}]}>
+      <SendOrderArt />
+      <Text accessibilityLiveRegion="polite" style={{fontSize:23, fontWeight:'700', color:'#fff'}}>Sending your order</Text>
+    </SafeAreaView>;
+  }
 
   if (storeCart.length === 0) {
     return (

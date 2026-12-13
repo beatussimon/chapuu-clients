@@ -1,3 +1,5 @@
+import { OrderArt } from '../components/OrderMotion';
+import { phase } from '../utils/orderPhase';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import apiClient, { getWebSocketURL } from '../api/client';
@@ -138,7 +140,6 @@ export default function OrderTracker({ historyView = false }) {
         let reconnecting = false;
 
         const connectWS = () => {
-            console.log("[WS] Connecting to Tracker Socket...");
             socket = new WebSocket(wsUrl);
 
             socket.onopen = () => {
@@ -149,7 +150,6 @@ export default function OrderTracker({ historyView = false }) {
                 try {
                     const data = JSON.parse(event.data);
                     if (data.type === 'order_update') {
-                        console.log("[WS] Live update for this order:", data.message);
                         fetchOrder();
                     }
                 } catch (e) { console.error("[WS] Error", e); }
@@ -228,7 +228,7 @@ export default function OrderTracker({ historyView = false }) {
     const steps = [
         { states: ['CREATED', 'PENDING'], title: 'Placed', Icon: ShoppingBag },
         { states: ['AWAITING_PAYMENT'], title: 'Payment', Icon: CreditCard },
-        { states: ['PAID', 'QUEUED', 'CONFIRMED'], title: 'Received', Icon: Clock },
+        { states: ['PAID', 'QUEUED', 'CONFIRMED'], title: 'Confirmed', Icon: Clock },
         { states: ['PREPARING'], title: 'Preparing', Icon: ChefHat },
         { states: ['READY'], title: 'Ready', Icon: Package },
         ...(isDelivery ? [{ states: ['OUT_FOR_DELIVERY', 'IN_DELIVERY'], title: 'Out for delivery', Icon: Truck }] : []),
@@ -241,19 +241,7 @@ export default function OrderTracker({ historyView = false }) {
     const currentStep = steps.findIndex(({ states }) => states.includes(order.state));
     const isComplete = ['COMPLETED', 'DELIVERED'].includes(order.state);
 
-    let currentLabel = steps[currentStep]?.title || 'Processing';
-    if (order.state === 'AWAITING_PAYMENT') currentLabel = 'Awaiting payment verification';
-    if (currentStep === 0) currentLabel = 'Order placed';
-    if (['PAID', 'QUEUED', 'CONFIRMED'].includes(order.state)) {
-        if (order.fulfillment_mode === 'RESERVATION') currentLabel = 'Reservation booked';
-        else if (order.scheduled_time) currentLabel = 'Preorder confirmed';
-        else currentLabel = 'In queue';
-    }
-    if (order.state === 'READY') {
-        if (isDelivery) currentLabel = 'Ready for dispatch';
-        else if (order.fulfillment_mode === 'RESERVATION') currentLabel = 'Table and meal ready';
-        else currentLabel = order.fulfillment_mode === 'DINE_IN' ? 'Ready to serve' : 'Ready for pickup';
-    }
+    const [art, currentLabel] = phase(order);
 
     return (
         <div className="customer-order-page no-print space-y-4">
@@ -274,9 +262,12 @@ export default function OrderTracker({ historyView = false }) {
             </header>
 
             {!historyView && <section aria-labelledby="order-live-status" className="customer-order-panel space-y-4">
-                <div aria-live="polite">
-                    <p className="text-sm text-ui-muted">Order status</p>
-                    <h2 id="order-live-status" className="mt-1 text-xl font-semibold">{currentLabel}</h2>
+                <div aria-live="polite" aria-atomic="true">
+                    <OrderArt kind={art} />
+                    <h2 id="order-live-status" className="om-heading">{currentLabel}</h2>
+                    {art === 'proof' && <p className="mt-1 text-center text-sm text-ui-muted">
+                        Your receipt is with the store. No need to pay again.
+                    </p>}
                 </div>
                 <ol aria-label="Order progress" className="customer-order-steps">
                     {steps.map(({ title, Icon }, index) => {
@@ -294,6 +285,9 @@ export default function OrderTracker({ historyView = false }) {
                         );
                     })}
                 </ol>
+                {currentStep >= 0 && <p className="om-next">
+                    Step {currentStep + 1} of {steps.length}
+                </p>}
             </section>}
 
             {!historyView && order.delivery_code && ((isDelivery && ['OUT_FOR_DELIVERY', 'IN_DELIVERY'].includes(order.state)) ||

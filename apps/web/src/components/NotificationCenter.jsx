@@ -1,3 +1,4 @@
+import { FloatingOrder } from './OrderMotion';
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
 import { Bell, Check, X } from 'lucide-react';
@@ -168,6 +169,9 @@ export default function NotificationCenter({ accountId, bellHost, workspace, mer
                 <Bell size={20} />
                 {count > 0 && <span className="absolute -right-1 -top-0.5 min-w-4 rounded-full bg-emerald-700 px-1 text-xs font-bold leading-4 text-white">{count > 99 ? '99+' : count}</span>}
             </button>, bellHost)}
+        {!workspace && !merchant && Array.isArray(feed.live_orders) && feed.live_orders.length > 0 &&
+            (['/', '/favorites', '/search', '/menu'].includes(pathname) || pathname.startsWith('/collections/')) &&
+            <FloatingOrder orders={feed.live_orders} more={feed.more_live_orders} />}
         {!workspace && count > 0 && !pathname.startsWith('/products/') &&
             <button type="button" className="inbox-bubble no-print" aria-label={'Notifications, ' + count + ' unread'}
                 aria-haspopup="dialog" onClick={open}>

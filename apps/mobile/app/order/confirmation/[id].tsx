@@ -1,8 +1,9 @@
+import { OrderStageArt } from '../../../components/orders/OrderMotion';
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Platform, Linking, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { CheckCircle, MessageCircle, MapPin, Search } from 'lucide-react-native';
+import { MessageCircle, MapPin, Search } from 'lucide-react-native';
 
 import apiClient from '../../../services/api';
 import { colors, spacing, borderRadius } from '../../../theme';
@@ -15,7 +16,7 @@ import { useUser } from '../../../context/UserContext';
 export default function OrderConfirmationScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
-  const { theme, setPendingDeepLinkPath } = useUser();
+  const { theme } = useUser();
   const activeColors = {
     bg: theme === 'legacy' ? '#020617' : '#000000',
     card: theme === 'legacy' ? colors.surfaceHighlight : '#121212',
@@ -57,13 +58,14 @@ export default function OrderConfirmationScreen() {
 
   const handleSendSMS = async () => {
     triggerSelectionHaptic();
-    if (!order?.store?.phone) {
+    const phone = order?.store_phone || order?.store?.phone;
+    if (!phone) {
       Alert.alert("Store Phone Not Available", "Cannot send SMS. Please contact the store directly.");
       return;
     }
     
     const message = composeMessage();
-    let phoneStr = order.store.phone.replace(/[^0-9+]/g, '');
+    let phoneStr = phone.replace(/[^0-9+]/g, '');
     
     let url;
     if (Platform.OS === 'ios') {
@@ -86,8 +88,7 @@ export default function OrderConfirmationScreen() {
 
   const navigateToTrack = () => {
     triggerLightHaptic();
-    setPendingDeepLinkPath(`/order/track/${id}`);
-    router.replace('/(tabs)/tab4');
+    router.replace(`/order/${id}` as any);
   };
 
   const keepBrowsing = () => {
@@ -111,7 +112,7 @@ export default function OrderConfirmationScreen() {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: activeColors.bg }]} edges={['top']}>
         <View style={styles.content}>
-          <Text style={styles.errorText}>Order not found.</Text>
+          <Text style={styles.errorText}>Order details unavailable. Check Orders before retrying.</Text>
           <ScalePressable onPress={keepBrowsing} style={styles.outlineBtn}>
             <Text style={styles.outlineBtnText}>Go to Home</Text>
           </ScalePressable>
@@ -124,15 +125,16 @@ export default function OrderConfirmationScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: activeColors.bg }]} edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.successIconWrapper}>
-          <CheckCircle size={64} color={colors.success} />
+          <OrderStageArt state="COMPLETED" />
         </View>
         <Text style={styles.title}>Order Received!</Text>
         <Text style={styles.subtitle}>Order #{order.id}</Text>
 
+        {['AWAITING_PAYMENT', 'CREATED'].includes(order.state) && !order.is_instant_payment &&
         <View style={[styles.card, { backgroundColor: activeColors.cardBg, borderColor: activeColors.border }]}>
           <Text style={styles.cardTitle}>Payment Confirmation</Text>
           <Text style={styles.cardDesc}>
-            Your order has been placed. You can send a confirmation SMS to the store.
+            Your receipt was sent to the store. Payment confirmation is pending.
           </Text>
           
           <View style={[styles.messagePreviewBox, { borderColor: activeColors.border }]}>
@@ -143,7 +145,7 @@ export default function OrderConfirmationScreen() {
             <MessageCircle size={20} color="#fff" />
             <Text style={styles.smsBtnText}>Send SMS Confirmation</Text>
           </ScalePressable>
-        </View>
+        </View>}
       </ScrollView>
 
       <View style={[styles.footer, { backgroundColor: activeColors.card, borderTopColor: activeColors.border }]}>
