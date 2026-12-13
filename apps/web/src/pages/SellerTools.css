@@ -178,3 +178,32 @@
 @media (min-width: 80rem) {
     .seller-tool-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
+
+/* Use the space beside the sidebar. Long monetary values get wider cards. */
+.analytics-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.analytics-cards > div {
+    container-type: inline-size;
+}
+.analytics-cards :is(dt, dd:last-child) {
+    font-size: clamp(0.75rem, 9.4cqi, 0.875rem);
+}
+.analytics-cards .seller-tool-kpi-value {
+    font-size: min(1.625rem, calc(165cqi / var(--value-length)));
+}
+@container (width < 19rem) {
+    .analytics-cards { grid-template-columns: minmax(0, 1fr); }
+}
+@container (width < 25rem) {
+    .analytics-cards[data-wide="true"] { grid-template-columns: minmax(0, 1fr); }
+}
+@container (width >= 34rem) {
+    .analytics-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (width >= 61rem) {
+    .analytics-cards[data-wide="false"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@container (width >= 78rem) {
+    .analytics-cards { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}

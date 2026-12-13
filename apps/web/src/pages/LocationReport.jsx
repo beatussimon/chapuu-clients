@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion as Motion, useReducedMotion } from 'framer-motion';
-import { CalendarDays, ChartNoAxesColumn, ChartPie, TrendingUp } from 'lucide-react';
+import { CalendarDays } from 'lucide-react';
 import './SellerTools.css';
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { dateRange, periods, reportZone } from '../utils/locationDates';
@@ -121,7 +121,7 @@ function Trend({ report, metric, setMetric, hidden, setHidden }) {
     return <section className={panel}>
         <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-lg font-bold">
-                <TrendingUp size={20} className="text-ui-muted" /> {period} trend
+                {period} trend
             </h2>
             <MetricSwitch metric={metric} onChange={setMetric} label="Trend metric" />
         </div>
@@ -140,7 +140,7 @@ function Trend({ report, metric, setMetric, hidden, setHidden }) {
                 </span>
             </div>
             <div className="h-56 text-xs sm:h-64">
-                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 400, height: 256 }}>
                     <AreaChart data={curves?.points ?? trend} margin={{ top: 10, right: 14, bottom: 0, left: 0 }}>
                         <defs>
                             <linearGradient id="location-fill" x1="0" x2="0" y1="0" y2="1">
@@ -197,7 +197,7 @@ function StatusMix({ statuses, total }) {
     const active = statuses.find(item => item.state === highlight);
     return <section className={panel}>
         <h2 className="flex min-h-11 items-center gap-2 text-lg font-bold">
-            <ChartPie size={19} className="text-ui-muted" /> Order status
+            Order status
         </h2>
         {total ? <>
             <div className="relative mx-auto my-3 size-52">
@@ -237,7 +237,7 @@ function Comparison({ stores, metric, setMetric }) {
     return <section className={panel}>
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-lg font-bold">
-                <ChartNoAxesColumn size={20} className="text-ui-muted" /> Compare locations
+                Compare locations
             </h2>
             <MetricSwitch metric={metric} onChange={setMetric} label="Comparison metric" />
         </div>

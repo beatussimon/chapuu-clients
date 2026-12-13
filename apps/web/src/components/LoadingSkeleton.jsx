@@ -14,11 +14,14 @@ export function ListSkeleton({ label = 'Loading content', rows = 4 }) {
 
 export function ReportSkeleton() {
     return <div role="status" aria-label="Loading locations" className="space-y-5 motion-safe:animate-pulse">
-        <div aria-hidden="true" className="grid grid-cols-2 gap-5 rounded-3xl border border-ui-border bg-ui-panel p-5 md:grid-cols-4">
-            {[0, 1, 2, 3].map(i => <div className="space-y-2" key={i}>
-                <div className="h-3 w-20 rounded-full bg-ui-inset" />
-                <div className="h-6 w-2/3 rounded-lg bg-ui-inset" />
-            </div>)}
+        <div aria-hidden="true" className="@container">
+            <div className="grid grid-cols-2 gap-2 @[34rem]:grid-cols-3 @[61rem]:grid-cols-6 md:gap-3">
+                {[0, 1, 2, 3, 4, 5].map(i => <div className="min-w-0 space-y-3 rounded-2xl bg-ui-panel p-4" key={i}>
+                    <div className="h-3 w-2/3 rounded-full bg-ui-inset" />
+                    <div className="h-6 w-3/4 rounded-lg bg-ui-inset" />
+                    <div className="h-3 w-full rounded-full bg-ui-inset" />
+                </div>)}
+            </div>
         </div>
         <div aria-hidden="true" className="grid gap-4 lg:grid-cols-[1.8fr_1fr]">
             <div className="h-80 rounded-3xl border border-ui-border bg-ui-panel p-5">

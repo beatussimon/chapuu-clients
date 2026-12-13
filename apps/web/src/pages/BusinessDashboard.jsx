@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ReportSkeleton, ListSkeleton } from '../components/LoadingSkeleton';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowUpRight, MapPin, Plus, RefreshCw, Users } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Plus, RefreshCw, Users } from 'lucide-react';
 import toast from 'react-hot-toast';
 import apiClient from '../api/client';
 import { ActionDialog } from '../components/BusinessAgreement';
@@ -10,6 +10,7 @@ import { useAppStore } from '../store/useStore';
 import { locationKey } from '../utils/branchSelection';
 import { useCurrency } from '../utils/useCurrency';
 import { dateRange } from '../utils/locationDates';
+import AnalyticsOverview from '../components/AnalyticsOverview';
 import { LocationReport, PeriodFilter } from './LocationReport';
 
 const panel = 'rounded-3xl border border-ui-border bg-ui-panel p-5';
@@ -183,10 +184,15 @@ export default function BusinessDashboard({ embedded = false, preview, remember 
             setPeriod(preset);
             if (range) setCustom(range);
         }} />
+        {data?.owner && data.kpi && data.stores.length > 0 && <p className="text-sm text-ui-muted">
+            {data.stores.length} {data.stores.length === 1 ? 'location' : 'locations'} · {data.totals.staff} active staff
+        </p>}
         <LocationReport data={data}>
-            {data && <section aria-label="Location totals" className={panel}>
-                <Metrics summary values={data.totals} formatPrice={formatPrice} />
-            </section>}
+            {data?.owner && data.kpi ? <AnalyticsOverview kpi={data.kpi}
+                revenue={data.revenue_by_period} interval={data.interval} modes={data.fulfillment_breakdown} />
+                : data && <section aria-label="Location totals" className={panel}>
+                    <Metrics summary values={data.totals} formatPrice={formatPrice} />
+                </section>}
         </LocationReport>
         {error ? <p role="alert" className={panel}>{error}</p> : !data ? <ReportSkeleton /> : <>
             {!data.stores.length && <p className="text-ui-muted">No locations are available.</p>}
@@ -199,11 +205,11 @@ export default function BusinessDashboard({ embedded = false, preview, remember 
                         <div className="min-w-0">
                             {store.id === data.main_id && <p className="mb-1 text-xs font-semibold text-ui-muted">Main location</p>}
                             <h2 className="break-words text-xl font-bold"><StoreName business={store.is_business}>{store.name}</StoreName></h2>
-                            <p className="mt-1 flex gap-1 text-sm text-ui-muted"><MapPin size={16} className="shrink-0" />{store.location}</p>
+                            <p className="mt-1 text-sm text-ui-muted">{store.location}</p>
                         </div>
                         <span className={status === 'Open' ? 'text-ui-success-text' : 'text-ui-muted'}>{status}</span>
                     </div>
-                    {data.stores.length > 1 && <Metrics values={store} formatPrice={formatPrice} />}
+                    {(data.stores.length > 1 || data.kpi) && <Metrics values={store} formatPrice={formatPrice} />}
                     {available && <div className="mt-5 flex flex-wrap gap-2">
                         {data.owner && <button className={primary} onClick={() => manage(store.id)}>Manage location <ArrowUpRight size={16} /></button>}
                         <button className={button} onClick={() => setExpanded(expanded === store.id ? null : store.id)}

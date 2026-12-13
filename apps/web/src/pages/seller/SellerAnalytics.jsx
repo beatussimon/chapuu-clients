@@ -1,16 +1,15 @@
-import { compactAxis } from '../../utils/compactAxis';
+import AnalyticsOverview from '../../components/AnalyticsOverview';
 import '../SellerTools.css';
 import { useState, useEffect } from 'react';
 import apiClient from '../../api/client';
 import { motion as Motion } from 'framer-motion';
 import {
-    BarChart3, TrendingUp, DollarSign, ShoppingBag, Clock, AlertTriangle,
-    Download, RefreshCw, Target, Lightbulb, ArrowUpRight, ArrowDownRight,
-    Percent, CheckCircle2
+    BarChart3, ShoppingBag, Clock, AlertTriangle,
+    Download, RefreshCw, Lightbulb, ArrowUpRight, ArrowDownRight,
 } from 'lucide-react';
 import {
-    AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-    BarChart, Bar, PieChart, Pie, Cell, Legend
+    XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+    BarChart, Bar
 } from 'recharts';
 import { useCurrency } from '../../utils/useCurrency';
 import toast from 'react-hot-toast';
@@ -52,7 +51,7 @@ export default function SellerAnalytics() {
     const [custom, setCustom] = useState(() => presetRange(PRESETS[2]));
     const [revision, setRevision] = useState(0);
     const [resultKey, setResultKey] = useState('');
-    const { formatPrice, defaultCurrency } = useCurrency('base');
+    const { formatPrice } = useCurrency('base');
     const { from, to } = activePreset < 0 ? custom : presetRange(PRESETS[activePreset]);
     const invalid = !from || !to || from > to;
     const requestKey = [from, to, revision].join('/');
@@ -102,7 +101,6 @@ export default function SellerAnalytics() {
         toast.success('Report exported!');
     };
 
-    const kpi = data?.kpi || {};
 
     return (
         <div className="seller-tool seller-tool-analytics w-full max-w-[1400px] mx-auto space-y-6">
@@ -156,166 +154,9 @@ export default function SellerAnalytics() {
                 </div>
             ) : data ? (
                 <>
-                    {/* KPI Cards */}
-                    <div className="grid seller-tool-kpis grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2 md:gap-3">
-                        {/* Total Revenue */}
-                        <Motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0 }}
-                            data-metric="cyan" className="seller-tool-panel min-w-0 rounded-2xl p-3 md:p-4"
-                        >
-                            <p className="text-ui-muted text-sm font-medium mb-1">Total Revenue</p>
-                            <h3 className="seller-tool-kpi-value font-bold">{formatPrice(kpi.total_revenue)}</h3>
-                            <div className="flex items-center gap-1 mt-2 text-sm text-ui-muted font-medium">
-                                <DollarSign size={14} /> From {kpi.completed_orders} completed orders
-                            </div>
-                        </Motion.div>
-
-                        {/* Net Revenue */}
-                        <Motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}
-                            data-metric="green" className="seller-tool-panel min-w-0 rounded-2xl p-3 md:p-4"
-                        >
-                            <p className="text-ui-muted text-sm font-medium mb-1">Net Revenue</p>
-                            <h3 className="seller-tool-kpi-value font-bold">{formatPrice(kpi.net_revenue)}</h3>
-                            <div className="flex items-center gap-1 mt-2 text-sm text-ui-muted font-medium">
-                                <TrendingUp size={14} /> After commission fees
-                            </div>
-                        </Motion.div>
-
-                        {/* Platform Commission */}
-                        <Motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}
-                            data-metric="orange" className="seller-tool-panel min-w-0 rounded-2xl p-3 md:p-4"
-                        >
-                            <p className="text-ui-muted text-sm font-medium mb-1">Platform Commission</p>
-                            <h3 className="seller-tool-kpi-value font-bold">{formatPrice(kpi.total_commission)}</h3>
-                            <div className="flex items-center gap-1 mt-2 text-sm text-ui-muted font-medium">
-                                <Percent size={14} /> {storeDetails?.store_type === 'RESTAURANT' ? '7%' : '2%'} fee on sales
-                            </div>
-                        </Motion.div>
-
-                        {/* Total Orders */}
-                        <Motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}
-                            data-metric="purple" className="seller-tool-panel min-w-0 rounded-2xl p-3 md:p-4"
-                        >
-                            <p className="text-ui-muted text-sm font-medium mb-1">Total Orders</p>
-                            <h3 className="seller-tool-kpi-value font-bold">{kpi.total_orders}</h3>
-                            <div className="flex items-center gap-1 mt-2 text-sm text-ui-muted font-medium">
-                                <ShoppingBag size={14} /> {kpi.cancelled_orders} cancelled
-                            </div>
-                        </Motion.div>
-
-                        {/* Avg Order Value */}
-                        <Motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
-                            data-metric="blue" className="seller-tool-panel min-w-0 rounded-2xl p-3 md:p-4"
-                        >
-                            <p className="text-ui-muted text-sm font-medium mb-1">Avg Order Value</p>
-                            <h3 className="seller-tool-kpi-value font-bold">{formatPrice(kpi.avg_order_value)}</h3>
-                            <div className="flex items-center gap-1 mt-2 text-sm text-ui-muted font-medium">
-                                <Target size={14} /> Per completed order
-                            </div>
-                        </Motion.div>
-
-                        {/* Completion Rate */}
-                        <Motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}
-                            data-metric="amber" className="seller-tool-panel min-w-0 rounded-2xl p-3 md:p-4"
-                        >
-                            <p className="text-ui-muted text-sm font-medium mb-1">Completion Rate</p>
-                            <h3 className="seller-tool-kpi-value font-bold">{kpi.completion_rate}%</h3>
-                            <div className="flex items-center gap-1 mt-2 text-sm text-ui-muted font-medium">
-                                <CheckCircle2 size={14} /> {kpi.completed_orders} / {kpi.total_orders}
-                            </div>
-                        </Motion.div>
-                    </div>
-
-                    {/* Charts Row 1 */}
-                    <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-
-                        {/* Revenue over time ({defaultCurrency.code}) */}
-                        <Motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}
-                            className="xl:col-span-2 min-w-0 seller-tool-panel rounded-2xl p-4 md:p-6"
-                        >
-                            <h3 className="text-lg font-bold text-ui-text mb-1 flex items-center gap-2">
-                                <TrendingUp size={20} className="text-ui-muted" /> Revenue over time ({defaultCurrency.code})
-                            </h3>
-                            <p className="text-sm text-ui-muted mb-6">Daily gross and net revenue for the selected period</p>
-                            <ResponsiveContainer width="100%" height={280} initialDimension={{ width: 400, height: 280 }}>
-                                <AreaChart data={Array.isArray(data?.revenue_by_day) ? data.revenue_by_day : []}>
-                                    <defs>
-                                        <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
-                                            <stop offset="5%" stopColor="var(--seller-chart-cyan)" stopOpacity={0.3} />
-                                            <stop offset="95%" stopColor="var(--seller-chart-cyan)" stopOpacity={0} />
-                                        </linearGradient>
-                                        <linearGradient id="netGrad" x1="0" y1="0" x2="0" y2="1">
-                                            <stop offset="5%" stopColor="var(--seller-chart-green)" stopOpacity={0.3} />
-                                            <stop offset="95%" stopColor="var(--seller-chart-green)" stopOpacity={0} />
-                                        </linearGradient>
-                                    </defs>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="var(--ui-border)" vertical={false} />
-                                    <XAxis minTickGap={22} dataKey="day" stroke="var(--ui-muted)" fontSize="0.8125rem" tickLine={false} axisLine={false}
-                                        tickFormatter={v => new Date(v).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-                                    />
-                                    <YAxis stroke="var(--ui-muted)" fontSize="0.8125rem" tickLine={false} axisLine={false}
-                                        tickFormatter={v => compactAxis(v, defaultCurrency)}
-                                    />
-                                    <Tooltip
-                                        contentStyle={chartTooltipStyle}
-                                        itemStyle={{ color: 'var(--ui-text)' }}
-                                        labelFormatter={v => new Date(v).toLocaleDateString()}
-                                        formatter={(value, name) => [formatPrice(value), name]}
-                                    />
-                                    <Legend verticalAlign="top" height={36} content={({ payload }) => (
-                                        <div className="flex justify-end gap-6 text-sm font-medium text-ui-muted mb-2 flex-wrap">
-                                            {(payload ?? []).map((entry, idx) => (
-                                                <div key={idx} className="flex items-center gap-1.5">
-                                                    <div className="w-3 h-1.5 rounded-full" style={{ backgroundColor: entry.color }} />
-                                                    <span>{entry.value}</span>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    )} />
-                                    <Area isAnimationActive={false} type="monotone" dataKey="revenue" name="Gross Revenue" stroke="var(--seller-chart-cyan)" strokeWidth={2} fill="url(#revGrad)" />
-                                    <Area isAnimationActive={false} type="monotone" dataKey="net_revenue" name="Net Revenue" stroke="var(--seller-chart-green)" strokeWidth={2} fill="url(#netGrad)" />
-                                </AreaChart>
-                            </ResponsiveContainer>
-                        </Motion.div>
-
-                        {/* Fulfillment Breakdown */}
-                        <Motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}
-                            className="min-w-0 seller-tool-panel rounded-2xl p-4 md:p-6"
-                        >
-                            <h3 className="text-lg font-bold text-ui-text mb-1 flex items-center gap-2">
-                                <Percent size={20} className="text-ui-muted" /> Fulfillment Mix
-                            </h3>
-                            <p className="text-sm text-ui-muted mb-4">Order types breakdown</p>
-                            <ResponsiveContainer width="100%" height={220} initialDimension={{ width: 400, height: 220 }}>
-                                <PieChart>
-                                    <Pie isAnimationActive={false}
-                                        data={Array.isArray(data?.fulfillment_breakdown) ? data.fulfillment_breakdown : []}
-                                        cx="50%" cy="50%"
-                                        innerRadius={55} outerRadius={85}
-                                        paddingAngle={4}
-                                        dataKey="count"
-                                        nameKey="fulfillment_mode"
-                                    >
-                                        {(Array.isArray(data?.fulfillment_breakdown) ? data.fulfillment_breakdown : []).map((_, i) => (
-                                            <Cell key={i} fill={COLORS[i % COLORS.length]} />
-                                        ))}
-                                    </Pie>
-                                    <Tooltip
-                                        contentStyle={chartTooltipStyle}
-                                        itemStyle={{ color: 'var(--ui-text)' }}
-                                        formatter={(value, name) => [value, String(name).replaceAll('_', ' ')]}
-                                    />
-                                </PieChart>
-                            </ResponsiveContainer>
-                            <div className="flex flex-wrap justify-center gap-3 mt-2">
-                                {(Array.isArray(data?.fulfillment_breakdown) ? data.fulfillment_breakdown : []).map((f, i) => (
-                                    <div key={f.fulfillment_mode} className="flex items-center gap-2 text-sm">
-                                        <div className="w-3 h-3 rounded-full" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
-                                        <span className="text-ui-text">{f.fulfillment_mode.replace('_', ' ')} ({f.count})</span>
-                                    </div>
-                                ))}
-                            </div>
-                        </Motion.div>
-                    </div>
+                    <AnalyticsOverview kpi={data.kpi} revenue={data.revenue_by_day}
+                        modes={data.fulfillment_breakdown}
+                        commissionNote={storeDetails?.store_type === 'RESTAURANT' ? '7% fee on sales' : '2% fee on sales'} />
 
                     {/* Charts Row 2 */}
                     <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
