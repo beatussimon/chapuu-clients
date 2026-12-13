@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Check } from 'lucide-react';
 import CustomerSelect from '../../components/CustomerSelect';
 import { useSeason } from '../../components/SeasonContext';
-import { SeasonalMark, SeasonalAccent } from '../../components/SeasonalMark';
+import { SeasonalMark, SeasonalAccent, SeasonalWordmark } from '../../components/SeasonalMark';
 
 export default function Appearance() {
     const { config, failed, retry, saving, apply } = useSeason();
@@ -36,7 +36,7 @@ export default function Appearance() {
             </div>
             <div className="flex items-center justify-center gap-3 py-12">
                 <SeasonalMark season={preview} className="size-14" alt="" />
-                <span className="text-3xl font-black tracking-wider">CHAPUU</span>
+                <SeasonalWordmark season={preview} className="text-3xl font-black tracking-wider" />
             </div>
             <div className="border-t border-ui-border bg-ui-inset px-5 py-4 font-semibold">
                 Quick Bites<SeasonalAccent season={preview} />

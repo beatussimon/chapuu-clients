@@ -4,7 +4,7 @@ import SellerBilling from './components/SellerBilling';
 import NotificationCenter from './components/NotificationCenter';
 import MobileCart from './components/MobileCart';
 import { SeasonProvider } from './components/SeasonContext';
-import { SeasonalMark } from './components/SeasonalMark';
+import { SeasonalMark, SeasonalWordmark } from './components/SeasonalMark';
 import chapuuHome from './assets/chapuu-home.svg';
 import ProductPage from './pages/ProductPage';
 import DesktopCart from './components/DesktopCart';
@@ -194,7 +194,7 @@ function TopNavigation({ storeId, storeName, setBellHost, themeSettings, onChoos
 
   if (userRole === 'SELLER') return (
     <nav ref={navRef} aria-label="Header" className="app-navigation sticky top-0 z-50 flex items-center justify-between gap-3 bg-ui-canvas px-4 py-2 text-ui-text sm:px-8">
-      <Link to="/seller" className="inline-flex min-h-11 items-center gap-2 font-black tracking-wider"><SeasonalMark alt="" />CHAPUU</Link>
+      <Link to="/seller" className="inline-flex min-h-11 items-center gap-2 font-black tracking-wider"><SeasonalMark alt="" /><SeasonalWordmark /></Link>
       <div className="flex items-center gap-4">
         <div ref={setBellHost} className="hidden lg:flex" />
         <div className="hidden lg:block"><ProfileDropdown storeId={storeId} storeName={storeName} themeControl={<ThemeToggle {...themeSettings} />} /></div>
@@ -218,7 +218,7 @@ function TopNavigation({ storeId, storeName, setBellHost, themeSettings, onChoos
             <StoreBack />
             <Link to="/" className="group flex shrink-0 cursor-pointer items-center gap-1.5 sm:gap-2.5">
               <SeasonalMark alt="" className="size-7 sm:size-8 md:size-9" />
-              <span className="text-base sm:text-lg md:text-xl font-black tracking-wider uppercase text-ui-text">CHAPUU</span>
+              <SeasonalWordmark className="text-base sm:text-lg md:text-xl font-black tracking-wider uppercase text-ui-text" />
             </Link>
           </div>
 
@@ -787,7 +787,7 @@ function AppLayout() {
     return (
       <div className="web-interface min-h-screen bg-ui-canvas text-ui-text" key={workspaceKey + ':' + accountId}>
         {!printing && <header ref={minimalRef} className="sticky top-0 z-40 flex items-center gap-2 bg-ui-canvas px-4 py-2 sm:px-8">
-          <span className="mr-auto inline-flex items-center gap-2 font-black tracking-wider"><SeasonalMark alt="" />CHAPUU</span>
+          <span className="mr-auto inline-flex items-center gap-2 font-black tracking-wider"><SeasonalMark alt="" /><SeasonalWordmark /></span>
           <span className="hidden max-w-52 truncate text-sm text-ui-muted sm:block">{workspaceLabel}</span>
           {branchAdmin && <Link className="text-sm font-bold" to="/seller/locations">Branch</Link>}
           <span ref={setBellHost} />
@@ -817,7 +817,7 @@ function AppLayout() {
       {minimalHeader && <header ref={minimalRef} className="sticky top-0 z-40 flex items-center justify-between bg-ui-panel px-4 py-1.5 text-ui-text sm:px-8 sm:py-3">
         <StoreBack />
         <Link to="/" aria-label="Chapuu home" className="inline-flex min-h-10 items-center gap-2 font-black tracking-wider">
-          <SeasonalMark alt={authScreen ? '' : 'Chapuu'} />{authScreen && 'CHAPUU'}
+          <SeasonalMark alt={authScreen ? '' : 'Chapuu'} />{authScreen && <SeasonalWordmark />}
         </Link>
         {authScreen && <div className="flex items-center gap-2">
           <Link to="/" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold hover:underline">Browse</Link>

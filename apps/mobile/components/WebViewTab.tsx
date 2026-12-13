@@ -1,4 +1,4 @@
-import SeasonalAccent from './SeasonalAccent';
+import { SeasonalWordmark } from './SeasonalAccent';
 import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
 import { StyleSheet, View, ActivityIndicator, Platform, Image, Linking, BackHandler, Vibration, Text, Animated, Keyboard } from 'react-native';
 import ScalePressable, { ScaleIconButton } from './ScalePressable';
@@ -311,8 +311,7 @@ export default function WebViewTab({ path, onStateUpdate }: WebViewTabProps) {
       ) : (
         <View style={[styles.header, { backgroundColor: activeHeaderBg, borderBottomColor: activeBorder }]}>
           <View style={styles.headerLeft}>
-            <Text style={styles.brandText}>CHAPUU</Text>
-            <SeasonalAccent animated />
+            <SeasonalWordmark><Text style={styles.brandText}>CHAPUU</Text></SeasonalWordmark>
           </View>
           <View style={styles.headerRight}>
             <ScaleIconButton 

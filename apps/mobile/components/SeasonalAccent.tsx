@@ -1,19 +1,20 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, Animated, AppState } from 'react-native';
-import { Egg, Flower2, Heart, Leaf, MoonStar, PartyPopper, Snowflake, Sparkles, Sun, TreePine } from 'lucide-react-native';
+import { AccessibilityInfo, Animated, AppState, View } from 'react-native';
+import { Egg, Flower2, Heart, Leaf, MoonStar, PartyPopper, Snowflake, Sparkle, Sparkles, Sun, TreePine } from 'lucide-react-native';
+import { seasonPalette, trimPositions, type Season } from '../../web/src/utils/season/palettes';
 import apiClient from '../services/api';
 
-const motifs: Record<string, [typeof Heart, string]> = {
-  christmas: [TreePine, '#25bc85'],
-  new_year: [PartyPopper, '#ffb52d'],
-  valentine: [Heart, '#f44271'],
-  ramadan: [MoonStar, '#e9ad29'],
-  eid: [Sparkles, '#1ebd98'],
-  easter: [Egg, '#b394f9'],
-  spring: [Flower2, '#ff86ac'],
-  summer: [Sun, '#ffb629'],
-  autumn: [Leaf, '#eb732e'],
-  winter: [Snowflake, '#55bdec'],
+const motifs: Record<Season, typeof Heart> = {
+  christmas: TreePine,
+  new_year: PartyPopper,
+  valentine: Heart,
+  ramadan: MoonStar,
+  eid: Sparkles,
+  easter: Egg,
+  spring: Flower2,
+  summer: Sun,
+  autumn: Leaf,
+  winter: Snowflake,
 };
 
 // The tab navigator keeps several screens mounted. Share one public request.
@@ -57,11 +58,24 @@ function subscribe(listener: () => void) {
   };
 }
 
-export default function SeasonalAccent({ animated = false }: { animated?: boolean }) {
+function useTheme() {
   const current = useSyncExternalStore(subscribe, snapshot, snapshot);
+  const colors = seasonPalette(current);
+  if (!colors) return;
+  const Icon = motifs[current as Season];
+  return { colors, Icon, color: current === 'christmas' ? colors[2] : colors[0] };
+}
+
+export default function SeasonalAccent() {
+  const theme = useTheme();
+  return theme ? <theme.Icon size={20} color={theme.color} accessible={false} /> : null;
+}
+
+export function SeasonalWordmark({ children }: React.PropsWithChildren) {
+  const theme = useTheme();
+  const animated = !!theme;
   const [reduce, setReduce] = useState(true);
   const scale = useRef(new Animated.Value(1)).current;
-  const motif = motifs[current];
   useEffect(() => {
     if (!animated) return;
     AccessibilityInfo.isReduceMotionEnabled().then(setReduce).catch(() => {});
@@ -69,19 +83,35 @@ export default function SeasonalAccent({ animated = false }: { animated?: boolea
     return () => change.remove();
   }, [animated]);
   useEffect(() => {
-    if (!animated || !motif || reduce) return;
+    if (!animated || reduce) return;
     const pulse = Animated.loop(Animated.sequence([
       Animated.timing(scale, { toValue: 1.12, duration: 850, useNativeDriver: true, isInteraction: false }),
       Animated.timing(scale, { toValue: 1, duration: 850, useNativeDriver: true, isInteraction: false }),
-      Animated.delay(2400),
+      Animated.delay(1200),
     ]));
     pulse.start();
     return () => { pulse.stop(); scale.setValue(1); };
-  }, [animated, motif, reduce, scale]);
-  if (!motif) return null;
-  const [Icon, color] = motif;
-  return <Animated.View pointerEvents="none" accessible={false}
-    style={{ marginLeft: animated ? 7 : 0, transform: [{ scale }] }}>
-    <Icon size={animated ? 19 : 17} color={color} />
-  </Animated.View>;
+  }, [animated, reduce, scale]);
+  if (!theme) return <>{children}</>;
+  const { colors, Icon, color } = theme;
+  return <>
+    <View>
+      {children}
+      <Animated.View pointerEvents="none" accessible={false}
+        style={{ position: 'absolute', left: 0, right: 0, top: '100%', opacity: scale.interpolate({
+          inputRange: [1, 1.12], outputRange: [0.82, 1],
+        }) }}>
+        {trimPositions.map(([x, y], i) => (
+          <View key={x} style={{ position: 'absolute', left: `${x}%`, top: y - 2, marginLeft: -2.5,
+            width: 5, height: 6, borderRadius: 3, backgroundColor: colors[i % colors.length] }} />
+        ))}
+      </Animated.View>
+    </View>
+    <Animated.View pointerEvents="none" accessible={false}
+      style={{ marginLeft: 8, marginRight: 6, transform: [{ scale }] }}>
+      <Icon size={24} color={color} />
+      <Sparkle size={12} fill={colors[1]} color={colors[1]} style={{ position: 'absolute', top: -4, right: -7 }} />
+      <Sparkle size={9} fill={colors[0]} color={colors[0]} style={{ position: 'absolute', bottom: 0, right: -6 }} />
+    </Animated.View>
+  </>;
 }
