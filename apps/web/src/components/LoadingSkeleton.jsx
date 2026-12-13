@@ -24,11 +24,13 @@ export function ReportSkeleton() {
             </div>
         </div>
         <div aria-hidden="true" className="grid gap-6 @[54rem]:grid-cols-3 @[54rem]:[&>*:first-child]:col-span-2 [&>*]:min-h-80">
-            <div className="h-80 rounded-3xl border border-ui-border bg-ui-panel p-5">
+            <div className="min-w-0 rounded-2xl bg-ui-panel p-4 sm:p-5">
                 <div className="h-5 w-32 rounded-full bg-ui-inset" />
-                <div className="mt-8 h-52 rounded-xl bg-ui-inset" />
+                <div className="mt-8 flex h-52 flex-col justify-between py-3">
+                    {[0, 1, 2, 3, 4].map(i => <div key={i} className="h-1 rounded-full bg-ui-inset" />)}
+                </div>
             </div>
-            <div className="h-80 rounded-3xl border border-ui-border bg-ui-panel p-5">
+            <div className="min-w-0 rounded-2xl bg-ui-panel p-4 sm:p-5">
                 <div className="h-5 w-32 rounded-full bg-ui-inset" />
                 <div className="mx-auto mt-10 size-44 rounded-full border-[26px] border-ui-inset" />
             </div>

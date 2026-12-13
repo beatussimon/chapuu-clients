@@ -13,10 +13,10 @@ import { dateRange } from '../utils/locationDates';
 import AnalyticsOverview from '../components/AnalyticsOverview';
 import { LocationReport, PeriodFilter } from './LocationReport';
 
-const panel = 'rounded-3xl border border-ui-border bg-ui-panel p-5';
+const panel = 'seller-tool-panel min-w-0 rounded-2xl p-4 sm:p-5';
 const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-ui-inset px-4 text-sm font-bold transition hover:opacity-80 disabled:opacity-50';
 const primary = button + ' !bg-ui-text !text-ui-canvas';
-const field = 'min-h-11 min-w-0 rounded-xl border border-ui-border bg-ui-inset px-3 text-base';
+const field = 'min-h-11 min-w-0 rounded-xl bg-ui-inset px-3 text-base';
 
 function useData(url, version, preview, remember, account) {
     const key = url + '#' + version;
@@ -61,7 +61,7 @@ function Team({ location, owner, version, busy, save, ask }) {
     const { data, error } = useData('/business/' + location.id + '/', version);
     if (error) return <p role="alert" className="text-ui-error-text">{error}</p>;
     if (!data) return <ListSkeleton label="Loading team" rows={2} />;
-    return <section className="mt-5 border-t border-ui-border pt-5">
+    return <section className="mt-6">
         <h3 className="font-bold">Team at <StoreName business={location.is_business}>{location.name}</StoreName></h3>
         <p className="my-2 text-sm text-ui-muted">
             Branch admins can see sales for this location, change opening status, hire staff and suspend regular team members.
@@ -209,7 +209,7 @@ export default function BusinessDashboard({ embedded = false, preview, remember,
                     <Metrics summary values={data.totals} formatPrice={formatPrice} />
                 </section>}
         </LocationReport>
-        {error ? <p role="alert" className={panel}>{error}</p> : !data ? <ReportSkeleton /> : <>
+        {error ? <p role="alert" className="text-ui-error-text">{error}</p> : !data ? <ReportSkeleton /> : <>
             {!data.stores.length && <p className="text-ui-muted">No locations are available.</p>}
             {data.stores.map(store => {
                 const available = store.is_active && !store.billing_paused;

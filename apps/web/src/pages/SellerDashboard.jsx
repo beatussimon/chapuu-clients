@@ -14,7 +14,7 @@ import {
     SquareTerminal, Star, MessageSquare, Truck, Bell, QrCode, Calendar, 
     Store, Plus, Edit2, Trash2, X, ShoppingBag, ShoppingCart, Users, 
     UserPlus, Key, Search, BarChart3, Settings, Save, Phone, Mail, 
-    TerminalSquare, Shield, RefreshCw, AlertTriangle, Image, Upload, Printer,
+    TerminalSquare, RefreshCw, AlertTriangle, Image, Upload, Printer,
     MapPin, Package, ZoomIn, ZoomOut
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -1574,13 +1574,7 @@ export default function SellerDashboard({ businessInHeader = false }) {
                                 <div className="md:col-span-2">
                                     <div className="flex flex-wrap justify-between items-center gap-2 mb-1">
                                         <label htmlFor="seller-field-location" className="text-sm text-ui-muted block font-medium">
-                                            {storeDetails.latitude && storeDetails.longitude ? (
-                                                <span className="text-ui-success-text font-bold flex items-center gap-1.5">
-                                                    <Shield size={14} /> Saved location
-                                                </span>
-                                            ) : (
-                                                "Location"
-                                            )}
+                                            {storeDetails.latitude && storeDetails.longitude ? 'Saved location' : 'Location'}
                                         </label>
                                         {!(storeDetails.latitude && storeDetails.longitude) && (
                                             <button
@@ -1605,23 +1599,14 @@ export default function SellerDashboard({ businessInHeader = false }) {
                                     />
                                     <div id="seller-location-help">
                                         {storeLocationError && <p role="alert" className="mt-2 text-sm text-ui-error-text">{storeLocationError}</p>}
-                                        {!(storeDetails.latitude && storeDetails.longitude) && !storeLocationError && (
-                                            <p className="mt-2 text-sm text-ui-muted">Use your device’s location while at the store.</p>
+                                        {!storeLocationError && (
+                                            <p className="mt-1 text-sm text-ui-muted leading-normal">
+                                                {storeDetails.latitude && storeDetails.longitude
+                                                    ? 'If your store has moved, contact an administrator to verify and update the address.'
+                                                    : 'Use your device’s location while at the store.'}
+                                            </p>
                                         )}
                                     </div>
-                                    {storeDetails.latitude && storeDetails.longitude && (
-                                        <div className="mt-2 p-3 bg-ui-success-bg border border-ui-success-border rounded-xl flex items-start gap-2.5 text-sm text-ui-success-text">
-                                            <Shield className="text-ui-success-text shrink-0 mt-0.5" size={16} />
-                                            <div>
-                                                <div className="font-bold flex items-center gap-1.5">
-                                                    Saved location
-                                                </div>
-                                                <p className="mt-1 text-ui-success-text leading-relaxed">
-                                                    Under security policy, coordinates cannot be manually edited by sellers. If your store has relocated, please contact system administration for override verification.
-                                                </p>
-                                            </div>
-                                        </div>
-                                    )}
                                 </div>
                                 <input type="hidden" name="latitude" value={editLatitude} />
                                 <input type="hidden" name="longitude" value={editLongitude} />

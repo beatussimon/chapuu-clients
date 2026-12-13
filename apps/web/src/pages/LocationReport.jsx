@@ -8,9 +8,9 @@ import { branchColor, branchCurves, branchName } from '../utils/branchCurves';
 import { compactAxis } from '../utils/compactAxis';
 import { useCurrency } from '../utils/useCurrency';
 
-const panel = 'min-w-0 rounded-3xl border border-ui-border bg-ui-panel p-4 sm:p-5';
+const panel = 'seller-tool-panel min-w-0 rounded-2xl p-4 sm:p-5';
 const rangeLabel = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: reportZone });
-const field = 'min-h-11 w-full min-w-0 rounded-xl border border-ui-border bg-ui-inset px-2 text-sm';
+const field = 'min-h-11 w-full min-w-0 rounded-xl bg-ui-inset px-2 text-sm';
 
 export function PeriodFilter({ period, from, to, onChange, locations, brand, location, onLocationChange }) {
     const [draft, setDraft] = useState(null);
@@ -95,7 +95,7 @@ function BranchLegend({ curves, setHidden }) {
             return <button key={line.key} type="button" aria-pressed={shown} title={line.store.name}
                 disabled={shown && visible.length === 1}
                 onClick={() => setHidden(shown ? [...hidden, line.store.id] : hidden.filter(id => id !== line.store.id))}
-                className="flex min-h-10 max-w-full items-center gap-1.5 rounded-full border border-ui-border px-2.5 text-xs font-semibold sm:gap-2 sm:px-3 sm:text-sm aria-pressed:bg-ui-inset aria-[pressed=false]:text-ui-muted aria-[pressed=false]:line-through">
+                className="flex min-h-10 max-w-full items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold sm:gap-2 sm:px-3 sm:text-sm aria-pressed:bg-ui-inset aria-[pressed=false]:text-ui-muted aria-[pressed=false]:line-through">
                 <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: shown ? line.color : 'var(--ui-muted)' }} />
                 <span className="truncate">{line.label}</span>
             </button>;
@@ -184,7 +184,7 @@ function Trend({ report, metric, setMetric, hidden, setHidden }) {
                     </AreaChart>
                 </ResponsiveContainer>
             </div>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-ui-border pt-3 text-sm">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
                 {peakValue > 0 ? <>
                     <span className="text-ui-muted">Peak {interval} <strong className="ml-1 text-ui-text">{label(peak.at)}</strong></span>
                     <strong className="flex min-w-0 max-w-full items-center gap-2" style={{ color: peak.line?.color ?? color }}>
@@ -225,7 +225,7 @@ function StatusMix({ statuses, total }) {
                     <span className="max-w-24 text-xs text-ui-muted">{active?.label ?? (total === 1 ? 'Order' : 'Total orders')}</span>
                 </div>
             </div>
-            <ul className="max-h-48 overflow-y-auto divide-y divide-ui-border border-t border-ui-border text-sm">
+            <ul className="max-h-48 overflow-y-auto text-sm">
                 {statuses.map(({ state, label, count }) => <li key={state}
                     onMouseEnter={() => setHighlight(state)} onMouseLeave={() => setHighlight(null)}
                     className="flex items-center gap-2 py-2.5 tabular-nums">
@@ -274,7 +274,7 @@ export function LocationReport({ data, children }) {
     if (!data?.stores.length) return null;
     return <div className="seller-tool-analytics space-y-5">
         {children}
-        <div className="grid gap-4 @[48rem]:grid-cols-[1.8fr_1fr]">
+        <div className="grid gap-5 @[48rem]:grid-cols-[1.8fr_1fr]">
             <Trend metric={trendMetric} setMetric={setTrendMetric}
                 report={data} hidden={hidden} setHidden={setHidden} />
             <StatusMix statuses={data.statuses} total={data.totals.orders} />
