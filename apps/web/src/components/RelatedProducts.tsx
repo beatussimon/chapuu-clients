@@ -30,7 +30,7 @@ function ProductList({ product, store, onSelect, desktop }: Props & { desktop: b
         desktop ? { page_size: 8 } : { store: store.id }
     );
     const products = desktop
-        ? [...new Map(items.map((item: Product) => [item.id, item] as const)).values()]
+        ? [...new Map<Product['id'], Product>(items.map((item: Product) => [item.id, item] as const)).values()]
         : relatedProducts(items, product, store.id).map((item: Product) =>
             ({ ...item, store_name: store.name, store_is_open: store.is_open }));
 

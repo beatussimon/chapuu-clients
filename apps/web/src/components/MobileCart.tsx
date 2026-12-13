@@ -3,13 +3,14 @@ import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight, ShoppingCart } from 'lucide-react';
 import { useAppStore } from '../store/useStore';
 import type { CartItem } from '../types';
-import { unitPrice } from '../utils/productOptions';
+import { quoteStores } from '../utils/productOptions';
 import { useCurrency } from '../utils/useCurrency';
 
 function CartLink({ items, count }: { items: CartItem[]; count: number }) {
     const { formatPrice } = useCurrency();
     const [compact, setCompact] = useState(false);
-    const total = formatPrice(items.reduce((sum, item) => sum + unitPrice(item) * item.quantity, 0));
+    const quote = quoteStores(items);
+    const total = formatPrice(quote.total);
     const quantity = count + (count === 1 ? ' item' : ' items');
 
     useEffect(() => {

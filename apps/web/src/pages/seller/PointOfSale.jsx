@@ -19,7 +19,7 @@ import PrintOrderSlip from '../../components/PackagingSlip';
 import PosSalesHistory from './PosSalesHistory';
 import CatalogImage from '../../components/CatalogImage';
 import ProductDetailsModal from '../../components/ProductDetailsModal';
-import { lineKey, mergeCart, optionText, orderLine, unitPrice } from '../../utils/productOptions';
+import { lineKey, mergeCart, optionText, orderLine, quoteCart } from '../../utils/productOptions';
 
 function firstValidationMessage(value) {
     if (typeof value === 'string') return value.trim();
@@ -140,11 +140,12 @@ export default function PointOfSale() {
     }, [products, activeCategory, searchQuery]);
 
     const itemCount = [...cart, ...customItems].reduce((count, item) => count + item.quantity, 0);
+    const quote = useMemo(() => quoteCart(cart), [cart]);
     const subtotal = useMemo(() => {
-        const productsTotal = cart.reduce((sum, item) => sum + unitPrice(item) * item.quantity, 0);
+        const productsTotal = quote.subtotal;
         const customTotal = customItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
         return productsTotal + customTotal;
-    }, [cart, customItems]);
+    }, [quote, customItems]);
 
     const total = Math.max(0, subtotal - discountAmount);
 
@@ -244,7 +245,7 @@ export default function PointOfSale() {
             payment_message: `POS Terminal: ${customerName.trim() || 'Walk-in'}`,
             discount_amount: discountAmount,
             pos_custom_items: customItems.map(i => ({ name: i.name, price: i.price, quantity: i.quantity })),
-            items: cart.map(orderLine)
+            items: cart.map(item => orderLine(item, quote))
         };
 
         setIsProcessing(true);
@@ -470,7 +471,7 @@ export default function PointOfSale() {
                             ) : (
                                 [...cart, ...customItems].map(item => {
                                     const name = item.isCustom ? item.name : item.product.name;
-                                    const price = item.isCustom ? item.price : unitPrice(item);
+                                    const price = item.isCustom ? item.price : quote.unitPrice(item);
                                     const options = item.isCustom ? '' : optionText(item);
                                     return (
                                         <div key={item.isCustom ? item.id : lineKey(item)} className="pos-cart-line">

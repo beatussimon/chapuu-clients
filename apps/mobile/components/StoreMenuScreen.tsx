@@ -15,6 +15,7 @@ import apiClient from '../services/api';
 import { useUser } from '../context/UserContext';
 import { colors, spacing, typography, borderRadius } from '../theme';
 import OptimizedImage from './OptimizedImage';
+import { quoteStores, tierPrice } from '../../web/src/utils/pricing/price';
 import PriceDisplay from './PriceDisplay';
 import LoadingSkeleton from './LoadingSkeleton';
 import ScalePressable, { ScaleIconButton } from './ScalePressable';
@@ -22,6 +23,7 @@ import { triggerLightHaptic, triggerSelectionHaptic, triggerMediumHaptic } from 
 import { CustomAlert } from './CustomAlert';
 
 interface Product {
+  volume_prices?: { min_quantity: number; unit_price: string }[];
   id: number;
   name: string;
   price: string;
@@ -411,7 +413,7 @@ export default function StoreMenuScreen({ storeId }: StoreMenuScreenProps) {
           <Text style={styles.productDesc} numberOfLines={2}>{p.description}</Text>
 
           <View style={styles.productFooter}>
-            <PriceDisplay amount={p.price} style={styles.productPrice} />
+            <PriceDisplay amount={tierPrice(p, cartItem?.quantity ?? 1)} style={styles.productPrice} />
 
             {!isAvailable ? (
               <Text style={styles.unavailableText}>Unavailable</Text>
@@ -711,7 +713,12 @@ export default function StoreMenuScreen({ storeId }: StoreMenuScreenProps) {
               }}>
                 <View>
                   <Text style={{ fontSize: 10, color: colors.text.tertiary, textTransform: 'uppercase', fontWeight: 'bold', letterSpacing: 0.5, marginBottom: 2 }}>Price</Text>
-                  <PriceDisplay amount={lightboxProduct?.price || 0} style={{ fontSize: 24, fontWeight: '900', color: colors.primary[400] }} />
+                  <PriceDisplay amount={lightboxProduct ? tierPrice(lightboxProduct, cart.find(i => i.product?.id === lightboxProduct.id)?.quantity ?? 1) : 0} style={{ fontSize: 24, fontWeight: '900', color: colors.primary[400] }} />
+                  {lightboxProduct?.volume_prices?.map(tier => (
+                    <Text key={tier.min_quantity} style={{ color: colors.text.secondary, marginTop: 4 }}>
+                      {tier.min_quantity}+ · <PriceDisplay amount={tier.unit_price} /> each
+                    </Text>
+                  ))}
                 </View>
 
                 <View>
@@ -800,7 +807,7 @@ export default function StoreMenuScreen({ storeId }: StoreMenuScreenProps) {
                 </View>
                 <View style={styles.modalCartRight}>
                   <PriceDisplay
-                    amount={cart.reduce((sum, item) => sum + (parseFloat(String(item.product?.price || 0)) * item.quantity), 0)}
+                    amount={quoteStores(cart.filter(item => item.product)).total}
                     style={styles.modalCartTotalText}
                   />
                   <ArrowLeft size={16} color={colors.dark[950]} style={{ transform: [{ rotate: '180deg' }] }} />

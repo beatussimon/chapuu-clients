@@ -13,7 +13,7 @@ import { storePoint } from '../utils/storeContact';
 import ProductSeller, { ProductLocation } from './ProductSeller';
 import { RelatedProducts } from './RelatedProducts';
 import { CustomerReviews } from './CustomerReviews';
-import { availableQuantity, initialOptions, limits, unitPrice, validGroup } from '../utils/productOptions';
+import { availableQuantity, initialOptions, limits, lineKey, unitPrice, validGroup } from '../utils/productOptions';
 import './ProductDetailsModal.css';
 
 type Props = {
@@ -66,7 +66,11 @@ function ProductForm({ product, store, onRelated, onClose, initialItem, onConfir
     const reviews = useRef<HTMLDivElement>(null);
     const images = [...new Set([product.image_url || product.image || product.thumbnail_url, product.image2_url].filter(Boolean))];
     const item = { product, store, quantity, selected_options: selections };
-    const price = unitPrice(item);
+    const combinedQuantity = (cartItems ?? cart).reduce((sum, line) =>
+        line.product.id === product.id && (!initialItem || lineKey(line) !== lineKey(initialItem))
+            ? sum + line.quantity : sum, quantity);
+    const price = unitPrice(item, combinedQuantity);
+    const rates = [{ min_quantity: 1, unit_price: product.price }, ...(product.volume_prices ?? [])];
     const capacity = availableQuantity(cartItems ?? cart, product, initialItem);
     const prep = product.prep_time_minutes ?? product.estimated_prep_time_minutes;
     const sellerName = store?.name || product.store_name;
@@ -168,7 +172,7 @@ function ProductForm({ product, store, onRelated, onClose, initialItem, onConfir
                         {sellerName && <p className="product-sheet-seller">{sellerName}</p>}
                         <h2 id={headingId} className="product-sheet-title">{product.name}</h2>
                         <div className="product-sheet-meta">
-                            <strong>{formatPrice(product.price)}</strong>
+                            <strong>{formatPrice(price)} each</strong>
                             {!onConfirm && <button type="button"
                                 className="product-sheet-review-jump"
                                 aria-label={reviewSummary ? reviewSummary + ' out of 5, ' + reviewCount + (reviewCount === 1 ? ' review' : ' reviews') : undefined}
@@ -188,6 +192,24 @@ function ProductForm({ product, store, onRelated, onClose, initialItem, onConfir
                         {product.description && <p className="product-sheet-description">{product.description}</p>}
 
                     </header>
+                    {rates.length > 1 && <section className="mt-3 rounded-xl bg-ui-inset p-3 text-sm">
+                        <p className="mb-2 font-semibold">Quantity prices · before extras</p>
+                        {rates.map(({ min_quantity, unit_price }, i) => {
+                            const next = rates[i+1]?.min_quantity;
+                            const active = combinedQuantity >= min_quantity && (!next || combinedQuantity < next);
+                            const target = min_quantity - (combinedQuantity - quantity);
+                            return <button type="button" key={min_quantity}
+                                disabled={target < 1 || target > capacity}
+                                aria-label={'Set combined quantity to ' + min_quantity + ' at ' + formatPrice(unit_price) + ' each'}
+                                onClick={() => changeQuantity(target)}
+                                className={'flex min-h-11 w-full items-center justify-between border-t border-ui-border disabled:opacity-60 ' +
+                                    (active ? 'font-bold text-ui-text' : 'text-ui-muted')}>
+                                <span>{min_quantity}{next ? '–' + (next - 1) : '+'}{active && ' · Current'}</span>
+                                <span>{formatPrice(unit_price)} each</span>
+                            </button>;
+                        })}
+                        <p className="mt-2 text-xs text-ui-muted">Tap a rate to set the quantity. All {combinedQuantity} units share one base price.</p>
+                    </section>}
                     {reviewChanges && <p role="status" className="product-sheet-notice">
                         The menu changed. Review your choices before updating.
                     </p>}

@@ -8,6 +8,7 @@ export interface UserLocation {
 }
 
 export interface Product {
+  volume_prices?: { min_quantity: number; unit_price: string | number }[];
   id: number;
   name: string;
   price: number;

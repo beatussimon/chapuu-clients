@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import apiClient from '../services/api';
 import { CustomAlert } from '../components/CustomAlert';
+import { quoteCart, remainingCart } from '../../web/src/utils/pricing/price';
 import { useUser } from '../context/UserContext';
 import { CartItem } from '../types';
 import { triggerLightHaptic, triggerNotificationHaptic } from './useHaptics';
@@ -13,7 +14,7 @@ export function useCheckoutSubmit() {
   const sending = useRef(false);
   const retry = useRef<{ signature: string; key: string } | null>(null);
   const router = useRouter();
-  const { updateCart, updateActiveOrderCount, activeOrderCount, token, userRole } = useUser();
+  const { cart: fullCart, updateCart, updateActiveOrderCount, activeOrderCount, token, userRole } = useUser();
 
   const handleCheckout = async ({
     cart,
@@ -119,7 +120,10 @@ export function useCheckoutSubmit() {
     setIsSubmitting(true);
 
     try {
+      const quote = quoteCart(cart, isInstantPayment ? null : storeConfig);
       const orderItems = cart.map(item => ({
+        selected_options: item.selected_options ?? {},
+        expected_unit_price: quote.unitPrice(item),
         product: item.product?.id,
         quantity: item.quantity,
       }));
@@ -129,6 +133,7 @@ export function useCheckoutSubmit() {
         fulfillment_mode: activeReservation ? 'RESERVATION' : orderMethod,
         payment_message: isInstantPayment ? 'Instant Payment (Walk-in)' : paymentMessage,
         is_instant_payment: isInstantPayment,
+        expected_discount: quote.discount,
         items: orderItems,
       };
 
@@ -173,8 +178,8 @@ export function useCheckoutSubmit() {
       if (!res.data?.id) throw new Error('No order confirmation. Retry with the same receipt.');
       retry.current = null;
 
-      // Clear the local cart
-      updateCart([]);
+      // Clear only the store that accepted this order.
+      updateCart(remainingCart(fullCart, storeId));
       
       // Attempt to clear active reservation if it was used
       if (orderMethod === 'DINE_IN' && activeReservation) {
@@ -190,7 +195,9 @@ export function useCheckoutSubmit() {
 
       router.replace(`/order/confirmation/${res.data.id}` as any);
     } catch (err: any) {
-      const detail = err?.message || err?.response?.data?.detail || 'Failed to place order. Please try again.';
+      const data = err?.response?.data;
+      const message = data && typeof data === 'object' && Object.values(data).flat(2).find(v => typeof v === 'string');
+      const detail = message || err?.message || 'Failed to place order. Please try again.';
       CustomAlert.alert("Checkout Failed", detail);
     } finally {
       sending.current = false;

@@ -1,7 +1,9 @@
 import { SendingOrder } from '../components/OrderMotion';
 import { ReceiptField, useReceipt } from '../components/ReceiptField';
 import { useAvailability } from '../hooks/useBillingLive';
-import { lineKey, unitPrice, optionText, orderLine } from '../utils/productOptions';
+import { currentCart, productIds } from '../utils/pricing/price';
+import OfferSummary from '../components/OfferSummary';
+import { lineKey, quoteCart, optionText, orderLine } from '../utils/productOptions';
 import ProductDetailsModal from '../components/ProductDetailsModal';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
@@ -51,6 +53,8 @@ export default function Checkout() {
     const displayCurrency = useCurrency();
 
     const selectedStoreId = selectedStore?.id;
+    const savedItems = (Array.isArray(cart) ? cart : []).filter(item => item.store?.id === selectedStoreId);
+    const pricing = productIds(savedItems);
     const activeReservation = booking?.store === selectedStoreId && booking?.id ? booking.id : null;
     const availability = useAvailability();
     const [unavailable, setUnavailable] = useState(null);
@@ -168,19 +172,20 @@ export default function Checkout() {
             if (document.hidden) return;
             controller = new AbortController();
             const { signal } = controller;
-            apiClient.get(`/stores/${selectedStoreId}/`, { signal })
+            apiClient.get(`/stores/${selectedStoreId}/`, { signal, params: { pricing } })
                 .then(res => {
                     if (signal.aborted) return;
                     if (res.data?.id !== selectedStoreId) {
                         setPaymentInfo({ storeId: selectedStoreId, failed: true });
                         return;
                     }
-                    setPaymentInfo({ storeId: selectedStoreId, methods: res.data.payment_methods });
+                    const { checkout_prices, ...offer } = res.data;
+                    setPaymentInfo({ storeId: selectedStoreId, pricing, checkout_prices, methods: offer.payment_methods, offer });
                     setUnavailable(null);
                     // Update global state if data differs
                     const store = useAppStore.getState();
                     if (store.selectedStore?.id === selectedStoreId) {
-                        store.setSelectedStore(res.data);
+                        store.setSelectedStore(offer);
                     }
                 })
                 .catch(err => {
@@ -197,7 +202,7 @@ export default function Checkout() {
             document.removeEventListener('visibilitychange', refresh);
             window.removeEventListener('online', refresh);
         };
-    }, [selectedStoreId, availability, paymentRetry]);
+    }, [selectedStoreId, availability, paymentRetry, pricing]);
 
     if (isCheckingOut) return <SendingOrder />;
 
@@ -213,7 +218,15 @@ export default function Checkout() {
         return <Navigate to="/?view=places" />;
     }
 
-    const storeCart = (Array.isArray(cart) ? cart : []).filter(item => item.store?.id === selectedStore?.id);
+    const fresh = paymentInfo?.storeId === selectedStoreId && paymentInfo?.pricing === pricing;
+    const storeCart = fresh ? currentCart(savedItems, paymentInfo) : savedItems;
+    if (!storeCart) return (
+        <section role="alert" className="mx-auto max-w-md py-16 text-center text-ui-text">
+            <h1 className="text-xl font-bold">Review your cart before paying</h1>
+            <p className="my-3 text-ui-muted">An item or its options changed. Re-add it from the menu. If you paid, contact the store before paying again.</p>
+            <button onClick={() => navigate('/cart')} className="rounded-full bg-ui-primary px-5 py-3 text-ui-on-primary">Review cart</button>
+        </section>
+    );
 
     if (storeCart.length === 0) {
         return (
@@ -234,10 +247,11 @@ export default function Checkout() {
         );
     }
 
-    const verifiedStore = paymentInfo?.storeId === selectedStoreId && !paymentInfo?.failed;
+    const verifiedStore = fresh && !paymentInfo.failed;
     const paymentMethods = verifiedStore && Array.isArray(paymentInfo.methods)
         ? paymentInfo.methods.filter(method => method.is_active) : [];
-    const cartTotal = storeCart.reduce((sum, item) => sum + unitPrice(item) * item.quantity, 0);
+    const quote = quoteCart(storeCart, verifiedStore && !isInstantPayment ? paymentInfo.offer : null);
+    const cartTotal = quote.total;
 
     const handleCheckout = async () => {
         if (isCheckingOut || (!isInstantPayment && receipt.busy)) return;
@@ -318,7 +332,8 @@ export default function Checkout() {
             }),
             payment_message: isInstantPayment ? `Instant Payment (Walk-in)` : paymentMessage,
             is_instant_payment: isInstantPayment,
-            items: storeCart.map(orderLine),
+            expected_discount: quote.discount,
+            items: storeCart.map(item => orderLine(item, quote)),
             ...(isScheduled && {
                 scheduled_time: new Date(scheduledTime).toISOString(),
                 prep_time_option: prepTimeOption,
@@ -632,17 +647,18 @@ export default function Checkout() {
                                             {optionText(item) && <span className="block text-sm text-ui-muted">{optionText(item)}</span>}
                                         </span>
                                     </div>
-                                    <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums text-ui-text">{formatPrice(unitPrice(item) * item.quantity)}</span>
+                                    <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums text-ui-text">{formatPrice(quote.unitPrice(item) * item.quantity)}</span>
                                 </div>
                             ))}
                         </div>
 
+                        <OfferSummary quote={quote} formatPrice={formatPrice} />
                         <div className="mb-6 border-t border-ui-border pt-4">
                             <div className="flex items-center justify-between gap-2 text-xl font-bold text-ui-text">
                                 <span>Total</span>
-                                <span>{formatPrice(cartTotal)}</span>
+                                <span>{verifiedStore || isInstantPayment ? formatPrice(cartTotal) : 'Checking…'}</span>
                             </div>
-                            {displayCurrency.defaultCurrency.code !== 'TZS' && <p className="mt-1 text-right text-sm text-ui-muted">
+                            {verifiedStore && displayCurrency.defaultCurrency.code !== 'TZS' && <p className="mt-1 text-right text-sm text-ui-muted">
                                 ≈ {displayCurrency.formatPrice(cartTotal)} · Pay in TZS
                             </p>}
                             {fulfillmentMode === 'DELIVERY' && <p className="mt-1 text-sm text-ui-muted">The store confirms the delivery fee separately.</p>}

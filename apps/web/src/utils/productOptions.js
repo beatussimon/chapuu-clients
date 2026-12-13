@@ -1,3 +1,6 @@
+import { selectedGroups, unitPrice } from './pricing/price.js';
+export { quoteCart, quoteStores, unitPrice } from './pricing/price.js';
+
 export function limits(group) {
     const min = Math.max(group.required ? 1 : 0, group.min_selection ?? 0);
     return [min, group.type === 'single' ? 1 : group.max_selection ?? group.choices.length];
@@ -24,23 +27,6 @@ export function validOptions(product, selections = {}) {
         && groups.every(group => validGroup(group, selections[group.id]));
 }
 
-function selectedGroups({ product, selected_options = {} }) {
-    return (product.options || []).map(group => {
-        const value = selected_options[group.id];
-        const choices = group.choices.filter(choice => Array.isArray(value)
-            ? value.includes(choice.id) : choice.id === value);
-        return { title: group.title, choices };
-    }).filter(group => group.choices.length);
-}
-
-export function unitPrice(item) {
-    let cents = Math.round(Number(item.product.price) * 100);
-    for (const group of selectedGroups(item)) {
-        for (const choice of group.choices) cents += Math.round(Number(choice.price_delta ?? 0) * 100);
-    }
-    return cents / 100;
-}
-
 export function optionText(item) {
     return selectedGroups(item).map(group =>
         group.title + ': ' + group.choices.map(choice => choice.name).join(', ')
@@ -56,10 +42,10 @@ export function lineKey(item) {
     }));
 }
 
-export function orderLine(item) {
+export function orderLine(item, quote) {
     return {
         product: item.product.id, quantity: item.quantity,
-        selected_options: item.selected_options ?? {}, expected_unit_price: unitPrice(item),
+        selected_options: item.selected_options ?? {}, expected_unit_price: quote?.unitPrice?.(item) ?? unitPrice(item),
     };
 }
 

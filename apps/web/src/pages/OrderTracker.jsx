@@ -552,6 +552,10 @@ export default function OrderTracker({ historyView = false }) {
                     ))}
                 </div>
 
+                {Number(order.discount_amount) > 0 && <div className="flex justify-between text-sm">
+                    <span>Discount{order.discount_percent > 0 && ' · ' + order.discount_percent + '%'}</span>
+                    <span>−{formatPrice(order.discount_amount)}</span>
+                </div>}
                 {order.delivery_fee > 0 && (
                     <div className="flex flex-wrap justify-between gap-2 items-baseline text-sm">
                         <span className="text-ui-muted">Delivery fee</span>

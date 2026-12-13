@@ -8,6 +8,7 @@ import { ArrowLeft, Edit2, Package, Plus, Trash2 } from 'lucide-react';
 import { useCurrency } from '../../utils/useCurrency';
 import toast from 'react-hot-toast';
 import OptimizedImage from '../../components/OptimizedImage';
+import { StoreDiscount, VolumePrices } from './SaleEditor';
 import ProductModifierEditor from './ProductModifierEditor';
 import ProductPhotoInput from './ProductPhotoInput';
 import { createModifierDraft, prepareProductModifiers } from './productModifiers';
@@ -32,6 +33,7 @@ export default function MenuBuilder() {
     const catalogRef = useRef(null);
     const modifierErrors = showModifierErrors ? prepareProductModifiers(editingProduct?.options || []).errors : [];
 
+    const [offer, setOffer] = useState(null);
     const [storeId, setStoreId] = useState(null);
     const sharedProductId = useLocation().state?.sharedProductId;
     const sharedRow = useRef(null);
@@ -63,6 +65,7 @@ export default function MenuBuilder() {
                 if (res.data && res.data.id) {
                     const sid = res.data.id;
                     setStoreId(sid);
+                    setOffer(res.data);
                     fetchData(sid);
                 } else {
                     setLoading(false);
@@ -83,6 +86,7 @@ export default function MenuBuilder() {
             name: product.name,
             description: product.description,
             price: product.price,
+            volume_prices: product.volume_prices || [],
             category: product.category || '',
             requires_kitchen: product.requires_kitchen,
             is_active: product.is_active,
@@ -92,7 +96,7 @@ export default function MenuBuilder() {
             originalStock: product.stock_quantity ?? '',
             options: createModifierDraft(product.options),
         } : {
-            name: '', description: '', price: '', category: '',
+            name: '', description: '', price: '', category: '', volume_prices: [],
             requires_kitchen: true, is_active: true, initial_stock: '', options: [],
         });
         setProductImageFile(null);
@@ -161,6 +165,9 @@ export default function MenuBuilder() {
         formData.append('name', editingProduct.name);
         formData.append('description', editingProduct.description);
         formData.append('price', editingProduct.price);
+        formData.append('volume_prices', JSON.stringify(editingProduct.volume_prices.map(tier => ({
+            ...tier, min_quantity: Number(tier.min_quantity),
+        }))));
         if (categoryId) {
             formData.append('category', categoryId);
         } else if (editingProduct.id) {
@@ -195,6 +202,11 @@ export default function MenuBuilder() {
             setNewCategoryName('');
             if (storeId) fetchData(storeId);
         }).catch(error => {
+            const tierError = error.response?.data?.volume_prices;
+            if (tierError) {
+                toast.error(Array.isArray(tierError) ? tierError[0] : 'Check your quantity prices.', { id: toastId });
+                return;
+            }
             const optionError = error.response?.data?.options;
             if (optionError) {
                 const details = Array.isArray(optionError) ? optionError.find(item => typeof item === 'string') : optionError;
@@ -286,6 +298,8 @@ export default function MenuBuilder() {
                                 </label>
                             </div>
                         </div>
+                        <VolumePrices tiers={editingProduct.volume_prices}
+                            onChange={volume_prices => setEditingProduct({ ...editingProduct, volume_prices })} />
                         <ProductModifierEditor
                             groups={editingProduct.options}
                             currency={defaultCurrency?.symbol || 'TSh'}
@@ -316,6 +330,7 @@ export default function MenuBuilder() {
                 </button>
             </header>
 
+            {offer && <StoreDiscount store={offer} onSave={setOffer} />}
             {products.length ? (
                 <ul className="menu-builder-products" aria-label="Products">
                     {products.map(product => {

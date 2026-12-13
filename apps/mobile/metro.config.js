@@ -8,10 +8,11 @@ const workspaceRoot = path.resolve(projectRoot, '../..');
 
 const config = getDefaultConfig(projectRoot);
 
-// 1. Watch mobile, shared packages and only the shared receipt directory (do not watch root node_modules)
+// 1. Watch mobile, shared packages and the shared receipt and pricing directories (do not watch root node_modules)
 config.watchFolders = [
   path.resolve(workspaceRoot, 'packages/shared'),
-  path.resolve(workspaceRoot, 'apps/web/src/utils/receipt')
+  path.resolve(workspaceRoot, 'apps/web/src/utils/receipt'),
+  path.resolve(workspaceRoot, 'apps/web/src/utils/pricing')
 ];
 
 // 2. Let Metro know where to resolve packages and in what order

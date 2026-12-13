@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { lineKey, unitPrice, optionText } from '../utils/productOptions';
+import OfferSummary from '../components/OfferSummary';
+import { lineKey, quoteCart, optionText } from '../utils/productOptions';
 import ProductDetailsModal from '../components/ProductDetailsModal';
 import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../store/useStore';
@@ -22,12 +23,10 @@ export default function GlobalCart() {
         if (!acc[storeId]) {
             acc[storeId] = {
                 store: item.store,
-                items: [],
-                total: 0
+                items: []
             };
         }
         acc[storeId].items.push(item);
-        acc[storeId].total += unitPrice(item) * item.quantity;
         return acc;
     }, {});
 
@@ -65,6 +64,7 @@ export default function GlobalCart() {
                 <div className="space-y-8">
                     {Object.values(groupedCart).map((group) => {
                         const store = group.store;
+                        const quote = quoteCart(group.items, store);
                         const hasStore = !!store;
                         const count = group.items.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -98,9 +98,9 @@ export default function GlobalCart() {
                                             <div className="min-w-0 break-words">
                                                 <p className="font-semibold text-ui-text">{item.quantity} × {item.product.name}</p>
                                                 {optionText(item) && <p className="mt-1 text-sm text-ui-muted">{optionText(item)}</p>}
-                                                {item.quantity > 1 && <p className="mt-1 text-sm text-ui-muted">{formatPrice(unitPrice(item))} each</p>}
+                                                {item.quantity > 1 && <p className="mt-1 text-sm text-ui-muted">{formatPrice(quote.unitPrice(item))} each</p>}
                                             </div>
-                                            <span className="font-bold text-ui-text tabular-nums">{formatPrice(unitPrice(item) * item.quantity)}</span>
+                                            <span className="font-bold text-ui-text tabular-nums">{formatPrice(quote.unitPrice(item) * item.quantity)}</span>
                                             <div className="col-span-2 flex items-center justify-between">
                                                 <button className="min-h-11 text-sm font-semibold text-ui-text underline underline-offset-4" onClick={() => setEditing(item)}>Edit item</button>
                                                 <button
@@ -114,10 +114,11 @@ export default function GlobalCart() {
                                     ))}
                                 </div>
 
+                                <OfferSummary quote={quote} formatPrice={formatPrice} />
                                 <div className="flex flex-col sm:flex-row items-center justify-between pt-4 gap-4">
                                     <div className="flex items-center gap-2">
                                         <span className="text-ui-muted">Subtotal</span>
-                                        <span className="text-xl font-bold text-ui-text">{formatPrice(group.total)}</span>
+                                        <span className="text-xl font-bold text-ui-text">{formatPrice(quote.total)}</span>
                                     </div>
                                     <button
                                         onClick={() => handleCheckoutStore(store)}

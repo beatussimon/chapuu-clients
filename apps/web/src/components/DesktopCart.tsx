@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ChevronDown, Minus, Plus, ShoppingCart } from 'lucide-react';
 import { useAppStore } from '../store/useStore';
 import type { CartItem } from '../types';
-import { lineKey, optionText, unitPrice } from '../utils/productOptions';
+import { lineKey, optionText, quoteStores } from '../utils/productOptions';
 import { useCurrency } from '../utils/useCurrency';
 import CatalogImage from './CatalogImage';
 
@@ -14,7 +14,8 @@ export default function DesktopCart({ items }: { items: CartItem[] }) {
     const root = useRef<HTMLDivElement>(null);
     const toggle = useRef<HTMLButtonElement>(null);
     const count = items.reduce((sum, line) => sum + line.quantity, 0);
-    const total = formatPrice(items.reduce((sum, line) => sum + unitPrice(line) * line.quantity, 0));
+    const quote = quoteStores(items);
+    const total = formatPrice(quote.total);
 
     useEffect(() => {
         if (!open) return;
@@ -61,7 +62,7 @@ export default function DesktopCart({ items }: { items: CartItem[] }) {
                     <div className="min-w-0 flex-1 text-sm">
                         <p className="line-clamp-2 font-semibold">{item.product.name}</p>
                         {optionText(item) && <p className="line-clamp-2 text-xs text-ui-muted">{optionText(item)}</p>}
-                        <p className="text-xs text-ui-muted">{formatPrice(unitPrice(item) * item.quantity)}</p>
+                        <p className="text-xs text-ui-muted">{formatPrice(quote.unitPrice(item) * item.quantity)}</p>
                     </div>
                     <div className="flex items-center gap-1 text-sm font-medium">
                         {[-1, 1].map(delta => <button key={delta} type="button"

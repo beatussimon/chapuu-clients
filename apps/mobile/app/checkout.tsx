@@ -12,7 +12,8 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { colors, spacing, borderRadius } from '../theme';
 import { useUser } from '../context/UserContext';
 import apiClient from '../services/api';
-import { normalizeStoreId, normalizeStoreName } from '../utils/cartNormalizer';
+import { currentCart, productIds, quoteCart, itemStoreId } from '../../web/src/utils/pricing/price';
+import { normalizeStoreName } from '../utils/cartNormalizer';
 import { triggerLightHaptic } from '../hooks/useHaptics';
 import PriceDisplay from '../components/PriceDisplay';
 import { CustomAlert } from '../components/CustomAlert';
@@ -36,7 +37,8 @@ export default function CheckoutScreen() {
     border: theme === 'legacy' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.16)',
     inputBg: theme === 'legacy' ? 'rgba(255, 255, 255, 0.05)' : '#000000',
   };
-  const [storeCart, setStoreCart] = useState(cart);
+  const savedItems = cart.filter(item => item.product && itemStoreId(item) === storeIdParam);
+  const pricing = productIds(savedItems);
   const [storeConfig, setStoreConfig] = useState<any>(null);
 
   // Form State
@@ -118,17 +120,21 @@ export default function CheckoutScreen() {
   const { handleCheckout, isSubmitting } = useCheckoutSubmit();
 
   useEffect(() => {
-    // Filter cart for the specific store using the robust normalizer
+    let live = true;
+    setStoreConfig(null);
+    setTables([]);
     if (storeIdParam) {
-      const filtered = cart.filter(item => normalizeStoreId(item.store) === storeIdParam);
-      setStoreCart(filtered);
-      // Fetch full store config to get payment methods dynamically
-      apiClient.get(`/stores/${storeIdParam}/`).then(res => setStoreConfig(res.data)).catch(console.error);
-      apiClient.get(`/stores/${storeIdParam}/tables/`).then(res => setTables(Array.isArray(res.data) ? res.data : [])).catch(console.error);
-    } else {
-      setStoreCart(cart);
+      apiClient.get('/stores/' + storeIdParam + '/', { params: { pricing } }).then(res => {
+        if (live && String(res.data.id) === storeIdParam) setStoreConfig({ ...res.data, pricing });
+      }).catch(() => {
+        if (live) CustomAlert.alert('Store unavailable', 'Reopen checkout to refresh prices before paying.');
+      });
+      apiClient.get('/stores/' + storeIdParam + '/tables/').then(res => {
+        if (live && Array.isArray(res.data)) setTables(res.data);
+      }).catch(() => {});
     }
-  }, [cart, storeIdParam]);
+    return () => { live = false; };
+  }, [storeIdParam, pricing]);
 
   useEffect(() => {
     // Auto-fetch phone number
@@ -155,9 +161,13 @@ export default function CheckoutScreen() {
   }, [isInstantPayment, orderMethod, storeConfig]);
 
   // Derived calculations
-  const subtotal = storeCart.reduce((sum, item) => sum + (parseFloat(String(item.product?.price || '0')) * item.quantity), 0);
-  const deliveryFee = orderMethod === 'DELIVERY' ? 100 : 0;
-  const total = subtotal + deliveryFee;
+  const fresh = storeConfig?.pricing === pricing && String(storeConfig.id) === storeIdParam;
+  const liveItems = fresh ? currentCart(savedItems, storeConfig) : null;
+  const verified = liveItems != null;
+  const storeCart = liveItems ?? savedItems;
+  const { subtotal, total, discount, percent, volumeSaving } = quoteCart(
+    storeCart, verified && !isInstantPayment ? storeConfig : null
+  );
 
   const getStoreName = () => {
     if (storeCart.length > 0 && storeCart[0].store) {
@@ -172,6 +182,7 @@ export default function CheckoutScreen() {
       return;
     }
 
+    if (!verified) return;
     handleCheckout({
       cart: storeCart,
       storeId: storeIdParam,
@@ -413,7 +424,9 @@ export default function CheckoutScreen() {
             )}
           </View>
 
-          <PaymentMethodSelector 
+          {!verified ? <Text style={styles.totalsLabel}>
+            {fresh ? 'An item or its options changed. Re-add it from the menu before paying.' : 'Checking store prices…'}
+          </Text> : <PaymentMethodSelector
             paymentMethods={storeConfig?.payment_methods || []}
             paymentMessage={paymentMessage}
             onPaymentMessageChange={setPaymentMessage}
@@ -424,7 +437,7 @@ export default function CheckoutScreen() {
             locked={isSubmitting}
             onReceiptChange={setReceiptUri}
             total={total}
-          />
+          />}
           
           <View style={styles.bottomPadding} />
         </KeyboardAwareScrollView>
@@ -434,21 +447,21 @@ export default function CheckoutScreen() {
             <Text style={styles.totalsLabel}>Subtotal</Text>
             <PriceDisplay amount={subtotal.toString()} style={styles.totalsValue} />
           </View>
-          {orderMethod === 'DELIVERY' && (
-            <View style={styles.totalsRow}>
-              <Text style={styles.totalsLabel}>Delivery Fee</Text>
-              <PriceDisplay amount={deliveryFee.toString()} style={styles.totalsValue} />
-            </View>
-          )}
+          {volumeSaving > 0 && <Text style={styles.totalsLabel}>Includes quantity savings of <PriceDisplay amount={volumeSaving} /></Text>}
+          {discount > 0 && <View style={styles.totalsRow}>
+            <Text style={styles.totalsLabel}>Online discount ({percent}%)</Text>
+            <PriceDisplay amount={-discount} style={styles.totalsValue} />
+          </View>}
+          {orderMethod === 'DELIVERY' && <Text style={styles.totalsLabel}>Delivery agreed separately with the store</Text>}
           <View style={[styles.totalsRow, styles.grandTotalRow]}>
-            <Text style={styles.grandTotalLabel}>Total</Text>
-            <PriceDisplay amount={total.toString()} style={styles.grandTotalValue} />
+            <Text style={styles.grandTotalLabel}>Items total</Text>
+            {verified ? <PriceDisplay amount={total.toString()} style={styles.grandTotalValue} /> : <Text style={styles.grandTotalValue}>…</Text>}
           </View>
 
           <ScalePressable 
-            style={[styles.submitButton, isSubmitting && styles.submitButtonDisabled]}
+            style={[styles.submitButton, (isSubmitting || !verified) && styles.submitButtonDisabled]}
             onPress={onSubmit}
-            disabled={isSubmitting}
+            disabled={isSubmitting || !verified}
           >
             {isSubmitting ? (
               <ActivityIndicator color="#020617" />
