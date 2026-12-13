@@ -613,7 +613,7 @@ export default function CustomerDashboard() {
                                     </h3>
 
                                     {p.requires_inventory && p.stock_quantity !== null && (
-                                        <span className="text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full w-fit mt-1.5">
+                                        <span className="text-xs font-bold text-amber-700 dark:text-amber-300">
                                             {p.stock_quantity} left in stock
                                         </span>
                                     )}
