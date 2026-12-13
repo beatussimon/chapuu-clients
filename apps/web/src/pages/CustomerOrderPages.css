@@ -135,54 +135,72 @@
 }
 
 .customer-order-steps {
+    --step-marker: 2rem;
+    --step-clearance: .375rem;
+    --step-gap: .875rem;
     display: grid;
-    grid-template-columns: 1fr;
-    gap: .625rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--step-gap);
 }
 
-.customer-order-steps li { position: relative; }
-.customer-order-steps li[data-connected="true"]::after {
+.customer-order-steps li {
+    position: relative;
+    gap: .75rem;
+}
+
+.customer-order-steps li:not(:last-child)::after {
     content: '';
     position: absolute;
-    left: calc(.875rem - 1px);
-    top: calc(50% + .875rem);
-    height: calc(100% + .625rem - 1.75rem);
+    left: calc(var(--step-marker) / 2 - 1px);
+    top: calc(var(--step-marker) + var(--step-clearance));
+    bottom: calc(var(--step-clearance) - var(--step-gap));
     width: 2px;
+    border-radius: 999px;
+    background: var(--ui-border);
+}
+
+.customer-order-steps li[data-completed="true"]::after {
     background: var(--ui-success-text);
 }
 
 .customer-order-steps .customer-order-icon {
+    width: var(--step-marker);
+    height: var(--step-marker);
     border-radius: 50%;
-    width: 1.75rem;
-    height: 1.75rem;
 }
 
 .customer-order-steps .customer-order-icon:not(.customer-order-current-step, .customer-order-done) {
-    background: none;
+    border: 1px solid var(--ui-border);
+    background: var(--ui-panel);
     color: inherit;
 }
+
+.customer-order-step-label { padding-top: .375rem; }
 
 @media (min-width: 46rem) {
     .customer-order-steps {
         grid-template-columns: none;
         grid-auto-flow: column;
-        gap: .5rem;
         grid-auto-columns: minmax(0, 1fr);
-    }
-
-    .customer-order-steps li[data-connected="true"]::after {
-        left: calc(50% + .875rem);
-        top: calc(.875rem - 1px);
-        width: calc(100% + .5rem - 1.75rem);
-        height: 2px;
     }
 
     .customer-order-steps li {
         flex-direction: column;
+        align-items: center;
+        gap: .625rem;
         text-align: center;
         line-height: 1.3;
-        gap: .5rem;
     }
+
+    .customer-order-steps li:not(:last-child)::after {
+        top: calc(var(--step-marker) / 2 - 1px);
+        bottom: auto;
+        left: calc(50% + var(--step-marker) / 2 + var(--step-clearance));
+        width: calc(100% + var(--step-gap) - var(--step-marker) - 2 * var(--step-clearance));
+        height: 2px;
+    }
+
+    .customer-order-step-label { padding-top: 0; }
 }
 
 @media (max-width: 39.99rem) {
@@ -199,6 +217,7 @@
 .customer-order-current-step {
     background: #047857;
     color: white;
+    box-shadow: 0 0 0 3px var(--ui-success-bg);
 }
 
 .customer-order-item {

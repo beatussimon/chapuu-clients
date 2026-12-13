@@ -284,12 +284,12 @@ export default function OrderTracker({ historyView = false }) {
                         const done = index < currentStep || (current && isComplete);
                         const StepIcon = done ? Check : Icon;
                         return (
-                            <li key={title} data-connected={!isComplete && index < currentStep} aria-current={current ? 'step' : undefined}
-                                className={'flex min-w-0 items-center gap-2.5 text-sm ' + (current ? 'font-semibold text-ui-text' : 'text-ui-muted')}>
-                                <span aria-hidden="true" className={'customer-order-icon size-9 ' + (done ? 'customer-order-done' : current ? 'customer-order-current-step' : '')}>
+                            <li key={title} data-completed={index < currentStep} aria-current={current ? 'step' : undefined}
+                                className={'flex min-w-0 items-start text-sm ' + (current ? 'font-semibold text-ui-text' : 'text-ui-muted')}>
+                                <span aria-hidden="true" className={'customer-order-icon ' + (done ? 'customer-order-done' : current ? 'customer-order-current-step' : '')}>
                                     <StepIcon size={16} strokeWidth={done ? 3 : 2} />
                                 </span>
-                                <span>{title}<span className="sr-only">{done ? ', complete' : current ? ', in progress' : ', upcoming'}</span></span>
+                                <span className="customer-order-step-label">{title}<span className="sr-only">{done ? ', complete' : current ? ', in progress' : ', upcoming'}</span></span>
                             </li>
                         );
                     })}
