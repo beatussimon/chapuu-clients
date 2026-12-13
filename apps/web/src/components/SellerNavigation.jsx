@@ -149,14 +149,16 @@ export default function SellerNavigation({
 
             <div className="min-w-0">
                 <header className={business?.locationsActive ? undefined : 'mb-4 flex flex-wrap items-center justify-between gap-3 lg:mb-6 lg:gap-4'}>
-                    <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex min-w-0 items-center gap-2 sm:gap-3">
                         {items.length > 1 && <button
                             type="button"
                             aria-haspopup="dialog"
                             aria-controls="seller-mobile-sections"
                             aria-expanded={drawerOpen}
                             aria-label="Open Seller navigation"
-                            className="seller-floating-menu lg:hidden"
+                            className={activeView === 'TEAM'
+                                ? 'seller-nav-focus relative grid size-11 shrink-0 place-items-center rounded-full bg-ui-inset lg:hidden'
+                                : 'seller-floating-menu lg:hidden'}
                             onClick={openDrawer}
                             ref={triggerRef}
                         >
@@ -176,9 +178,9 @@ export default function SellerNavigation({
                     </div>
                     {!business?.locationsActive && <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                         {canLaunchPos && (
-                            <a href="/seller/pos" className="seller-nav-focus inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--ui-primary)] px-3 text-sm font-semibold text-[var(--ui-on-primary)] hover:opacity-85 sm:px-4">
+                            <a href="/seller/pos" aria-label="Launch POS" className="seller-nav-focus inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--ui-primary)] px-3 text-sm font-semibold text-[var(--ui-on-primary)] hover:opacity-85 sm:px-4">
                                 <ListOrdered size={17} aria-hidden="true" />
-                                Launch POS
+                                {activeView === 'TEAM' ? <span><span className="max-[26rem]:hidden">Launch </span>POS</span> : 'Launch POS'}
                             </a>
                         )}
                         <button

@@ -1917,7 +1917,7 @@ export default function SellerDashboard({ businessInHeader = false }) {
 
             {/* Other views omitted for brevity, adding back QR and NOTICES */}
             {activeView === 'TEAM' && (userRole === 'SELLER' || userRole === 'ADMIN' || userRole === 'SUPERUSER') && (
-                <section aria-label="Staff" className="@container">
+                <section aria-label="Staff" className="team-roster @container">
                     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                         <p className="text-sm text-ui-muted">{staffState === 'ready' ? staffList.filter(person => person.is_active).length + ' active · ' + staffList.length + ' total' : staffState === 'loading' ? 'Loading team…' : 'Could not load staff'}</p>
                         {staffState === 'error' && <button onClick={fetchStaff}>Retry</button>}
@@ -1927,24 +1927,30 @@ export default function SellerDashboard({ businessInHeader = false }) {
                     </div>
                     <div className="grid grid-cols-1 gap-x-5 gap-y-3 @[30rem]:grid-cols-2 @[48rem]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
                         {staffList.map(staff => (
-                            <article key={staff.id} className="col-span-full grid grid-cols-subgrid items-center gap-y-3 rounded-2xl bg-ui-panel p-4 text-sm">
-                                <div className="flex min-w-0 items-center gap-3">
+                            <article key={staff.id} className="team-member col-span-full grid grid-cols-subgrid items-center gap-y-3 rounded-2xl bg-ui-panel p-4 text-sm">
+                                <div className="team-identity flex min-w-0 items-center gap-3">
                                     <span className="grid size-11 shrink-0 place-items-center rounded-full bg-ui-inset font-semibold" aria-hidden="true">
                                         {(staff.first_name?.[0] || staff.username?.[0])?.toUpperCase()}{staff.last_name?.[0]?.toUpperCase()}
                                     </span>
                                     <div className="min-w-0 wrap-anywhere">
                                         <h3 className="font-semibold">{[staff.first_name,staff.last_name].filter(Boolean).join(' ') || staff.username}</h3>
-                                        <p className="text-ui-muted">@{staff.username}{staff.store_name && <> · <StoreName business={staff.store_is_business}>{staff.store_name}</StoreName></>}</p>
+                                        <p className="text-ui-muted">@{staff.username}{staff.store_name && (
+                                            <span className={userRole === 'SELLER' && staff.store_name === storeDetails?.name ? 'max-lg:sr-only' : undefined}>
+                                                {' · '}<StoreName business={staff.store_is_business}>{staff.store_name}</StoreName>
+                                            </span>
+                                        )}</p>
                                     </div>
                                 </div>
-                                <div className="grid min-w-0 grid-cols-[5.25rem_minmax(0,5rem)] items-center gap-x-10 gap-y-1">
+                                <div className="team-details grid min-w-0 grid-cols-[5.25rem_minmax(0,5rem)] items-center gap-x-10 gap-y-1">
                                     <span>{{CHEF:'Chef',ACCOUNTANT:'Accountant',DELIVERY:'Delivery'}[staff.role] || staff.role}</span>
-                                    <span className={'justify-self-center ' + (staff.is_active ? 'text-ui-success-text' : 'text-ui-error-text')}>{staff.is_active ? 'Active' : 'Inactive'}</span>
+                                    <span className={'team-status justify-self-center ' + (staff.is_active ? 'text-ui-success-text max-lg:bg-ui-success-bg' : 'text-ui-error-text max-lg:bg-ui-error-bg')}>
+                                        {staff.is_active ? 'Active' : 'Inactive'}
+                                    </span>
                                     {staff.phone_number && <a href={'tel:' + staff.phone_number} className="col-span-full flex min-w-0 items-center gap-1.5 text-ui-muted"><Phone size={14}/>{staff.phone_number}</a>}
                                 </div>
-                                <div className="flex flex-wrap items-center gap-2">
+                                <div className="team-actions flex flex-wrap items-center gap-2">
                                     <button onClick={() => setTeamAction({ staff, action: 'reset_password' })} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-ui-inset px-3 font-medium">
-                                        <Key size={15} /> Reset password
+                                        <Key size={15} aria-hidden="true" className="max-[23rem]:hidden" /> Reset password
                                     </button>
                                     <button onClick={() => setTeamAction({ staff, action: staff.is_active ? 'deactivate' : 'reactivate' })}
                                         className={'min-h-11 rounded-full px-2 font-medium ' + (staff.is_active ? 'text-ui-error-text' : 'text-ui-success-text')}>
