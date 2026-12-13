@@ -37,7 +37,12 @@ function useData(url, version, preview, remember, account) {
     }, [key, url, account, remember]);
     if (result?.key === key) return result;
     // Refresh in place only for the same resource and reporting window.
-    return { pending: true, data: result?.url === url ? result.data : undefined };
+    return {
+        pending: true,
+        previousLocations: result?.data?.locations ?? result?.data?.stores,
+        previousBrand: result?.data?.brand,
+        data: result?.url === url ? result.data : undefined,
+    };
 }
 
 function Metrics({ values, formatPrice, summary = false }) {
@@ -104,6 +109,7 @@ function Team({ location, owner, version, busy, save, ask }) {
 export default function BusinessDashboard({ embedded = false, preview, remember }) {
     const user = useAppStore(state => state.currentUser);
     const { formatPrice } = useCurrency('base');
+    const [location, setLocation] = useState('');
     const [period, setPeriod] = useState('last30');
     const [custom, setCustom] = useState(null);
     const { from, to } = period === 'custom' ? custom : dateRange(period);
@@ -113,7 +119,11 @@ export default function BusinessDashboard({ embedded = false, preview, remember 
     const [creating, setCreating] = useState(false);
     const [branchName, setBranchName] = useState('');
     const [busy, setBusy] = useState(false);
-    const { data, error, pending } = useData('/business/?from=' + from + '&to=' + to, version, preview, remember, user?.id);
+    const query = new URLSearchParams({ from, to });
+    if (location) query.set('location', location);
+    const { data, error, pending, previousLocations, previousBrand } = useData('/business/?' + query, version, preview, remember, user?.id);
+    const locations = data?.locations ?? data?.stores ?? previousLocations ?? [];
+    const selected = locations.find(store => store.public_id === location);
     const refresh = () => setVersion(value => value + 1);
 
     const save = async (id, payload) => {
@@ -121,7 +131,7 @@ export default function BusinessDashboard({ embedded = false, preview, remember 
         setBusy(true);
         try {
             await apiClient.post(id ? '/business/' + id + '/' : '/business/', payload);
-            if (!id) { setCreating(false); setBranchName(''); }
+            if (!id) { setCreating(false); setBranchName(''); setLocation(''); }
             toast.success(id ? 'Location updated' : 'Location added. It will stay closed until you open it.');
             refresh();
         } catch (error) {
@@ -152,7 +162,7 @@ export default function BusinessDashboard({ embedded = false, preview, remember 
             <ArrowLeft size={16} /> Workspace
         </Link>}
         <div className="flex flex-wrap items-center gap-2">
-            <h1 className="mr-auto text-2xl font-semibold tracking-tight sm:text-3xl">{user?.role === 'SELLER' ? 'All locations' : 'My branch'}</h1>
+            <h1 className="mr-auto text-2xl font-semibold tracking-tight sm:text-3xl">{location ? 'Location report' : user?.role === 'SELLER' ? 'All locations' : 'My branch'}</h1>
             {data?.owner && <button className={primary} aria-expanded={creating} onClick={() => setCreating(!creating)}>
                 {!creating && <Plus size={17} />}{creating ? 'Cancel' : 'Add location'}
             </button>}
@@ -180,12 +190,15 @@ export default function BusinessDashboard({ embedded = false, preview, remember 
             <p className="my-4 text-sm text-ui-muted">Each location has its own menu, payment details and team. Set these up before opening.</p>
             <button className={primary} disabled={busy || pending}>Create closed location</button>
         </form>}
-        <PeriodFilter period={period} from={from} to={to} onChange={(preset, range) => {
-            setPeriod(preset);
-            if (range) setCustom(range);
-        }} />
-        {data?.owner && data.kpi && data.stores.length > 0 && <p className="text-sm text-ui-muted">
-            {data.stores.length} {data.stores.length === 1 ? 'location' : 'locations'} · {data.totals.staff} active staff
+        <PeriodFilter period={period} from={from} to={to}
+            locations={user?.role === 'SELLER' && user.is_business ? locations : null}
+            brand={data?.brand ?? previousBrand} location={location} onLocationChange={id => { setExpanded(null); setLocation(id); }}
+            onChange={(preset, range) => {
+                setPeriod(preset);
+                if (range) setCustom(range);
+            }} />
+        {data?.owner && data.kpi && data.stores.length > 0 && <p className="wrap-anywhere text-sm text-ui-muted">
+            {selected ? selected.name : data.stores.length + (data.stores.length === 1 ? ' location' : ' locations')} · {data.totals.staff} active staff
         </p>}
         <LocationReport data={data}>
             {data?.owner && data.kpi ? <AnalyticsOverview kpi={data.kpi}

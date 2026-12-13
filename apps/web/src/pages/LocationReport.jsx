@@ -4,7 +4,7 @@ import { CalendarDays } from 'lucide-react';
 import './SellerTools.css';
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { dateRange, periods, reportZone } from '../utils/locationDates';
-import { branchColor, branchCurves } from '../utils/branchCurves';
+import { branchColor, branchCurves, branchName } from '../utils/branchCurves';
 import { compactAxis } from '../utils/compactAxis';
 import { useCurrency } from '../utils/useCurrency';
 
@@ -12,7 +12,7 @@ const panel = 'min-w-0 rounded-3xl border border-ui-border bg-ui-panel p-4 sm:p-
 const rangeLabel = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: reportZone });
 const field = 'min-h-11 w-full min-w-0 rounded-xl border border-ui-border bg-ui-inset px-2 text-sm';
 
-export function PeriodFilter({ period, from, to, onChange }) {
+export function PeriodFilter({ period, from, to, onChange, locations, brand, location, onLocationChange }) {
     const [draft, setDraft] = useState(null);
     const today = dateRange('today').to;
     const reduced = useReducedMotion();
@@ -23,16 +23,31 @@ export function PeriodFilter({ period, from, to, onChange }) {
             <CalendarDays size={16} />
             {rangeLabel.formatRange(new Date(from), new Date(to))} (EAT)
         </button>
-        <Motion.select layout={reduced ? false : 'position'} layoutDependency={!!draft}
-            transition={{ layout: { duration: 0.24, ease: 'easeOut' } }}
-            aria-label="Reporting period" value={draft ? 'custom' : period}
-            className="min-h-11 w-full rounded-full bg-ui-inset text-sm font-semibold sm:w-auto"
-            onChange={({ target }) => {
-                if (target.value === 'custom') setDraft({ from, to });
-                else { setDraft(null); onChange(target.value); }
-            }}>
-            {Object.entries(periods).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </Motion.select>
+        <div className={locations ? 'grid w-full min-w-0 grid-cols-2 gap-2 @[42rem]:w-auto @[42rem]:grid-cols-[minmax(11rem,16rem)_10rem]' : 'w-full sm:w-auto'}>
+            {locations && <select aria-label="Reporting location" value={location}
+                className="min-h-11 w-full min-w-0 rounded-full bg-ui-inset text-sm font-semibold"
+                onChange={event => onLocationChange(event.target.value)}>
+                <option value="">All locations</option>
+                {location && !locations.some(store => store.public_id === location) &&
+                    <option value={location} disabled>Unavailable</option>}
+                {locations.map(store => {
+                    const name = branchName(store.name, brand);
+                    return <option key={store.public_id} value={store.public_id}>
+                        {name}{store.location && store.location !== name ? ' · ' + store.location : ''}
+                    </option>;
+                })}
+            </select>}
+            <Motion.select layout={reduced ? false : 'position'} layoutDependency={!!draft}
+                transition={{ layout: { duration: 0.24, ease: 'easeOut' } }}
+                aria-label="Reporting period" value={draft ? 'custom' : period}
+                className="min-h-11 min-w-0 w-full rounded-full bg-ui-inset text-sm font-semibold"
+                onChange={({ target }) => {
+                    if (target.value === 'custom') setDraft({ from, to });
+                    else { setDraft(null); onChange(target.value); }
+                }}>
+                {Object.entries(periods).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </Motion.select>
+        </div>
         {draft && <form className="grid w-full grid-cols-2 items-end gap-3 sm:flex sm:justify-end @[52rem]:w-auto @[52rem]:motion-safe:transition-opacity @[52rem]:motion-safe:delay-100 @[52rem]:motion-safe:starting:opacity-0"
             onSubmit={event => {
                 event.preventDefault();

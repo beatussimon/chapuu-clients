@@ -107,7 +107,7 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({ themeControl, 
         onClick={() => setIsOpen(open => !open)}
         className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-full px-2 py-1.5 text-ui-text hover:bg-ui-inset aria-expanded:bg-ui-inset"
       >
-        <span className={`${businessOwner ? 'hidden lg:grid' : 'grid'} size-7 shrink-0 place-items-center rounded-full bg-ui-primary text-sm font-bold text-ui-on-primary`}>
+        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-ui-primary text-sm font-bold text-ui-on-primary">
           {avatar}
         </span>
         <span className="min-w-0 max-w-[42vw] truncate text-sm font-semibold lg:max-w-[clamp(7rem,14vw,16rem)]" title={storeName || displayName}>
@@ -117,9 +117,7 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({ themeControl, 
       </button>
 
       {isOpen && (
-        <div id={panelId} className={`z-50 w-80 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-2xl bg-ui-panel p-2 text-ui-text shadow-xl ${businessOwner
-          ? 'fixed right-4 top-[var(--app-top-nav-height,4rem)] max-h-[calc(100dvh-var(--app-top-nav-height,4rem)-var(--app-bottom-nav-height,4rem)-1rem)] lg:absolute lg:right-0 lg:top-full lg:mt-2 lg:max-h-[calc(100dvh-5.5rem)]'
-          : 'absolute right-0 top-full mt-2 max-h-[calc(100dvh-5.5rem)]'}`}>
+        <div id={panelId} className="absolute right-0 top-full z-50 mt-2 max-h-[calc(100dvh-5.5rem)] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-2xl bg-ui-panel p-2 text-ui-text shadow-xl">
           <div className="flex items-center gap-1">
             <Link to="/profile" aria-label={`View profile for ${displayName}`} onClick={() => setIsOpen(false)}
               className="flex min-w-0 flex-1 items-center gap-3 rounded-full p-2 hover:bg-ui-inset">

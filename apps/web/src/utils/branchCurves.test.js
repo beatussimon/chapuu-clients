@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { branchCurves } from './branchCurves.js';
+import { branchCurves, branchName } from './branchCurves.js';
 
 const report = {
     main_id: 1, brand: 'Chapuu',
@@ -33,4 +33,10 @@ test('a hidden branch does not contribute to the visible peak or change the othe
 test('single locations and older reports keep their original combined trend', () => {
     assert.equal(branchCurves({ ...report, stores: report.stores.slice(0, 1) }, 'orders', []), null);
     assert.equal(branchCurves({ ...report, stores: [{}, {}] }, 'orders', []), null);
+});
+
+test('location select shows the branch first without shortening unrelated stores', () => {
+    assert.equal(branchName('Chapuu Daily Supermarket - Masaki branch', 'Chapuu Daily Supermarket'), 'Masaki');
+    assert.equal(branchName('Other - North branch', 'Chapuu'), 'Other - North branch');
+    assert.equal(branchName('Chapuu', 'Chapuu'), 'Chapuu');
 });

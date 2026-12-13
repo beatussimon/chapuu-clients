@@ -35,6 +35,7 @@ import TermsAndConditions from './pages/TermsAndConditions';
 import ReservationForm from './pages/ReservationForm';
 
 // Lazy imports for heavy role-specific pages (loaded on demand)
+const BusinessAgreement = lazy(() => import('./components/BusinessAgreement'));
 const BusinessDashboard = lazy(() => import('./pages/BusinessDashboard'));
 const SellerDashboard = lazy(() => import('./pages/SellerDashboard'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
@@ -53,7 +54,7 @@ const StoreBrandingPrint = lazy(() => import('./pages/admin/StoreBrandingPrint')
 const PrintReceipt = lazy(() => import('./pages/seller/PrintReceipt'));
 const StaffPortal = lazy(() => import('./pages/StaffPortal'));
 
-import { ArrowLeft, SlidersHorizontal, Heart, CircleHelp, FileText, Utensils, LogOut, ShoppingBag, TerminalSquare, Package, Shield, X, Navigation, BarChart3, ShoppingCart, LayoutGrid, User, ChevronDown, ClipboardList, Search, Sun, Moon } from 'lucide-react';
+import { ArrowLeft, SlidersHorizontal, Heart, CircleHelp, FileSignature, MapPin, FileText, Utensils, LogOut, ShoppingBag, TerminalSquare, Package, Shield, X, Navigation, BarChart3, ShoppingCart, LayoutGrid, User, ChevronDown, ClipboardList, Search, Sun, Moon } from 'lucide-react';
 import { Toaster } from 'react-hot-toast';
 import apiClient, { setStoreResetFn } from './api/client';
 import { LocationModal } from './components/LocationModal';
@@ -106,7 +107,7 @@ const getBottomNavPaths = (role) => {
 };
 
 const getDrawerLinks = (role, storeId) => workspaceLinks(role, storeId)
-  .filter(link => !getBottomNavPaths(role).includes(link.path))
+  .filter(link => role === 'SELLER' || !getBottomNavPaths(role).includes(link.path))
   .map(link => ({ path:link.path, label:link.label, icon: <link.Icon size={20} /> }));
 
 function ThemeToggle({ appearance, choosePreference }) {
@@ -161,7 +162,7 @@ function StoreBack() {
 
 function TopNavigation({ storeId, storeName, storeBusiness, setBellHost, themeSettings, onChooseLocation, setSearchHost }) {
   const { location: geoLoc, radius: geoRadius, hasLocation } = useGeoLocation();
-  const { cart = [], token, userRole, currentUser } = useAppStore();
+  const { cart = [], token, userRole } = useAppStore();
   const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
   const initialQuery = new URLSearchParams(location.search).get('q') || '';
@@ -196,14 +197,14 @@ function TopNavigation({ storeId, storeName, storeBusiness, setBellHost, themeSe
   if (!showNavigation) return null;
 
   if (userRole === 'SELLER') return (
-    <nav ref={navRef} aria-label="Header" className="app-navigation sticky top-0 z-50 flex items-center justify-between gap-3 bg-ui-canvas has-[[aria-expanded=true]]:z-[60] px-4 py-2 text-ui-text sm:px-8">
+    <nav ref={navRef} aria-label="Header" className="app-navigation sticky top-0 z-50 flex items-center justify-between gap-3 bg-ui-canvas px-4 py-2 text-ui-text sm:px-8">
       <Link to="/seller" className="inline-flex min-h-11 items-center gap-2 font-black tracking-wider"><SeasonalMark alt="" /><SeasonalWordmark /></Link>
       <div className="flex min-w-0 items-center gap-4">
         <div ref={setBellHost} className="hidden lg:flex" />
-        <div className={currentUser?.is_business ? 'min-w-0' : 'hidden lg:block'}>
+        <div className="hidden lg:block">
           <ProfileDropdown storeId={storeId} storeName={storeName} storeBusiness={storeBusiness} themeControl={<ThemeToggle {...themeSettings} />} />
         </div>
-        {!currentUser?.is_business && <span className="max-w-[42vw] truncate text-sm font-semibold lg:hidden"><StoreName truncate business={storeBusiness}>{storeName}</StoreName></span>}
+        <span className="max-w-[50vw] truncate text-sm font-semibold lg:hidden"><StoreName truncate business={storeBusiness}>{storeName}</StoreName></span>
       </div>
     </nav>
   );
@@ -439,7 +440,7 @@ function BottomNav({ liveOrder, moreMenuOpen, onToggleMore, moreTrigger }) {
   );
 }
 
-function BottomDrawer({ onClose, storeId, themeSettings }) {
+function BottomDrawer({ onClose, onAgreement, storeId, themeSettings }) {
   const { userRole, token, cart, clearAuth, currentUser } = useAppStore();
   const cartCount = (cart || []).reduce((sum, item) => sum + (item.quantity || 1), 0);
   const navigate = useNavigate();
@@ -449,12 +450,20 @@ function BottomDrawer({ onClose, storeId, themeSettings }) {
   const displayName = [currentUser?.first_name, currentUser?.last_name].filter(Boolean).join(' ') || currentUser?.username || 'Your account';
   const picture = resolveMediaUrl(currentUser?.profile_picture);
   const [failedPicture, setFailedPicture] = useState('');
-  const accountLinks = userRole === 'SELLER' ? [] : [
+  const accountLinks = userRole === 'SELLER' ? [
+    { path: '/profile', label: 'Profile & settings', icon: <User size={20} /> },
+  ] : [
     ...(token && userRole !== 'CUSTOMER' ? [{path:'/orders', label:'Orders & tracking', icon:<ShoppingBag size={20}/>}] : []),
     ...(token ? [{ path: '/favorites', label: 'Favorites', icon: <Heart size={20} /> }] : []),
     ...(userRole === 'CUSTOMER' ? [] : [{ path: '/cart', label: 'Cart', icon: <ShoppingCart size={20} />, count: cartCount }]),
   ];
   const groups = [
+    ...(userRole === 'SELLER' && currentUser?.is_business ? [{
+      heading: 'Business', links: [
+        { path: '/seller/locations', label: 'All locations', icon: <MapPin size={20} /> },
+        { label: 'Business agreement', icon: <FileSignature size={20} />, dialog: onAgreement },
+      ],
+    }] : []),
     { heading: 'Workspace', links: getDrawerLinks(userRole, storeId) },
     ...(userRole && !['CUSTOMER', 'SELLER'].includes(userRole) ? [
       { heading: 'Discover', links: [{ path: '/search', label: 'Search meals and places', icon: <Search size={20} /> }] },
@@ -545,6 +554,11 @@ function BottomDrawer({ onClose, storeId, themeSettings }) {
                 <span className="shrink-0 text-ui-muted" aria-hidden="true">{link.icon}</span>
                 <span className="min-w-0">{link.label}</span>
               </>;
+              if (link.dialog) return (
+                <button type="button" key={link.label} onClick={link.dialog} className={row} aria-haspopup="dialog">
+                  {label}
+                </button>
+              );
               if (link.action) return (
                 <button type="button" key={link.label} onClick={link.action} className={row}
                   role="switch" aria-checked={themeSettings.appearance === 'dark'}>
@@ -583,6 +597,7 @@ function AppLayout() {
   const workspaceKey = userRole + ':' + (assignedStore ?? 'none');
   useBillingLive(token, workspaceKey);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [mobileAgreement, setMobileAgreement] = useState(false);
   const [searchHost, setSearchHost] = useState(null);
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
   const [bellHost, setBellHost] = useState(null);
@@ -913,9 +928,18 @@ function AppLayout() {
       {!hideNavigation && moreMenuOpen && (
         <BottomDrawer
           onClose={closeMore}
+          onAgreement={() => { setMoreMenuOpen(false); setMobileAgreement(true); }}
           storeId={storeId && (ownedStore.public_id || storeId)}
           themeSettings={themeSettings}
         />
+      )}
+      {merchant && businessOwner && mobileAgreement && (
+        <Suspense fallback={<span role="status" className="sr-only">Loading agreement…</span>}>
+          <BusinessAgreement refresh={refreshUserRole} close={() => {
+            setMobileAgreement(false);
+            requestAnimationFrame(() => moreTrigger.current?.focus());
+          }} />
+        </Suspense>
       )}
       {(!hideNavigation || location.pathname === '/search') && (
         <LocationModal
