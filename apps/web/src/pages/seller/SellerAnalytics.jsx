@@ -61,15 +61,15 @@ export default function SellerAnalytics() {
     useEffect(() => {
         apiClient.get('/stores/my_store/')
             .then(res => setStoreDetails(res.data))
-            .catch(err => console.error('Could not fetch store details for analytics', err));
+            .catch(() => setStoreDetails(false));
     }, []);
 
     useEffect(() => {
-        if (invalid) return;
+        if (invalid || !storeDetails?.id) return;
         const controller = new AbortController();
         const timer = setTimeout(async () => {
             try {
-                const response = await apiClient.get('/analytics/seller/?from=' + from + '&to=' + to, { signal: controller.signal });
+                const response = await apiClient.get('/analytics/seller/?from=' + from + '&to=' + to, { signal: controller.signal, params: { store: storeDetails.id } });
                 if (!controller.signal.aborted) setData(response.data);
             } catch {
                 if (!controller.signal.aborted) {
@@ -84,7 +84,7 @@ export default function SellerAnalytics() {
             clearTimeout(timer);
             controller.abort();
         };
-    }, [activePreset, from, to, invalid, requestKey]);
+    }, [activePreset, from, to, invalid, requestKey, storeDetails?.id]);
 
     const handleExportCSV = () => {
         if (!data || !data.date_range) return;
@@ -143,7 +143,9 @@ export default function SellerAnalytics() {
                 </div>
             </header>
 
-            {invalid ? (
+            {storeDetails === false ? (
+                <p role="alert" className="text-ui-error-text text-sm">Could not load this location. <a className="underline" href="/seller">Return to workspace</a></p>
+            ) : invalid ? (
                 <p role="alert" className="text-ui-error-text text-sm">{!from || !to ? 'Choose both dates.' : 'End date must be on or after the start date.'}</p>
             ) : loading ? (
                 <div className="grid seller-tool-kpis grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2 md:gap-3">

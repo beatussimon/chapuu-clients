@@ -1,0 +1,198 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, ArrowUpRight, MapPin, Plus, RefreshCw, Users } from 'lucide-react';
+import toast from 'react-hot-toast';
+import apiClient from '../api/client';
+import SellerBadge from '../components/SellerBadge';
+import { useAppStore } from '../store/useStore';
+import { locationKey } from '../utils/branchSelection';
+import { useCurrency } from '../utils/useCurrency';
+
+const panel = 'rounded-3xl border border-ui-border bg-ui-panel p-5';
+const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-ui-inset px-4 text-sm font-bold transition hover:opacity-80 disabled:opacity-50';
+const primary = button + ' !bg-ui-text !text-ui-canvas';
+const field = 'min-h-11 min-w-0 rounded-xl border border-ui-border bg-ui-inset px-3 text-base';
+
+function useData(url, version) {
+    const key = url + '#' + version;
+    const [result, setResult] = useState(null);
+    useEffect(() => {
+        const controller = new AbortController();
+        apiClient.get(url, { signal: controller.signal }).then(({ data }) => {
+            if (!controller.signal.aborted) setResult({ key, data });
+        }).catch(error => {
+            if (!controller.signal.aborted) setResult({ key, error: error.response?.data?.detail || 'Could not load this location. Please refresh.' });
+        });
+        return () => controller.abort();
+    }, [key, url]);
+    return result?.key === key ? result : {};
+}
+
+function Metrics({ values, formatPrice }) {
+    return <dl className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4">
+        {[['Completed sales', formatPrice(values.sales)], ['Orders', values.orders],
+            ['Completed', values.completed], ['Active staff', values.staff]].map(([label, value]) =>
+            <div key={label}>
+                <dt className="text-xs text-ui-muted">{label}</dt>
+                <dd className="mt-1 break-words text-lg font-bold tabular-nums">{value}</dd>
+            </div>
+        )}
+    </dl>;
+}
+
+function Team({ location, owner, version, busy, save }) {
+    const { data, error } = useData('/business/' + location.id + '/', version);
+    if (error) return <p role="alert" className="text-ui-error-text">{error}</p>;
+    if (!data) return <p role="status">Loading team…</p>;
+    return <section className="mt-5 border-t border-ui-border pt-5">
+        <h3 className="font-bold">Team at {location.name}</h3>
+        <p className="my-2 text-sm text-ui-muted">
+            Branch admins can see sales for this location, change opening status, hire staff and suspend regular team members.
+            Only the owner can appoint admins or restore access.
+        </p>
+        {!data.length && <p className="my-4 text-sm">No team members yet.</p>}
+        {data.map(member => {
+            const admin = member.branch_admin_for === location.id;
+            const change = action => {
+                const label = { grant: 'Appoint as branch admin', revoke: 'Remove branch admin access',
+                    suspend: 'Suspend access', reactivate: 'Restore staff access' }[action];
+                if (window.confirm(label + ' for @' + member.username + ' at ' + location.name + '?')) {
+                    save({ action, member: member.id });
+                }
+            };
+            return <div key={member.id} className="flex flex-wrap items-center gap-2 py-2">
+                <div className="mr-auto min-w-0">
+                    <p className="break-all font-bold">@{member.username}</p>
+                    <p className="text-xs text-ui-muted">{member.role.toLowerCase()}
+                        {admin && ' · Branch admin'}{!member.is_active && ' · Suspended'}</p>
+                </div>
+                {owner && member.is_active && <button className={button} disabled={busy}
+                    onClick={() => change(admin ? 'revoke' : 'grant')}>{admin ? 'Remove admin' : 'Make admin'}</button>}
+                {(owner || (!admin && member.is_active)) && <button className={button} disabled={busy}
+                    onClick={() => change(member.is_active ? 'suspend' : 'reactivate')}>
+                    {member.is_active ? 'Suspend' : 'Reactivate'}
+                </button>}
+            </div>;
+        })}
+        <form className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4" onSubmit={event => {
+            event.preventDefault();
+            save({ action: 'hire', ...Object.fromEntries(new FormData(event.currentTarget)) });
+        }}>
+            <input className={field} name="username" required placeholder="Username" aria-label="Username" autoComplete="off" />
+            <input className={field} name="password" required type="password" minLength={8} placeholder="Password · 8+ characters" aria-label="New password" autoComplete="new-password" />
+            <select className={field} name="role" aria-label="Team role">
+                <option value="CHEF">Chef</option>
+                <option value="ACCOUNTANT">Accountant</option>
+                <option value="DELIVERY">Delivery</option>
+            </select>
+            <button className={primary} disabled={busy}><Plus size={16} /> Add staff</button>
+        </form>
+    </section>;
+}
+
+export default function BusinessDashboard() {
+    const user = useAppStore(state => state.currentUser);
+    const { formatPrice } = useCurrency('base');
+    const [days, setDays] = useState(30);
+    const [version, setVersion] = useState(0);
+    const [expanded, setExpanded] = useState(null);
+    const [creating, setCreating] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const { data, error } = useData('/business/?days=' + days, version);
+    const refresh = () => setVersion(value => value + 1);
+
+    const save = async (id, payload) => {
+        if (busy) return;
+        setBusy(true);
+        try {
+            await apiClient.post(id ? '/business/' + id + '/' : '/business/', payload);
+            if (!id) setCreating(false);
+            toast.success(id ? 'Location updated' : 'Location added. It will stay closed until you open it.');
+            refresh();
+        } catch (error) {
+            const message = Object.values(error.response?.data || {}).flat()[0];
+            toast.error(typeof message === 'string' ? message : 'Could not save this change.');
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const manage = id => {
+        sessionStorage.setItem(locationKey(user.id), String(id));
+        // Remount all store tools and live order subscriptions under the new branch.
+        window.location.assign('/seller');
+    };
+
+    return <div className="mx-auto max-w-5xl space-y-5 px-3 py-6 pb-32 text-ui-text">
+        <div className="flex items-center justify-between gap-3">
+            <Link className="inline-flex items-center gap-2 text-sm font-bold" to={user?.role === 'DELIVERY' ? '/delivery' : '/seller'}>
+                <ArrowLeft size={16} /> Workspace
+            </Link>
+            <button className={button} onClick={refresh} disabled={busy}><RefreshCw size={15} /> Refresh</button>
+        </div>
+        {error ? <p role="alert" className={panel}>{error}</p> : !data ? <p role="status">Loading locations…</p> : <>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    {data.owner && <SellerBadge business />}
+                    <h1 className="mt-1 text-3xl font-black tracking-tight">{data.owner ? 'All locations' : 'My branch'}</h1>
+                </div>
+                {data.owner && <button className={primary} aria-expanded={creating} onClick={() => setCreating(!creating)}>
+                    {!creating && <Plus size={17} />}{creating ? 'Cancel' : 'Add location'}
+                </button>}
+            </div>
+            {data.owner && creating && <form className={panel} onSubmit={event => {
+                event.preventDefault();
+                save(null, Object.fromEntries(new FormData(event.currentTarget)));
+            }}>
+                <h2 className="mb-3 font-bold">New location</h2>
+                <div className="grid gap-3 sm:grid-cols-2">
+                    <input className={field} name="name" maxLength={255} required placeholder="Branch name" aria-label="Branch name" />
+                    <input className={field} name="location" required placeholder="Street and area" aria-label="Street and area" />
+                    <select className={field} name="store_type" aria-label="Type of business">
+                        <option value="RESTAURANT">Restaurant</option><option value="SHOP">Shop</option>
+                    </select>
+                    <input className={field} name="contact_phone" type="tel" maxLength={50} placeholder="Phone (optional)" aria-label="Contact phone" />
+                </div>
+                <p className="my-4 text-sm text-ui-muted">Each location has its own menu, payment details and team. Set these up before opening.</p>
+                <button className={primary} disabled={busy}>Create closed location</button>
+            </form>}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm text-ui-muted">Orders placed in the last {days} days · Sales exclude unfinished orders</p>
+                <div className="flex gap-1" role="group" aria-label="Reporting period">
+                    {[7, 30, 90].map(n => <button key={n} aria-pressed={days === n} className={days === n ? primary : button}
+                        disabled={busy} onClick={() => setDays(n)}>{n}d</button>)}
+                </div>
+            </div>
+            {data.owner && <section className={panel + ' !bg-ui-inset'}>
+                <h2 className="mb-4 font-bold">Combined · {data.stores.length} locations</h2>
+                <Metrics values={data.totals} formatPrice={formatPrice} />
+            </section>}
+            {!data.stores.length && <p className="text-ui-muted">No locations are available.</p>}
+            {data.stores.map(store => {
+                const available = store.is_active && !store.billing_paused;
+                const status = !available ? 'Unavailable' : store.is_open ? 'Open' : 'Closed';
+                const edit = payload => save(store.id, payload);
+                return <article key={store.id} className={panel}>
+                    <div className="mb-5 flex items-start justify-between gap-4">
+                        <div className="min-w-0">
+                            <h2 className="break-words text-xl font-bold">{store.name}</h2>
+                            <p className="mt-1 flex gap-1 text-sm text-ui-muted"><MapPin size={16} className="shrink-0" />{store.location}</p>
+                        </div>
+                        <span className={status === 'Open' ? 'text-ui-success-text' : 'text-ui-muted'}>{status}</span>
+                    </div>
+                    <Metrics values={store} formatPrice={formatPrice} />
+                    {available && <div className="mt-5 flex flex-wrap gap-2">
+                        {data.owner && <button className={primary} onClick={() => manage(store.id)}>Manage location <ArrowUpRight size={16} /></button>}
+                        <button className={button} onClick={() => setExpanded(expanded === store.id ? null : store.id)}
+                            aria-expanded={expanded === store.id}><Users size={16} /> Team</button>
+                        <button className={button} disabled={busy} onClick={() => {
+                            const action = store.is_open ? 'close' : 'open';
+                            if (window.confirm('Confirm you want to ' + action + ' ' + store.name + ' for orders?')) edit({ action });
+                        }}>{store.is_open ? 'Close location' : 'Open location'}</button>
+                    </div>}
+                    {available && expanded === store.id && <Team location={store} owner={data.owner} version={version} busy={busy} save={edit} />}
+                </article>;
+            })}
+        </>}
+    </div>;
+}
