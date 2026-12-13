@@ -1,4 +1,5 @@
 import { useProductFavorites } from '../components/ProductFavorites';
+import SeasonalAccent from './SeasonalAccent';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, RefreshControl, Platform, Dimensions } from 'react-native';
 import Animated, { FadeInDown, useAnimatedStyle, withSpring } from 'react-native-reanimated';
@@ -359,6 +360,7 @@ export default function DiscoverScreen() {
               <View style={styles.sectionTitleContainer}>
                 <TrendingUp size={18} color={colors.primary[500]} />
                 <Text style={styles.sectionTitle}>Trending Now</Text>
+                <SeasonalAccent />
               </View>
               <ScalePressable onPress={() => router.push('/(tabs)/tab2')}>
                 <Text style={styles.viewAllText}>View All</Text>

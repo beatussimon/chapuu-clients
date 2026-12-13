@@ -1,3 +1,4 @@
+import SeasonalAccent from './SeasonalAccent';
 import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
 import { StyleSheet, View, ActivityIndicator, Platform, Image, Linking, BackHandler, Vibration, Text, Animated, Keyboard } from 'react-native';
 import ScalePressable, { ScaleIconButton } from './ScalePressable';
@@ -311,6 +312,7 @@ export default function WebViewTab({ path, onStateUpdate }: WebViewTabProps) {
         <View style={[styles.header, { backgroundColor: activeHeaderBg, borderBottomColor: activeBorder }]}>
           <View style={styles.headerLeft}>
             <Text style={styles.brandText}>CHAPUU</Text>
+            <SeasonalAccent animated />
           </View>
           <View style={styles.headerRight}>
             <ScaleIconButton 
@@ -408,7 +410,7 @@ const styles = StyleSheet.create({
   headerText: { color: '#ffffff', fontSize: 14, fontWeight: '900', letterSpacing: 1.5 },
   headerLogo: { width: 32, height: 32, resizeMode: 'contain' },
   headerPlaceholder: { width: 40 },
-  headerLeft: { flex: 1, justifyContent: 'center' },
+  headerLeft: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   brandText: { color: '#ffffff', fontSize: 20, fontWeight: '900', letterSpacing: -1 },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   headerIconButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: 'rgba(255, 255, 255, 0.03)' },

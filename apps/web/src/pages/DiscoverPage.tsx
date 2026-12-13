@@ -1,3 +1,4 @@
+import { SeasonalAccent } from '../components/SeasonalMark';
 import { useAvailability } from '../hooks/useBillingLive';
 import { useOpenProduct } from '../hooks/useOpenProduct';
 import { CategoryRail, BrowseTools } from '../components/BrowseTools';
@@ -313,7 +314,7 @@ export default function DiscoverPage() {
                     <section key={key} id={'shelf-' + key} className="space-y-1 lg:space-y-3">
                         <div className="flex min-h-11 items-center justify-between">
                             <div>
-                                <h2 className="text-base font-bold tracking-tight text-ui-text sm:text-lg">{title}</h2>
+                                <h2 className="text-base font-bold tracking-tight text-ui-text sm:text-lg">{title}{key === 'quick' && <SeasonalAccent />}</h2>
                                 <p className="mt-0.5 hidden text-sm text-ui-muted lg:block">{detail}</p>
                             </div>
                             {sectionLink(key, title)}

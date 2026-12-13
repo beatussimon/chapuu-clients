@@ -1,4 +1,5 @@
 import SellerBadge from '../components/SellerBadge';
+import Appearance from './admin/Appearance';
 import PrivateReceipt from '../components/PrivateReceipt';
 import ProviderMark from '../components/ProviderMark';
 import CommissionAccounts from '../components/CommissionAccounts';
@@ -13,7 +14,7 @@ import {
     DollarSign, Bell, Plus, Edit2, Trash2, Check, X, Ban, Power,
     Phone, Mail, MessageSquare, AlertTriangle, RefreshCw, Search,
     Award, Zap, Coins, MapPin, Navigation, Compass, Gift, Printer, Menu, PanelLeftClose, PanelLeftOpen,
-    Lightbulb, ClipboardList, Landmark
+    Lightbulb, ClipboardList, Landmark, Palette
 } from 'lucide-react';
 import {
     AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -43,6 +44,7 @@ const ADMIN_SECTIONS = [
     { id: 'USERS', label: 'Roles', icon: Users },
     { id: 'APPLICATIONS', label: 'Applications', icon: ClipboardList },
     { id: 'NOTICES', label: 'Notices', icon: Bell },
+    { id: 'APPEARANCE', label: 'Appearance', icon: Palette },
     { id: 'SUPPORT_SETTINGS', label: 'Support & Safety', icon: Shield },
 ];
 
@@ -1017,6 +1019,7 @@ export default function AdminDashboard() {
             pendingCount={pendingCount}
             lockedCount={platformAnalytics?.safety_disputes?.locked_orders_count ?? 0}
         >
+            {activeTab === 'APPEARANCE' && <Appearance />}
             {/* TAB CONTENT: ANALYTICS OVERVIEW */}
             {activeTab === 'ANALYTICS' && (
                 <div className="space-y-8 animate-fadeIn">

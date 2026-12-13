@@ -1,3 +1,4 @@
+import SeasonalAccent from '../components/SeasonalAccent';
 import React, { useState, useRef } from 'react';
 import { StyleSheet, View, Text, Dimensions, ScrollView, Vibration, Platform, Animated, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
 import ScalePressable from '../components/ScalePressable';
@@ -93,7 +94,10 @@ export default function OnboardingScreen() {
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: activeColors.bg }]}>
       <View style={styles.header}>
-        <Text style={styles.logoText}>CHAPUU</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Text style={styles.logoText}>CHAPUU</Text>
+          <SeasonalAccent animated />
+        </View>
         {activeSlide < slides.length - 1 ? (
           <ScalePressable onPress={handleSkip}>
             <Text style={styles.skipText}>Skip</Text>
