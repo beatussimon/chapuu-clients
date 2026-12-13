@@ -1,3 +1,4 @@
+import { RowsSkeleton } from '../components/LoadingSkeleton';
 import loadDashboardList from '../api/loadDashboardList';
 import './SellerTools.css';
 import './InventoryDashboard.css';
@@ -189,7 +190,14 @@ export default function InventoryDashboard() {
                 </div>
             </div>
 
-            {activeTab !== 'recipes' ? (
+            {!storeId && !failed ? (
+                <div className="stock-layout">
+                    {['Availability', 'Stock counts'].map(heading => <div key={heading} className="stock-section">
+                        <h2 className="stock-section-title">{heading}</h2>
+                        <RowsSkeleton label={'Loading ' + heading.toLowerCase()} />
+                    </div>)}
+                </div>
+            ) : activeTab !== 'recipes' ? (
                 <div className={activeTab === 'stock' ? 'stock-layout' : 'mx-auto max-w-3xl'}>
 
                     {activeTab === 'stock' && (

@@ -1,3 +1,4 @@
+import { QRSkeleton } from '../components/LoadingSkeleton';
 import './SellerTools.css';
 import { useState, useEffect, useRef } from 'react';
 import apiClient from '../api/client';
@@ -139,7 +140,7 @@ export default function TableQRCodes() {
         { key: 'reserve', label: 'Reservation QR', url: scanUrl + '&action=reserve' },
     ];
 
-    if (loading) return <div className="p-8 text-ui-muted animate-pulse" role="status">Loading tables...</div>;
+    if (loading) return <QRSkeleton />;
     if (!storeId) return <p role="alert">Unable to load this store. Refresh to try again.</p>;
 
     return (

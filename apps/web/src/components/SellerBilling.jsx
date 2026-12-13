@@ -1,3 +1,4 @@
+import { RowsSkeleton } from './LoadingSkeleton';
 import { StoreName } from './SellerBadge';
 import { ReceiptField, useReceipt } from './ReceiptField';
 import ProviderMark from './ProviderMark';
@@ -139,10 +140,17 @@ export default function SellerBilling({ renewal = false }) {
         {renewal && (role === 'SELLER' ? <Link className={action} to="/seller">Return to dashboard</Link> :
             <p className="mt-2 text-sm text-ui-muted">Your store is hidden. You can still shop and track personal orders. Seller access returns automatically once overdue payments are approved.</p>)}
         {(error || failed) && <p role="alert">Could not load billing. Select Refresh to retry.</p>}
+        {!bill && !error && <div role="status" aria-label="Loading commissions" className="my-4 grid grid-cols-2 gap-x-2 gap-y-4 motion-safe:animate-pulse sm:grid-cols-4 sm:gap-5">
+            {[0,1,2,3].map(i => <div key={i} className="space-y-2">
+                <div className="h-4 w-24 rounded-full bg-ui-inset" />
+                <div className="h-5 w-3/4 rounded-full bg-ui-inset" />
+            </div>)}
+        </div>}
         {bill && <div className="my-4 grid grid-cols-2 gap-x-2 gap-y-4 sm:grid-cols-4 sm:gap-5">
             {[[bill.outstanding, 'To pay'], [bill.pending, 'Under review'], [bill.accrued_commission, 'Next · ' + day(bill.next_due_date)], [bill.paid, 'Paid']].map(([value, label]) =>
                 <div key={label}><p className="text-sm text-ui-muted">{label}</p><strong className="block text-sm tabular-nums wrap-anywhere min-[24rem]:text-base sm:text-lg">{money(value).replace(/\s/g, "\u00a0")}</strong></div>)}
         </div>}
+        {!data && !failed && <RowsSkeleton label="Loading invoices" cards rows={1} />}
         {data?.results.map(row => <article key={row.id} className="mb-3 rounded-2xl bg-ui-panel p-4 text-sm sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div><h3 className="font-bold"><StoreName business={row.store_is_business}>{row.store_name}</StoreName> · #{row.id}</h3>

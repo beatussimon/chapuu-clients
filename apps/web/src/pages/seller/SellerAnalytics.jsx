@@ -1,3 +1,4 @@
+import { ReportSkeleton } from '../../components/LoadingSkeleton';
 import AnalyticsOverview from '../../components/AnalyticsOverview';
 import '../SellerTools.css';
 import { useState, useEffect } from 'react';
@@ -143,12 +144,7 @@ export default function SellerAnalytics() {
             ) : invalid ? (
                 <p role="alert" className="text-ui-error-text text-sm">{!from || !to ? 'Choose both dates.' : 'End date must be on or after the start date.'}</p>
             ) : loading ? (
-                <div className="grid seller-tool-kpis grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2 md:gap-3">
-                    {[1, 2, 3, 4, 5, 6].map(i => (
-                        <div key={i} className="min-w-0 seller-tool-panel rounded-2xl p-4 md:p-6 animate-pulse h-32" />
-                    ))}
-                    <div className="col-span-full seller-tool-panel rounded-2xl animate-pulse h-80" />
-                </div>
+                <ReportSkeleton />
             ) : data ? (
                 <>
                     <AnalyticsOverview kpi={data.kpi} revenue={data.revenue_by_day}

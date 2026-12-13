@@ -1,3 +1,4 @@
+import { ProductSkeleton } from '../components/LoadingSkeleton';
 import SalePrice from '../components/SalePrice';
 import { storeReference, storePath } from '../utils/publicLinks';
 import { StoreName } from '../components/SellerBadge';
@@ -548,21 +549,7 @@ export default function CustomerDashboard() {
 
             {/* Product Grid */}
             {loading ? (
-                <div className={productGrid}>
-                    {[1, 2, 3, 4, 5, 6, 7, 8].map(i => (
-                        <div key={i} className="min-w-0 space-y-2">
-                            <div className="aspect-square w-full rounded-xl bg-neutral-200 dark:bg-neutral-800" />
-                            <div className="space-y-1">
-                                <div className="h-3 w-3/4 rounded bg-neutral-200 dark:bg-neutral-800" />
-                                <div className="h-3 w-1/2 rounded bg-neutral-200 dark:bg-neutral-800" />
-                                <div className="flex items-center justify-between pt-1">
-                                    <div className="h-4 w-16 bg-neutral-200 dark:bg-neutral-800 rounded" />
-                                    <div className="h-6 w-12 rounded-full bg-neutral-200 dark:bg-neutral-800" />
-                                </div>
-                            </div>
-                        </div>
-                    ))}
-                </div>
+                <ProductSkeleton className={productGrid} />
             ) : menuError ? (
                 <div role="status" className="space-y-3 px-4 py-12 text-center">
                     <p>We could not refresh this menu. Check your connection and try again.</p>

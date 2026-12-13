@@ -1,3 +1,4 @@
+import { RowsSkeleton } from '../components/LoadingSkeleton';
 import { storePath } from '../utils/publicLinks';
 import { StoreName } from '../components/SellerBadge';
 import React, { useState, useEffect } from 'react';
@@ -266,6 +267,8 @@ export default function CustomerOrders() {
                 </button>
                 <div className="min-w-0">
                     <h1 className="customer-order-title">Orders</h1>
+                    {active.isLoading && active.count == null && thisMonthOrdersCount == null &&
+                        <div className="mt-1 h-5 w-40 rounded-full bg-ui-inset motion-safe:animate-pulse" aria-hidden="true" />}
                     {(active.count != null || thisMonthOrdersCount != null) && (
                         <p className="mt-1 flex flex-wrap gap-x-3 text-sm text-ui-muted">
                             {active.count != null && <span>{active.count} active</span>}
@@ -294,7 +297,7 @@ export default function CustomerOrders() {
                 ))}
             </div>
 
-            {current.isLoading && <p role="status" className="py-8 text-center text-ui-muted">Loading…</p>}
+            {current.isLoading && <RowsSkeleton cards label={selectedTab === "RESERVATIONS" ? "Loading reservations" : "Loading orders"} />}
             {current.error && (
                 <div role="alert" className="customer-order-panel flex flex-wrap items-center justify-between gap-2 text-sm">
                     <span>Could not load {selectedTab === 'RESERVATIONS' ? 'reservations' : 'orders'}.</span>

@@ -1,5 +1,5 @@
 import SalePrice from '../../components/SalePrice';
-import { ListSkeleton } from '../../components/LoadingSkeleton';
+import { MenuSkeleton } from '../../components/LoadingSkeleton';
 import { useLocation } from 'react-router-dom';
 import loadDashboardList from '../../api/loadDashboardList';
 import '../SellerTools.css';
@@ -233,7 +233,7 @@ export default function MenuBuilder() {
         apiClient.delete(`/products/${id}/`).then(() => { if (storeId) fetchData(storeId); }).catch(() => toast.error("Failed to delete"));
     };
 
-    if (loading) return <ListSkeleton label="Loading menu" rows={6} />;
+    if (loading) return <MenuSkeleton />;
 
     if (editingProduct) {
         return (

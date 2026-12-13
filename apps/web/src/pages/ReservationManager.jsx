@@ -1,3 +1,4 @@
+import { RowsSkeleton } from '../components/LoadingSkeleton';
 import { StoreName } from '../components/SellerBadge';
 import PaymentNumbers from './PaymentNumbers';
 import {useState,useEffect,useCallback,useRef} from 'react';
@@ -69,8 +70,11 @@ function Seating({id}){
     const [now,setNow]=useState(Date.now);
     const [cfg,setCfg]=useState(null);
     const [rows,setRows]=useState([]);
+    const [resultKey,setResultKey]=useState('');
+    const [failed,setFailed]=useState(false);
     const [tab,setTab]=useState('Review');
     const [page,setPage]=useState(1);
+    const key=tab+':'+page;
     const [next,setNext]=useState(false);
     const [busy,setBusy]=useState(false);
     const request=useRef(0);
@@ -80,9 +84,13 @@ function Seating({id}){
         const num=++request.current;
         try{
             const {data}=await api.get('/reservations/',{params:{store:id,group:tab,page}});
-            if(num===request.current){setNow(Date.now());setRows(data.results || data);setNext(!!data.next);}
-        }catch(e){if(page>1)setPage(1);else toast.error(errorText(e));}
-    },[id,tab,page]);
+            if(num===request.current){setFailed(false);setResultKey(key);setNow(Date.now());setRows(data.results || data);setNext(!!data.next);}
+        }catch(e){
+            if(num!==request.current)return;
+            if(page>1)setPage(1);
+            else {setFailed(true);setResultKey(key);toast.error(errorText(e));}
+        }
+    },[id,tab,page,key]);
     useEffect(()=>{load();},[load]);
     useEffect(()=>{
         const initial=setTimeout(refresh,0);
@@ -106,7 +114,7 @@ function Seating({id}){
     const tabs=['Review','Upcoming','Seated','Decisions','History'];
     function switchTab(t){
         setPage(1);
-        if(tab!==t)setRows([]);
+        if(tab!==t){setRows([]);setResultKey('');}
         setTab(t);
     }
     return <>
@@ -143,9 +151,11 @@ function Seating({id}){
             </select>
             <div className="hidden sm:flex flex-wrap gap-2">{tabs.map(t=>
                 <button key={t} aria-pressed={tab===t} onClick={()=>switchTab(t)}>{t}</button>)}</div>
+            {resultKey!==key ? <RowsSkeleton label="Loading reservations" cards rows={2} /> : <>
             <div className="columns tickets">{rows.map(b=><Ticket key={b.id} b={b} now={now}/>)}</div>
-            {!rows.length && <p>No reservations in this view.</p>}
+            {!rows.length && (failed ? <button onClick={refresh}>Retry reservations</button> : <p>No reservations in this view.</p>)}
             <div className="row">{page>1 && <button onClick={()=>setPage(page-1)}>Previous</button>}{next && <button onClick={()=>setPage(page+1)}>Next</button>}</div>
+            </>}
         </section>
     </>;
 }

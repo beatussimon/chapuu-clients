@@ -1,3 +1,4 @@
+import { RowsSkeleton } from '../../components/LoadingSkeleton';
 import { useEffect, useState } from 'react';
 import { Printer, ReceiptText } from 'lucide-react';
 import apiClient from '../../api/client';
@@ -117,7 +118,7 @@ export default function PosSalesHistory({ storeId, formatPrice, onPrint }) {
                 </label>
             </div>
             {invalidDateRange && <p className="mt-4 text-sm text-ui-error-text" role="alert">Enter an end date on or after the start date.</p>}
-            {isLoading && <p className="mt-4 text-sm text-ui-muted" role="status">Loading sales…</p>}
+            {isLoading && <RowsSkeleton label="Loading sales" />}
             {(error || !storeId) && (
                 <div className="mt-4 flex flex-wrap items-center gap-3">
                     <p className="text-sm text-ui-error-text" role="alert">Couldn’t load sales history.</p>

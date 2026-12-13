@@ -334,6 +334,7 @@ export function ProductDetailsModal(props: Props | PublicProduct) {
     useEffect(() => {
         if (matching) onResolved?.(loaded.product);
     }, [matching, loaded, onResolved]);
+    const expectImage = 'productId' in props || Boolean(props.product.image_url || props.product.image || props.product.thumbnail_url);
     const ready = refresh ? (matching ? loaded : null) : props;
     return <dialog ref={dialog} className="product-sheet" aria-label={ready ? undefined : 'Product details'}
         aria-labelledby={ready ? headingId : undefined}
@@ -347,11 +348,20 @@ export function ProductDetailsModal(props: Props | PublicProduct) {
                 {ready && !('onConfirm' in props && props.onConfirm) && <ProductFavorite key={id} product={ready.product} toolbar />}
             </div>
             {ready ? <ProductForm key={id} {...props} {...ready} headingId={headingId} />
-                : <div className="product-sheet-loading">
-                    <p role="status">{loaded === null ? 'Could not load this item.' : 'Loading product details…'}</p>
-                    {loaded === null && <button type="button" onClick={() => { setLoaded(undefined); setRetry(retry + 1); }}>
+                : loaded !== null ? <div role="status" aria-label="Loading product details" className={'product-sheet-body motion-safe:animate-pulse' + (expectImage ? ' product-sheet-body--with-image' : '')}>
+                    <div className="product-sheet-overview">
+                        {expectImage && <div className="product-sheet-visuals"><div className="product-sheet-media bg-ui-inset" /></div>}
+                        <div className="space-y-3 p-4">
+                            <div className="h-6 w-3/4 rounded-xl bg-ui-inset" />
+                            <div className="h-4 w-1/3 rounded-xl bg-ui-inset" />
+                            <div className="h-11 rounded-full bg-ui-inset" />
+                        </div>
+                    </div>
+                </div> : <div className="product-sheet-loading">
+                    <p role="status">Could not load this item.</p>
+                    <button type="button" onClick={() => { setLoaded(undefined); setRetry(retry + 1); }}>
                         Try again
-                    </button>}
+                    </button>
                 </div>}
         </div>
     </dialog>;

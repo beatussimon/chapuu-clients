@@ -1,3 +1,4 @@
+import { RowsSkeleton } from '../components/LoadingSkeleton';
 import { disposeSocket } from '../utils/liveSocket';
 import { useCanonicalOrder } from '../hooks/useCanonicalOrder';
 import { StoreName } from '../components/SellerBadge';
@@ -201,12 +202,13 @@ export default function OrderTracker({ historyView = false }) {
         prevOrderStateRef.current = order.state;
     }, [historyView, order]);
 
-    if (loading || !order) {
+    if (loading) return <div className="customer-order-page"><RowsSkeleton cards rows={2} label="Loading order" /></div>;
+    if (!order) {
         return (
             <div className="customer-order-page">
                 <section className="customer-order-panel flex min-h-56 flex-col items-center justify-center gap-4 text-center">
-                    <p role="status" className="text-ui-muted">{loading ? 'Loading order…' : 'Order not found.'}</p>
-                    {!loading && <Link to={ordersPath} className="customer-order-button">Back to orders</Link>}
+                    <p role="status" className="text-ui-muted">Order not found.</p>
+                    <Link to={ordersPath} className="customer-order-button">Back to orders</Link>
                 </section>
             </div>
         );

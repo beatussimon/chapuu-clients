@@ -1,3 +1,4 @@
+import { RowsSkeleton } from '../components/LoadingSkeleton';
 import {useState,useEffect} from 'react';
 import toast from 'react-hot-toast';
 import api from '../api/client';
@@ -21,7 +22,7 @@ function Screen({id}) {
     useEffect(()=>{
         api.get(url).then(({data})=>{setData(data); setPrefs(data.settings);}).catch(e=>setError(errorText(e)));
     },[url]);
-    if(!prefs) return <p>{error || 'Loading display…'}</p>;
+    if(!prefs) return error ? <p role="alert">{error}</p> : <RowsSkeleton label="Loading display" />;
     function change(fields){setPrefs({...prefs,...fields});}
     async function run(action){
         setBusy(true);

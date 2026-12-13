@@ -31,7 +31,7 @@ import { orderItemName, orderItemPrice } from '../utils/orderItems';
 import SellerKitchen, { CountdownTimer, KitchenOrderCard, OrderPrintCustomer } from './SellerKitchen';
 import BusinessAgreement from '../components/BusinessAgreement';
 import SellerNavigation from '../components/SellerNavigation';
-import { ReportSkeleton } from '../components/LoadingSkeleton';
+import { ReportPageSkeleton, RowsSkeleton, TicketSkeleton } from '../components/LoadingSkeleton';
 import './SellerDashboard.css';
 
 const loadLocations = () => import('./BusinessDashboard');
@@ -130,6 +130,7 @@ export default function SellerDashboard({ businessInHeader = false }) {
         setActiveView(restrictedView);
     }
     const [notices, setNotices] = useState([]);
+    const [noticeState, setNoticeState] = useState('loading');
     const [noticeRefresh, setNoticeRefresh] = useState(0);
     const [wsConnected, setWsConnected] = useState(false);
     const [selectedOrders, setSelectedOrders] = useState([]);
@@ -663,9 +664,12 @@ export default function SellerDashboard({ businessInHeader = false }) {
         const fetchNotices = async () => {
             try {
                 const nextNotices = await loadDashboardList('/notices/', { page_size: 100 }, signal);
-                if (!signal.aborted) setNotices(nextNotices);
-            } catch (error) {
-                if (!signal.aborted) console.error('Notice sync failed', error);
+                if (!signal.aborted) {
+                    setNotices(nextNotices);
+                    setNoticeState('ready');
+                }
+            } catch {
+                if (!signal.aborted) setNoticeState('error');
             }
         };
 
@@ -976,7 +980,7 @@ export default function SellerDashboard({ businessInHeader = false }) {
                 onRefresh={refreshDashboard}
             >
             {locationsActive ? menuTrigger => (
-                <Suspense fallback={<ReportSkeleton />}>
+                <Suspense fallback={<ReportPageSkeleton locations />}>
                     <BusinessDashboard embedded menuTrigger={menuTrigger} key={currentUser?.id}
                         preview={reportPreview?.account === currentUser?.id ? reportPreview : null}
                         remember={setReportPreview} />
@@ -1073,10 +1077,10 @@ export default function SellerDashboard({ businessInHeader = false }) {
                     <div className="seller-section-heading">
                         <CreditCard size={19} aria-hidden="true" />
                         <h3 className="text-lg font-semibold">Verify payments</h3>
-                        <span className="seller-status ml-auto" data-tone="warning">{awaitingPaymentOrders.length}</span>
+                        <span className="seller-status ml-auto" data-tone="warning">{loading ? '…' : awaitingPaymentOrders.length}</span>
                     </div>
                     <div className="seller-card-grid">
-                        {loading ? <LoadingSkeleton /> : <AnimatePresence>{awaitingPaymentOrders.map(order => <OrderCard key={order.id} order={order} onVerifyPayment={() => setVerifyModal({ open: true, order, fee: '' })} userRole={userRole} isSelected={selectedOrders.includes(order.id)} onSelect={() => toggleOrderSelection(order.id)} onOpenHandoffPinModal={(id) => setHandoffPinModal({ open: true, orderId: id, pin: '', loading: false })} onOpenUpdateFeeModal={(o) => setUpdateFeeModal({ open: true, order: o, fee: o.delivery_fee || '' })} onPrint={handlePrintOrder} />)}</AnimatePresence>}
+                        {loading ? <TicketSkeleton /> : <AnimatePresence>{awaitingPaymentOrders.map(order => <OrderCard key={order.id} order={order} onVerifyPayment={() => setVerifyModal({ open: true, order, fee: '' })} userRole={userRole} isSelected={selectedOrders.includes(order.id)} onSelect={() => toggleOrderSelection(order.id)} onOpenHandoffPinModal={(id) => setHandoffPinModal({ open: true, orderId: id, pin: '', loading: false })} onOpenUpdateFeeModal={(o) => setUpdateFeeModal({ open: true, order: o, fee: o.delivery_fee || '' })} onPrint={handlePrintOrder} />)}</AnimatePresence>}
                         {!loading && !orderSyncFailed && awaitingPaymentOrders.length === 0 && <div className="col-span-full"><EmptyState icon={<CreditCard size={48} />} text="No pending payments" /></div>}
                     </div>
                 </div>
@@ -1117,10 +1121,10 @@ export default function SellerDashboard({ businessInHeader = false }) {
                             <div className="seller-section-heading">
                                 <CheckCircle2 size={19} aria-hidden="true" />
                                 <h3 className="text-lg font-semibold">Ready for dispatch</h3>
-                                <span className="seller-status ml-auto" data-tone="success">{readyForDelivery.length}</span>
+                                <span className="seller-status ml-auto" data-tone="success">{loading ? '…' : readyForDelivery.length}</span>
                             </div>
                             <div className="grid gap-3">
-                                {loading ? <LoadingSkeleton /> : <AnimatePresence>{readyForDelivery.map(order => <OrderCard key={order.id} order={order} advanceOrderStateFn={advanceOrderState} userRole={userRole} isSelected={selectedOrders.includes(order.id)} onSelect={() => toggleOrderSelection(order.id)} onOpenHandoffPinModal={(id) => setHandoffPinModal({ open: true, orderId: id, pin: '', loading: false })} onOpenUpdateFeeModal={(o) => setUpdateFeeModal({ open: true, order: o, fee: o.delivery_fee || '' })} onPrint={handlePrintOrder} />)}</AnimatePresence>}
+                                {loading ? <TicketSkeleton /> : <AnimatePresence>{readyForDelivery.map(order => <OrderCard key={order.id} order={order} advanceOrderStateFn={advanceOrderState} userRole={userRole} isSelected={selectedOrders.includes(order.id)} onSelect={() => toggleOrderSelection(order.id)} onOpenHandoffPinModal={(id) => setHandoffPinModal({ open: true, orderId: id, pin: '', loading: false })} onOpenUpdateFeeModal={(o) => setUpdateFeeModal({ open: true, order: o, fee: o.delivery_fee || '' })} onPrint={handlePrintOrder} />)}</AnimatePresence>}
                                 {!loading && !orderSyncFailed && readyForDelivery.length === 0 && <EmptyState icon={<CheckCircle2 size={48} />} text="No orders awaiting dispatch" />}
                             </div>
                         </div>
@@ -1128,10 +1132,10 @@ export default function SellerDashboard({ businessInHeader = false }) {
                             <div className="seller-section-heading">
                                 <Truck size={19} aria-hidden="true" />
                                 <h3 className="text-lg font-semibold">Out for delivery</h3>
-                                <span className="seller-status ml-auto" data-tone="info">{outForDeliveryOrders.length}</span>
+                                <span className="seller-status ml-auto" data-tone="info">{loading ? '…' : outForDeliveryOrders.length}</span>
                             </div>
                             <div className="grid gap-3">
-                                {loading ? <LoadingSkeleton /> : <AnimatePresence>{outForDeliveryOrders.map(order => <OrderCard key={order.id} order={order} advanceOrderStateFn={advanceOrderState} userRole={userRole} isSelected={selectedOrders.includes(order.id)} onSelect={() => toggleOrderSelection(order.id)} onOpenHandoffPinModal={(id) => setHandoffPinModal({ open: true, orderId: id, pin: '', loading: false })} onOpenUpdateFeeModal={(o) => setUpdateFeeModal({ open: true, order: o, fee: o.delivery_fee || '' })} onPrint={handlePrintOrder} />)}</AnimatePresence>}
+                                {loading ? <TicketSkeleton /> : <AnimatePresence>{outForDeliveryOrders.map(order => <OrderCard key={order.id} order={order} advanceOrderStateFn={advanceOrderState} userRole={userRole} isSelected={selectedOrders.includes(order.id)} onSelect={() => toggleOrderSelection(order.id)} onOpenHandoffPinModal={(id) => setHandoffPinModal({ open: true, orderId: id, pin: '', loading: false })} onOpenUpdateFeeModal={(o) => setUpdateFeeModal({ open: true, order: o, fee: o.delivery_fee || '' })} onPrint={handlePrintOrder} />)}</AnimatePresence>}
                                 {!loading && !orderSyncFailed && outForDeliveryOrders.length === 0 && <EmptyState icon={<Truck size={48} />} text="No active deliveries" />}
                             </div>
                         </div>
@@ -1429,7 +1433,7 @@ export default function SellerDashboard({ businessInHeader = false }) {
                                         {ledgerEntries.length === 0 && (
                                             <tr role="row">
                                                 <td role="cell" colSpan="6" className="record-table-empty py-12 text-center text-ui-muted">
-                                                    No ledger transactions recorded yet.
+                                                    {ledgerLoading ? <RowsSkeleton label="Loading transactions" rows={2} /> : 'No ledger transactions recorded yet.'}
                                                 </td>
                                             </tr>
                                         )}
@@ -1926,6 +1930,7 @@ export default function SellerDashboard({ businessInHeader = false }) {
                         </button>
                     </div>
                     <div className="grid grid-cols-1 gap-x-5 gap-y-3 @[30rem]:grid-cols-2 @[48rem]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                        {staffState === 'loading' && !staffList.length && <div className="col-span-full"><RowsSkeleton cards label="Loading team" /></div>}
                         {staffList.map(staff => (
                             <article key={staff.id} className="team-member col-span-full grid grid-cols-subgrid items-center gap-y-3 rounded-2xl bg-ui-panel p-4 text-sm">
                                 <div className="team-identity flex min-w-0 items-center gap-3">
@@ -2054,7 +2059,9 @@ export default function SellerDashboard({ businessInHeader = false }) {
                             </div>
                         </article>
                     ))}
-                    {!notices.length && <p className="py-8 text-center text-ui-muted">No notices yet</p>}
+                    {noticeState === 'loading' && <RowsSkeleton label="Loading notices" cards rows={2} />}
+                    {noticeState === 'error' && <button type="button" className="seller-secondary" onClick={() => setNoticeRefresh(n => n + 1)}>Retry notices</button>}
+                    {noticeState === 'ready' && !notices.length && <p className="py-8 text-center text-ui-muted">No notices yet</p>}
                 </section>
             )}
 
@@ -2709,5 +2716,4 @@ const OrderCard = ({ order, kitchenNow, markItemReadyFn, advanceOrderStateFn, on
     );
 }
 
-const LoadingSkeleton = () => <div className="seller-order min-h-32 motion-safe:animate-pulse" role="status" aria-label="Loading orders" />;
 const EmptyState = ({ icon, text }) => <div className="flex flex-col items-center gap-2 py-10 text-center text-sm text-ui-muted">{icon}<p className="mt-2 font-medium">{text}</p></div>;

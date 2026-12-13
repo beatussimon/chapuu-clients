@@ -1,3 +1,4 @@
+import { RowsSkeleton } from '../components/LoadingSkeleton';
 import {useState,useEffect} from 'react';
 import api from '../api/client';
 import './StoreTools.css';
@@ -20,6 +21,6 @@ export default function StoreTools({title,restaurant=false,storeId,children}) {
                 {stores.map(s=><option key={s.id} value={s.id}>{storeOption(s)}</option>)}
             </select>}
         </header>
-        {store ? <div key={store.id}>{children(store.id)}</div> : <p>{error || (stores ? 'No eligible stores.' : 'Loading stores…')}</p>}
+        {store ? <div key={store.id}>{children(store.id)}</div> : error || stores ? <p>{error || 'No eligible stores.'}</p> : <RowsSkeleton label="Loading stores" rows={2} />}
     </div>;
 }

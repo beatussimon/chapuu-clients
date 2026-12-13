@@ -198,6 +198,7 @@ export default function BusinessDashboard({ embedded = false, preview, remember,
                 setPeriod(preset);
                 if (range) setCustom(range);
             }} />
+        {!data && !error && user?.role === 'SELLER' && <div aria-hidden="true" className="h-5 w-44 rounded-full bg-ui-inset motion-safe:animate-pulse" />}
         {data?.owner && data.kpi && data.stores.length > 0 && <p className="wrap-anywhere text-sm text-ui-muted">
             {selected ? selected.name : data.stores.length + (data.stores.length === 1 ? ' location' : ' locations')} · {data.totals.staff} active staff
         </p>}

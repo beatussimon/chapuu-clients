@@ -1,3 +1,4 @@
+import { RowsSkeleton } from '../components/LoadingSkeleton';
 import { storePath } from '../utils/publicLinks';
 import { StoreName } from '../components/SellerBadge';
 import { useOpenProduct } from '../hooks/useOpenProduct';
@@ -243,7 +244,7 @@ export default function SearchPage({ onChooseLocation, searchHost }: { onChooseL
                 <h2 className="mb-3">Browse categories</h2>
                 <div className="search-chips">{suggestions?.categories.map(c => <button className="search-chip" key={c.id} onClick={() => search(c.name)}>{c.name}</button>)}</div>
             </section>}
-            {!suggestions && <p role="status" className="text-ui-muted">Loading suggestions…</p>}
+            {!suggestions && <RowsSkeleton label="Loading suggestions" />}
             {suggestions && !popular.length && !suggestions.categories.length && <p className="text-ui-muted">Search by product, category or store name, or open filters to browse.</p>}
         </div> : <div className="pt-4">
             {showChoices && <div role="listbox" id="suggestions" aria-label="Suggestions" className="mb-5">

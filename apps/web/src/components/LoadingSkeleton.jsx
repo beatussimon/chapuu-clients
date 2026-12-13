@@ -13,17 +13,17 @@ export function ListSkeleton({ label = 'Loading content', rows = 4 }) {
 }
 
 export function ReportSkeleton() {
-    return <div role="status" aria-label="Loading locations" className="space-y-5 motion-safe:animate-pulse">
+    return <div role="status" aria-label="Loading analytics" className="@container space-y-6 motion-safe:animate-pulse">
         <div aria-hidden="true" className="@container">
-            <div className="grid grid-cols-2 gap-2 @[34rem]:grid-cols-3 @[61rem]:grid-cols-6 md:gap-3">
-                {[0, 1, 2, 3, 4, 5].map(i => <div className="min-w-0 space-y-3 rounded-2xl bg-ui-panel p-4" key={i}>
+            <div data-wide="false" className="analytics-cards grid grid-cols-2 gap-2 @[34rem]:grid-cols-3 @[61rem]:grid-cols-6 md:gap-3">
+                {[0, 1, 2, 3, 4, 5].map(i => <div className="min-w-0 space-y-3 rounded-2xl bg-ui-panel p-3 md:p-4" key={i}>
                     <div className="h-3 w-2/3 rounded-full bg-ui-inset" />
-                    <div className="h-6 w-3/4 rounded-lg bg-ui-inset" />
+                    <div className="h-[1.875rem] w-3/4 rounded-lg bg-ui-inset md:h-9" />
                     <div className="h-3 w-full rounded-full bg-ui-inset" />
                 </div>)}
             </div>
         </div>
-        <div aria-hidden="true" className="grid gap-4 lg:grid-cols-[1.8fr_1fr]">
+        <div aria-hidden="true" className="grid gap-6 @[54rem]:grid-cols-3 @[54rem]:[&>*:first-child]:col-span-2 [&>*]:min-h-80">
             <div className="h-80 rounded-3xl border border-ui-border bg-ui-panel p-5">
                 <div className="h-5 w-32 rounded-full bg-ui-inset" />
                 <div className="mt-8 h-52 rounded-xl bg-ui-inset" />
@@ -36,12 +36,130 @@ export function ReportSkeleton() {
     </div>;
 }
 
-export function ProductSkeleton() {
-    return <div role="status" aria-label="Loading products" className="grid grid-cols-2 gap-4 p-4 motion-safe:animate-pulse md:grid-cols-3 xl:grid-cols-4">
-        {Array.from({ length: 8 }, (_, index) => <div key={index} aria-hidden="true" className="space-y-2">
-            <div className="aspect-square rounded-xl bg-ui-inset" />
-            <div className="h-3 w-3/4 rounded-full bg-ui-inset" />
-            <div className="h-3 w-1/3 rounded-full bg-ui-inset" />
+function Block({ className = 'h-3 w-2/3' }) {
+    return <div aria-hidden="true" className={'rounded-xl bg-ui-inset ' + className} />;
+}
+
+export function ProductSkeleton({ className = 'grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6', pos = false }) {
+    return <div role="status" aria-label="Loading products" className={className + ' motion-safe:animate-pulse'}>
+        {Array.from({ length: 8 }, (_, i) => <div key={i} aria-hidden="true" className="min-w-0 space-y-2">
+            <Block className={pos ? 'pos-product-image aspect-square w-full' : 'aspect-square w-full'} />
+            <Block className="h-4 w-4/5" />
+            {!pos && <Block className="h-4 w-3/5" />}
+            <Block className="h-3 w-1/2" />
+            <div className="flex items-center justify-between"><Block className="h-4 w-2/5" /><Block className="h-9 w-1/3 rounded-full" /></div>
         </div>)}
     </div>;
+}
+
+export function PosSkeleton() {
+    return <div className="seller-tool seller-tool-pos flex w-full flex-col gap-3 overflow-hidden">
+        <div className="pos-header flex h-14 items-center justify-between"><Block className="h-8 w-40" /><Block className="h-11 w-24 rounded-full" /></div>
+        <Block className="h-[3.25rem] shrink-0 rounded-full md:hidden" />
+        <div className="pos-workspace flex min-h-0 gap-3">
+            <div className="pos-catalog flex min-w-0 flex-1 flex-col">
+                <div className="pos-catalog-tools grid gap-2.5">
+                    <Block className="h-11 rounded-full" />
+                    <div className="flex gap-2"><Block className="h-11 w-28 rounded-full" /><Block className="h-11 w-24 rounded-full" /></div>
+                </div>
+                <div className="pos-products"><ProductSkeleton pos className="pos-product-grid grid grid-cols-2 gap-4 md:grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))]" /></div>
+            </div>
+            <div className="pos-cart hidden w-80 shrink-0 flex-col gap-5 rounded-2xl bg-ui-panel p-4 md:flex" aria-hidden="true">
+                <Block className="h-6 w-36" /><Block className="mx-auto my-auto size-14 rounded-full" />
+                <Block className="h-11" /><Block className="h-11" /><Block className="h-24" />
+            </div>
+        </div>
+    </div>;
+}
+
+export function MenuSkeleton() {
+    return <div role="status" aria-label="Loading menu" className="menu-builder mx-auto w-full max-w-6xl motion-safe:animate-pulse">
+        <div aria-hidden="true" className="menu-builder-header flex flex-wrap items-center justify-between gap-3 pb-4">
+            <div className="space-y-2"><Block className="h-[1.8125rem] w-36" /><Block className="h-4 w-20" /></div>
+            <Block className="h-11 w-36 rounded-full max-[23rem]:w-full" />
+        </div>
+        <Block className="my-4 h-11 w-full rounded-2xl" />
+        {[0,1,2,3].map(i => <div key={i} aria-hidden="true" className="menu-builder-product">
+            <Block className="menu-builder-thumbnail" />
+            <div className="menu-builder-product-name space-y-2 py-1"><Block /><Block className="h-3 w-1/2 max-[44rem]:mb-2" /></div>
+            <Block className="h-4 w-20 [grid-area:details]" />
+            <Block className="h-5 w-14 rounded-full [grid-area:status]" />
+            <Block className="h-11 w-24 [grid-area:actions] max-[44rem]:h-[6.875rem] max-[44rem]:w-10" />
+        </div>)}
+    </div>;
+}
+
+export function RowsSkeleton({ label, cards = false, rows = 3 }) {
+    return <div role="status" aria-label={label} className="grid w-full min-w-0 gap-3 motion-safe:animate-pulse">
+        {Array.from({length: rows}, (_, i) => <div key={i} aria-hidden="true"
+            className={cards ? 'space-y-4 rounded-2xl bg-ui-panel p-4' : 'border-b border-ui-border py-3'}>
+            <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0 flex-1 space-y-2"><Block className="h-4 w-3/4 max-w-56" /><Block className="h-3 w-1/2 max-w-36" /></div>
+                <Block className="h-9 w-20 rounded-full" />
+            </div>
+            {cards && <><Block className="h-4 w-1/2" /><Block className="h-11 w-full rounded-full" /></>}
+        </div>)}
+    </div>;
+}
+
+export function TicketSkeleton() {
+    return <div role="status" aria-label="Loading orders" className="seller-order motion-safe:animate-pulse">
+        <Block className="h-5 w-40 max-w-full !bg-ui-panel" />
+        <Block className="h-3 w-1/3 !bg-ui-panel" />
+        <Block className="h-11 rounded-full !bg-ui-panel" />
+        <Block className="mt-2 h-4 w-2/3 !bg-ui-panel" />
+        <Block className="h-3 w-1/2 !bg-ui-panel" />
+        <Block className="mt-4 h-11 rounded-full !bg-ui-panel" />
+    </div>;
+}
+
+export function QRSkeleton() {
+    return <div role="status" aria-label="Loading QR codes" className="mx-auto max-w-6xl space-y-6 motion-safe:animate-pulse sm:space-y-8">
+        <div className="flex items-center justify-between"><Block className="h-7 w-36" /><Block className="h-11 w-24 rounded-full" /></div>
+        <div className="seller-qr-grid grid gap-3 md:grid-cols-3">
+            {[0,1,2].map(i => <div key={i} className="seller-tool-qr-ticket rounded-2xl bg-ui-panel">
+                <Block className="seller-tool-qr-paper aspect-square w-full max-w-[184px] !bg-ui-inset" />
+                <Block className="h-5 w-24" /><Block className="h-11 w-32 max-w-full rounded-full" />
+            </div>)}
+        </div>
+        <Block className="h-7 w-40" />
+    </div>;
+}
+
+export function ReportPageSkeleton({ locations = false }) {
+    return <div className={locations ? '@container space-y-5' : 'space-y-6'}>
+        {locations ? <>
+            <div className="flex h-11 items-center gap-2">
+                <Block className="size-11 shrink-0 rounded-full lg:hidden" />
+                <Block className="h-6 w-32" />
+                <Block className="ml-auto h-11 w-20 rounded-full" />
+                <Block className="size-11 shrink-0 rounded-full" />
+            </div>
+            <div className="grid items-center gap-3 @[42rem]:grid-cols-[1fr_16rem_10rem]">
+                <div className="flex h-11 items-center"><Block className="h-4 w-48 max-w-full" /></div>
+                <div className="grid grid-cols-2 gap-2 @[42rem]:contents">
+                    <Block className="h-11 rounded-full" /><Block className="h-11 rounded-full" />
+                </div>
+            </div>
+            <Block className="h-5 w-44 rounded-full" />
+        </> : <div className="flex flex-wrap items-center justify-between gap-3">
+            <Block className="h-7 w-48" />
+            <Block className="h-11 w-full rounded-full lg:w-80" />
+        </div>}
+        <ReportSkeleton />
+    </div>;
+}
+
+export function PageSkeleton({ path }) {
+    if (path === '/seller/pos') return <PosSkeleton />;
+    if (path === '/seller/menu') return <MenuSkeleton />;
+    if (path === '/seller/qrcodes') return <QRSkeleton />;
+    if (path === '/seller/analytics' || path === '/seller/locations') return <ReportPageSkeleton locations={path === '/seller/locations'} />;
+    if (path === '/orders' || path.startsWith('/order/')) return <div className="mx-auto max-w-3xl"><RowsSkeleton cards label="Loading orders" /></div>;
+    if (path === '/' || path === '/menu' || path === '/favorites' || path.startsWith('/@') || path.startsWith('/collections/')) return <ProductSkeleton />;
+    if (path === '/seller' || path.startsWith('/seller/')) return <div className="space-y-5">
+        <div className="flex items-center justify-between gap-3"><Block className="h-8 w-40" /><Block className="h-11 w-28 rounded-full" /></div>
+        <RowsSkeleton label="Loading workspace" cards={path === '/seller'} />
+    </div>;
+    return <ListSkeleton />;
 }

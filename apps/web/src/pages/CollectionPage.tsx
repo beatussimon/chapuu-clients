@@ -1,3 +1,4 @@
+import { ProductSkeleton } from '../components/LoadingSkeleton';
 import { useAvailability } from '../hooks/useBillingLive';
 import { useOpenProduct } from '../hooks/useOpenProduct';
 import { useEffect, useState } from 'react';
@@ -79,9 +80,7 @@ function CollectionList({ collection }: { collection: Collection }) {
             </div>
             <BrowseTools collection refresh={() => go(1)} />
         </div>
-        {!current ? <div role="status" aria-label="Loading collection" className={'grid grid-cols-2 gap-x-3 gap-y-5 lg:gap-x-5 ' + responsiveProductColumns}>
-            {Array.from({ length: 8 }, (_, i) => <div key={i} className="aspect-square rounded-xl bg-ui-inset motion-safe:animate-pulse" />)}
-        </div> : current.failed ? <div role="alert">Unable to load this collection.
+        {!current ? <ProductSkeleton className={'grid grid-cols-2 gap-x-3 gap-y-5 lg:gap-x-5 ' + responsiveProductColumns} /> : current.failed ? <div role="alert">Unable to load this collection.
             <button className="min-h-11 px-3 font-semibold" onClick={() => { setData(undefined); setRetry(value => value + 1); }}>Try again</button>
         </div> : current.count === 0 ? <p className="py-12 text-center text-ui-muted">No products match this collection in your area. Try a different location or filter.</p>
         : <DiscoveryProducts items={current.results} shelf={collection} onSelect={openProduct} />}

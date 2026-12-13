@@ -1,6 +1,6 @@
 import SalePrice, { useSaleClock } from '../../components/SalePrice';
 import { activePercent } from '../../utils/pricing/price';
-import { ProductSkeleton } from '../../components/LoadingSkeleton';
+import { PosSkeleton } from '../../components/LoadingSkeleton';
 import { StoreName } from '../../components/SellerBadge';
 import loadDashboardList from '../../api/loadDashboardList';
 import { CategoryScroller } from '../../components/CategoryScroller';
@@ -375,7 +375,7 @@ export default function PointOfSale() {
 
     if (isLoading) {
         return (
-            <ProductSkeleton />
+            <PosSkeleton />
         );
     }
 
