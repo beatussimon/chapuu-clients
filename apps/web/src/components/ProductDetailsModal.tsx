@@ -26,6 +26,16 @@ type Props = {
     formatPrice: (price: number | string) => string;
 };
 
+// Measure only when content or layout changes. CSS handles the scroll itself.
+function measureColumn(column: HTMLDivElement | null) {
+    if (!column) return;
+    const observer = new ResizeObserver(([entry]) => {
+        column.style.setProperty('--column-height', entry.borderBoxSize[0].blockSize + 'px');
+    });
+    observer.observe(column, { box: 'border-box' });
+    return () => observer.disconnect();
+}
+
 function ProductForm({ product, store, onRelated, onClose, initialItem, onConfirm, cartItems, formatPrice, headingId }: Props & {
     headingId: string;
 }) {
@@ -96,8 +106,9 @@ function ProductForm({ product, store, onRelated, onClose, initialItem, onConfir
     }
 
     return <>
-        <div className={'product-sheet-body' + (images.length ? ' product-sheet-body--with-image' : '')}>
-            <div className={'product-sheet-overview' + (browsing ? ' product-sheet-overview--browse' : '')}>
+        <div className={'product-sheet-body' + (images.length ? ' product-sheet-body--with-image' : '') +
+            (browsing ? ' product-sheet-body--browse' : '')}>
+            <div className="product-sheet-overview">
                 {images.length > 0 && <div className="product-sheet-visuals">
                     <div className="product-sheet-media">
                         <OptimizedImage key={image} eager src={images[image]} alt={product.name} placeholderType="product"
@@ -182,9 +193,13 @@ function ProductForm({ product, store, onRelated, onClose, initialItem, onConfir
                 </div>
             </div>
             {!onConfirm && <div className="product-sheet-more">
-                {browsing && onRelated && <RelatedProducts product={product} store={store} onSelect={onRelated} />}
-                <div className="product-sheet-reviews" ref={reviews} tabIndex={-1} role="region" aria-label="Customer reviews">
-                    <CustomerReviews productId={product.id} />
+                {browsing && onRelated && <div ref={measureColumn} className="product-sheet-column">
+                    <RelatedProducts product={product} store={store} onSelect={onRelated} />
+                </div>}
+                <div ref={measureColumn} className="product-sheet-column">
+                    <div className="product-sheet-reviews" ref={reviews} tabIndex={-1} role="region" aria-label="Customer reviews">
+                        <CustomerReviews productId={product.id} />
+                    </div>
                 </div>
             </div>}
         </div>

@@ -113,7 +113,8 @@
 }
 
 .product-sheet-content { padding-top: 1rem; }
-.product-sheet-more > * { min-width: 0; }
+.product-sheet-column { min-width: 0; }
+.product-sheet-column:empty { display: none; }
 
 .product-sheet-seller {
     margin-bottom: .35rem;
@@ -432,10 +433,18 @@
         padding-block: .625rem;
     }
 
-    /* Keep both columns in one scroll area. The taller side sets the end
-       of the overview, and the lower sections start together. */
-    .product-sheet-overview--browse {
-        min-height: calc(100% + 1.5rem);
+    /* Use the space between the dialog controls and cart, even when they wrap. */
+    .product-sheet-body--browse {
+        container-type: size;
+        padding-bottom: 0;
+    }
+
+    .product-sheet-body--browse .product-sheet-overview {
+        min-height: 100%;
+    }
+
+    .product-sheet-body--browse .product-sheet-more {
+        padding-bottom: 1.5rem;
     }
 
     .product-sheet-body--with-image > :is(.product-sheet-overview, .product-sheet-more) {
@@ -443,7 +452,8 @@
         grid-template-columns: min(47%, max(10rem, 100dvh - 11rem)) minmax(0, 34rem);
         justify-content: center;
         align-items: start;
-        column-gap: clamp(1.5rem, 4vw, 3rem);
+        --section-gap: clamp(1.5rem, 4vw, 3rem);
+        column-gap: var(--section-gap);
         max-width: none;
         padding: .5rem var(--gutter);
     }
@@ -461,14 +471,63 @@
         padding: .5rem 0;
     }
 
-    .product-sheet-body--with-image .product-sheet-reviews {
+    .product-sheet-body--with-image .product-sheet-column:last-child {
         grid-column: 2;
-        grid-row: 1;
     }
 
-    .product-sheet-body--with-image .product-sheet-related {
-        grid-column: 1;
-        grid-row: 1;
+    .product-sheet-body--browse.product-sheet-body--with-image {
+        & > :is(.product-sheet-overview, .product-sheet-more) {
+            padding-block: 0;
+        }
+
+        & .product-sheet-visuals {
+            top: 0;
+            display: grid;
+            align-items: center;
+            height: 100cqh;
+        }
+
+        & .product-sheet-media {
+            width: min(100%, 100cqh - 1rem);
+        }
+
+        & .product-sheet-content {
+            padding-block: 1rem 1.5rem;
+        }
+
+        & .product-sheet-more {
+            min-height: 100%;
+        }
+
+        /* Short columns stay at the top. Taller columns move with the page
+           until their final row clears the cart, then hold that position. */
+        & .product-sheet-column {
+            position: sticky;
+            top: min(0px, 100cqh - var(--column-height, 0px));
+            padding-bottom: 1.5rem;
+        }
+
+        & :is(.product-sheet-related, .product-sheet-reviews) {
+            margin: 0;
+            padding: 0;
+            border: 0;
+            scroll-margin: 0;
+        }
+
+        & :is(.product-sheet-related, .product-sheet-reviews > section) > h3 {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            margin-inline: -.75rem;
+            padding: 1rem .75rem;
+            background: var(--ui-inset);
+        }
+
+        & .product-sheet-related > h3 {
+            box-shadow: calc(var(--section-gap) - 1.5rem) 0 var(--ui-inset);
+        }
+
+        & .product-sheet-column :is(button, a) { scroll-margin-top: 4rem; }
     }
 
     .product-sheet-title {
