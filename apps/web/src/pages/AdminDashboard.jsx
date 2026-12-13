@@ -4,7 +4,8 @@ import PrivateReceipt from '../components/PrivateReceipt';
 import ProviderMark from '../components/ProviderMark';
 import CommissionAccounts from '../components/CommissionAccounts';
 import BillingPolicy from '../components/BillingPolicy';
-import { ReviewStar } from '../components/ReviewStars';
+import BusinessAgreement, { ActionDialog } from '../components/BusinessAgreement';
+import StoreRankings from './admin/StoreRankings';
 import { compactAxis } from '../utils/compactAxis';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
@@ -13,7 +14,7 @@ import {
     Shield, Store, Users, UserPlus, Home, Save, BarChart3, TrendingUp,
     DollarSign, Bell, Plus, Edit2, Trash2, Check, X, Ban, Power,
     Phone, Mail, MessageSquare, AlertTriangle, RefreshCw, Search,
-    Award, Zap, Coins, MapPin, Navigation, Compass, Gift, Printer, Menu, PanelLeftClose, PanelLeftOpen,
+    Coins, MapPin, Navigation, Compass, Gift, Printer, Menu, PanelLeftClose, PanelLeftOpen,
     Lightbulb, ClipboardList, Landmark, Palette
 } from 'lucide-react';
 import {
@@ -307,6 +308,8 @@ export default function AdminDashboard() {
     const [selectedOwner, setSelectedOwner] = useState(null);
     const { formatPrice, defaultCurrency } = useCurrency('base');
     const { userRole, currentUser } = useAppStore();
+    const [businessUser, setBusinessUser] = useState(null);
+    const [confirmation, setConfirmation] = useState(null);
     const [updatingUser, setUpdatingUser] = useState(null);
     const canManage = user => user.id !== currentUser?.id && (userRole === 'SUPERUSER' || !['ADMIN','SUPERUSER'].includes(user.role));
 
@@ -798,8 +801,8 @@ export default function AdminDashboard() {
         const toastId = toast.loading('Creating store...');
         apiClient.post('/stores/', formData, {
             headers: { 'Content-Type': 'multipart/form-data' }
-        }).then(() => {
-            toast.success(<span>Store <StoreName business={selectedOwner.is_business}>{newStoreName}</StoreName> created!</span>, { id: toastId });
+        }).then(({ data }) => {
+            toast.success(<span>Store <StoreName business={selectedOwner.is_business}>{data.name}</StoreName> created!</span>, { id: toastId });
             setNewStoreName(''); setNewStoreAddress(''); setNewContactPhone(''); setNewContactEmail(''); setNewStoreImage(null); setSelectedOwner(null);
             setNewLatitude(''); setNewLongitude('');
             fetchData();
@@ -851,15 +854,15 @@ export default function AdminDashboard() {
         return () => window.removeEventListener('chapuu:directory', fetchUsers);
     }, [fetchUsers]);
 
-    const updateAccess = async (user, changes) => {
-        if (changes.is_business && !window.confirm('Upgrade @' + user.username + ' to Business? They can add locations and appoint branch admins.')) return;
+    const updateAccess = async (user, changes, confirmed = false) => {
         if (!canManage(user) || updatingUser !== null) return;
-        if (changes.is_active === false && !window.confirm('Suspend @' + user.username + '? They will be signed out.')) return;
+        if (!confirmed && changes.is_active === false) return setConfirmation({
+            title: 'Suspend @' + user.username + '?', text: 'They will be signed out and cannot sign in until restored.',
+            label: 'Suspend account', run: () => updateAccess(user, changes, true),
+        });
         setUpdatingUser(user.id);
         try {
-            const { data } = changes.is_business
-                ? await apiClient.post('/users/' + user.id + '/upgrade-business/')
-                : await apiClient.patch('/users/' + user.id + '/', changes);
+            const { data } = await apiClient.patch('/users/' + user.id + '/', changes);
             setUsers(rows => rows.map(row => row.id === user.id ? data : row));
             toast.success('Account access updated');
         } catch (error) {
@@ -901,8 +904,11 @@ export default function AdminDashboard() {
         }).catch(err => toast.error(err.response?.data?.name ? "Payment option name already exists." : "Failed to save global payment method", { id: tid }));
     };
 
-    const handleDeleteGlobalPayment = (id) => {
-        if (!window.confirm("Remove this template? Templates in use must be disabled instead.")) return;
+    const handleDeleteGlobalPayment = (id, confirmed = false) => {
+        if (!confirmed) return setConfirmation({
+            title: 'Remove this template?', text: 'Templates in use can only be disabled.',
+            label: 'Remove template', run: () => handleDeleteGlobalPayment(id, true),
+        });
         const tid = toast.loading("Deleting global method...");
         apiClient.delete(`/global-payment-methods/${id}/`)
             .then(() => {
@@ -971,8 +977,11 @@ export default function AdminDashboard() {
             });
     };
 
-    const handleAdminForceComplete = (orderId) => {
-        if (!confirm("Are you sure you want to force manual override for this order? This will bypass verification security codes.")) return;
+    const handleAdminForceComplete = (orderId, confirmed = false) => {
+        if (!confirmed) return setConfirmation({
+            title: 'Manually complete order #' + orderId + '?', text: 'This will skip the usual code verification for this order.',
+            label: 'Complete order', run: () => handleAdminForceComplete(orderId, true),
+        });
         const tid = toast.loading("Performing administrative force override...");
         apiClient.post(`/orders/${orderId}/staff_manual_verify/`)
             .then(() => {
@@ -1024,6 +1033,18 @@ export default function AdminDashboard() {
             pendingCount={pendingCount}
             lockedCount={platformAnalytics?.safety_disputes?.locked_orders_count ?? 0}
         >
+            {businessUser && <BusinessAgreement user={businessUser} close={() => setBusinessUser(null)}
+                refresh={() => { fetchUsers(); fetchStores(); fetchBillingData(); fetchRankings(); }} />}
+            {confirmation && <ActionDialog title={confirmation.title} close={() => setConfirmation(null)}>
+                <div className="ba-body">
+                    <p>{confirmation.text}</p>
+                    <div className="flex flex-wrap justify-end gap-2">
+                        <button className="ba-button bg-ui-inset" onClick={() => setConfirmation(null)}>Cancel</button>
+                        <button className="ba-button bg-ui-error-bg text-ui-error-text"
+                            onClick={() => { setConfirmation(null); confirmation.run(); }}>{confirmation.label}</button>
+                    </div>
+                </div>
+            </ActionDialog>}
             {activeTab === 'APPEARANCE' && <Appearance />}
             {/* TAB CONTENT: ANALYTICS OVERVIEW */}
             {activeTab === 'ANALYTICS' && (
@@ -1387,7 +1408,7 @@ export default function AdminDashboard() {
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
                                         <label className="block text-xs text-ui-muted mb-1">Store Name</label>
-                                        <input type="text" required placeholder="Store name" value={newStoreName} onChange={e => setNewStoreName(e.target.value)} className="w-full bg-ui-inset rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-ui-focus placeholder-ui-muted transition-all text-ui-text" />
+                                        <input type="text" required placeholder={selectedOwner?.is_business ? 'Branch name, e.g. Masaki' : 'Store name'} value={newStoreName} onChange={e => setNewStoreName(e.target.value)} className="w-full bg-ui-inset rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-ui-focus placeholder-ui-muted transition-all text-ui-text" />
                                     </div>
                                     <div>
                                         <label className="block text-xs text-ui-muted mb-1">Store Type</label>
@@ -1493,7 +1514,7 @@ export default function AdminDashboard() {
                                             {/* SUSPENSION TOGGLE SWITCH (Live lock/unlock) */}
                                             <button
                                                 onClick={() => handleToggleStoreActive(s.id, s.is_active)}
-                                                disabled={storeLockLoading === s.id}
+                                                disabled={storeLockLoading === s.id || s.business_paused}
                                                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
                                                     s.is_active
                                                         ? 'admin-error-bg admin-error-text border admin-error-border hover:bg-[var(--ui-error-text)] hover:text-[var(--admin-solid-text)]'
@@ -1507,10 +1528,10 @@ export default function AdminDashboard() {
                                                 ) : (
                                                     <Power size={10} />
                                                 )}
-                                                {s.is_active ? 'Suspend' : 'Activate'}
+                                                {s.business_paused ? 'Paused until Business returns' : s.is_active ? 'Suspend' : 'Activate'}
                                             </button>
 
-                                            <button
+                                            <button disabled={s.business_paused}
                                                 onClick={() => {
                                                     setEditingStore(s);
                                                     setEditStoreData({ name: s.name, location: s.location, contact_phone: s.contact_phone || '', contact_email: s.contact_email || '', is_active: s.is_active, directions: s.directions || '', requires_table_for_dine_in: s.requires_table_for_dine_in !== false, free_trial_start: formatDateTimeLocal(s.free_trial_start), free_trial_end: formatDateTimeLocal(s.free_trial_end) });
@@ -1702,11 +1723,13 @@ export default function AdminDashboard() {
                                             @{u.username}
                                             {u.role === 'SELLER' && <div className="mt-1 flex flex-wrap items-center gap-2">
                                                 <SellerBadge business={u.is_business} />
-                                                {!u.is_business && u.is_active && canManage(u) && <button type="button"
+                                                {u.is_active && canManage(u) && <button type="button"
                                                     disabled={updatingUser !== null}
-                                                    onClick={() => updateAccess(u, { is_business: true })}
+                                                    onClick={() => setBusinessUser(u)}
                                                     className="rounded-full bg-ui-inset px-3 py-2 text-xs font-bold disabled:opacity-50">
-                                                    Upgrade to Business
+                                                    {u.is_business ? 'Manage Business' : u.business_request_status === 'SIGN'
+                                                        ? 'Awaiting signature' : u.business_request_status === 'REVIEW'
+                                                        ? 'Review upgrade' : 'Upgrade to Business'}
                                                 </button>}
                                             </div>}
                                         </RecordCell>
@@ -2181,127 +2204,7 @@ export default function AdminDashboard() {
 
                     <PaginationControls page={pendingPage} totalPages={pendingTotalPages} onPageChange={setPendingPage} isLoading={pendingLoading} />
 
-                    <details>
-                        <summary className="cursor-pointer py-2 text-sm font-semibold">View performance rankings</summary>
-                    {/* Rankings Columns Grid */}
-                    <div className="space-y-4">
-                        <div className="flex items-center gap-2">
-                            <Award className="admin-accent-text" size={20} />
-                            <h3 className="text-base font-bold text-ui-text uppercase tracking-wider font-mono">Store rankings</h3>
-                        </div>
-
-                        {rankingsFailed && (
-                            <p role="alert" className="text-sm text-ui-muted">Some rankings could not load. <button type="button" onClick={fetchRankings} className="font-semibold underline">Retry</button></p>
-                        )}
-                        {rankingsData ? (
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                                {/* Top Sales GPV */}
-                                <div className="admin-panel rounded-2xl p-5 flex flex-col hover:border-[var(--ui-warning-border)] transition-all">
-                                    <div className="flex items-center justify-between mb-4 pb-2 border-b border-ui-border">
-                                        <h4 className="text-xs font-bold admin-warning-text uppercase tracking-tight flex items-center gap-1.5"><Award size={14} /> Revenue Leaders</h4>
-                                        <span className="text-xs text-ui-muted uppercase tracking-wider font-bold">Top GPV</span>
-                                    </div>
-                                    <div className="space-y-2 flex-1">
-                                        {rankingsData.most_sales.map((item, idx) => (
-                                            <Motion.div key={item.store_id} hover={{ y: -2, scale: 1.01 }} className="flex items-center justify-between p-2 bg-ui-inset rounded-xl">
-                                                <div className="flex items-center gap-2 min-w-0">
-                                                    <span className="text-xs font-semibold w-4 admin-warning-text">#{idx+1}</span>
-                                                    <span className="text-xs font-bold text-ui-muted truncate"><StoreName truncate business={item.store_is_business}>{item.store_name}</StoreName></span>
-                                                </div>
-                                                <span className="text-xs font-bold font-mono text-ui-text shrink-0">{formatPrice(item.value)}</span>
-                                            </Motion.div>
-                                        ))}
-                                        {rankingsData.most_sales.length === 0 && (
-                                            <div className="py-8 text-center text-xs text-ui-muted">No stores ranked yet.</div>
-                                        )}
-                                    </div>
-                                </div>
-
-                                {/* Loved by Users */}
-                                <div className="admin-panel rounded-2xl p-5 flex flex-col hover:border-[var(--ui-warning-border)] transition-all">
-                                    <div className="flex items-center justify-between mb-4 pb-2 border-b border-ui-border">
-                                        <h4 className="text-xs font-bold admin-warning-text uppercase tracking-tight flex items-center gap-1.5"><ReviewStar size={14} /> Customer Favorites</h4>
-                                        <span className="text-xs text-ui-muted uppercase tracking-wider font-bold">Loved</span>
-                                    </div>
-                                    <div className="space-y-2 flex-1">
-                                        {rankingsData.loved.map((item, idx) => (
-                                            <Motion.div key={item.store_id} hover={{ y: -2, scale: 1.01 }} className="flex items-center justify-between p-2 bg-ui-inset rounded-xl">
-                                                <div className="flex items-center gap-2 min-w-0">
-                                                    <span className="text-xs font-semibold w-4 admin-warning-text">#{idx+1}</span>
-                                                    <span className="text-xs font-bold text-ui-muted truncate"><StoreName truncate business={item.store_is_business}>{item.store_name}</StoreName></span>
-                                                </div>
-                                                <span className="text-xs font-bold admin-warning-text shrink-0 font-mono flex items-center gap-0.5">
-                                                    {item.rating.toFixed(1)} <ReviewStar size={12} />
-                                                    <span className="text-xs text-ui-muted font-normal">({item.rating_count})</span>
-                                                </span>
-                                            </Motion.div>
-                                        ))}
-                                        {rankingsData.loved.length === 0 && (
-                                            <div className="py-8 text-center text-xs text-ui-muted">No user ratings yet.</div>
-                                        )}
-                                    </div>
-                                </div>
-
-                                {/* Lazy Stores */}
-                                <div className="admin-panel rounded-2xl p-5 flex flex-col hover:border-[var(--ui-error-border)] transition-all">
-                                    <div className="flex items-center justify-between mb-4 pb-2 border-b border-ui-border">
-                                        <h4 className="text-xs font-bold admin-error-text uppercase tracking-tight flex items-center gap-1.5"><AlertTriangle size={14} /> Low Activity Tenants</h4>
-                                        <span className="text-xs text-ui-muted uppercase tracking-wider font-bold">Inactive</span>
-                                    </div>
-                                    <div className="space-y-2 flex-1">
-                                        {rankingsData.lazy.map((item, idx) => (
-                                            <Motion.div key={item.store_id} hover={{ y: -2, scale: 1.01 }} className="flex items-center justify-between p-2 bg-ui-inset rounded-xl">
-                                                <div className="flex items-center gap-2 min-w-0">
-                                                    <span className="text-xs font-semibold w-4 admin-error-text">#{idx+1}</span>
-                                                    <div className="truncate">
-                                                        <p className="text-xs font-bold text-ui-muted truncate"><StoreName truncate business={item.store_is_business}>{item.store_name}</StoreName></p>
-                                                        <p className="text-xs text-ui-muted">Since {item.created_at}</p>
-                                                    </div>
-                                                </div>
-                                                <span className="text-xs font-semibold font-mono text-ui-muted shrink-0 bg-ui-panel px-1.5 py-0.5 rounded">
-                                                    {item.value} {item.value === 1 ? 'order' : 'orders'}
-                                                </span>
-                                            </Motion.div>
-                                        ))}
-                                        {rankingsData.lazy.length === 0 && (
-                                            <div className="py-8 text-center text-xs text-ui-muted">No inactive stores.</div>
-                                        )}
-                                    </div>
-                                </div>
-
-                                {/* Transaction Volume */}
-                                <div className="admin-panel rounded-2xl p-5 flex flex-col hover:border-[var(--ui-info-border)] transition-all">
-                                    <div className="flex items-center justify-between mb-4 pb-2 border-b border-ui-border">
-                                        <h4 className="text-xs font-bold admin-info-text uppercase tracking-tight flex items-center gap-1.5"><Zap size={14} /> Highest Velocity</h4>
-                                        <span className="text-xs text-ui-muted uppercase tracking-wider font-bold">Orders</span>
-                                    </div>
-                                    <div className="space-y-2 flex-1">
-                                        {rankingsData.most_orders.map((item, idx) => (
-                                            <Motion.div key={item.store_id} hover={{ y: -2, scale: 1.01 }} className="flex items-center justify-between p-2 bg-ui-inset rounded-xl">
-                                                <div className="flex items-center gap-2 min-w-0">
-                                                    <span className="text-xs font-semibold w-4 admin-info-text">#{idx+1}</span>
-                                                    <span className="text-xs font-bold text-ui-muted truncate"><StoreName truncate business={item.store_is_business}>{item.store_name}</StoreName></span>
-                                                </div>
-                                                <span className="text-xs font-bold font-mono text-ui-text shrink-0 admin-info-bg admin-info-text px-2 py-0.5 rounded border admin-info-border">
-                                                    {item.value} orders
-                                                </span>
-                                            </Motion.div>
-                                        ))}
-                                        {rankingsData.most_orders.length === 0 && (
-                                            <div className="py-8 text-center text-xs text-ui-muted">No transactions recorded.</div>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-                        ) : !rankingsFailed && (
-                            <div className="py-12 admin-panel rounded-2xl text-center text-ui-muted text-xs flex flex-col items-center justify-center gap-3">
-                                <RefreshCw className="animate-spin admin-accent-text" size={24} />
-                                Analyzing stores metrics & platform leaderboards...
-                            </div>
-                        )}
-                    </div>
-
-                    </details>
+                    <StoreRankings data={rankingsData} failed={rankingsFailed} retry={fetchRankings} formatPrice={formatPrice} />
                     {/* Master paginated store commissions table */}
                     <div className="admin-panel rounded-2xl p-4 md:p-6 space-y-6">
                         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">

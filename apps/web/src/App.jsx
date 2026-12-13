@@ -574,6 +574,7 @@ function AppLayout() {
   const token = useAppStore(state => state.token);
   const userRole = useAppStore(state => state.userRole);
   const refreshUserRole = useAppStore(state => state.refreshUserRole);
+  const businessOwner = useAppStore(state => state.currentUser?.is_business);
   const assignedStore = useAppStore(state => state.currentUser?.employed_store);
   const workspaceKey = userRole + ':' + (assignedStore ?? 'none');
   useBillingLive(token, workspaceKey);
@@ -655,7 +656,7 @@ function AppLayout() {
       if (!controller.signal.aborted) console.error('Failed to fetch my store', error);
     });
     return () => controller.abort();
-  }, [token, userRole, accountId]);
+  }, [token, userRole, accountId, businessOwner]);
 
   const isWebView = typeof window !== 'undefined' && (window.navigator.userAgent.includes('ChapuuMobile') || !!window.ReactNativeWebView);
   useEffect(() => {
@@ -884,7 +885,7 @@ function AppLayout() {
             <Route path="/renew" element={<ProtectedRoute>{paused || userRole === 'SELLER' ? <SellerBilling renewal /> : <Navigate to="/" replace />}</ProtectedRoute>} />
             <Route path="/seller" element={<ProtectedRoute role={paused ? 'CUSTOMER' : 'SELLER'}>{paused ? <SellerBilling renewal /> : <SellerDashboard />}</ProtectedRoute>} />
             <Route path="/seller/tv" element={<ProtectedRoute role="SELLER"><TVSettings storeId={storeId} /></ProtectedRoute>} />
-            <Route path="/seller/locations" element={<ProtectedRoute role="SELLER"><BusinessDashboard /></ProtectedRoute>} />
+            <Route path="/seller/locations" element={<ProtectedRoute role="SELLER">{businessOwner === false ? <Navigate to="/seller" replace /> : <BusinessDashboard />}</ProtectedRoute>} />
             <Route path="/seller/menu" element={<ProtectedRoute role="SELLER"><MenuBuilder /></ProtectedRoute>} />
             <Route path="/seller/reservations" element={<ProtectedRoute role="SELLER"><ReservationManager storeId={storeId} /></ProtectedRoute>} />
             <Route path="/seller/inventory" element={<ProtectedRoute role="SELLER"><InventoryDashboard /></ProtectedRoute>} />

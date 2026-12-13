@@ -28,6 +28,7 @@ import PrintOrderSlip from '../components/PackagingSlip';
 import OrderOptions from '../components/OrderOptions';
 import { orderItemName, orderItemPrice } from '../utils/orderItems';
 import SellerKitchen, { CountdownTimer, KitchenOrderCard, OrderPrintCustomer } from './SellerKitchen';
+import { SellerAgreementButton } from '../components/BusinessAgreement';
 import SellerNavigation from '../components/SellerNavigation';
 import './SellerDashboard.css';
 
@@ -629,7 +630,7 @@ export default function SellerDashboard() {
             clearTimeout(lookup);
             controller.abort();
         };
-    }, [userRole, storeLookupAttempt]);
+    }, [userRole, storeLookupAttempt, currentUser?.is_business]);
 
     useEffect(() => {
         if (!['SELLER', 'ADMIN', 'SUPERUSER'].includes(userRole)) return;
@@ -899,6 +900,7 @@ export default function SellerDashboard() {
                         ? 'Your account is not linked to an active store. Contact an administrator, then check again once your store has been assigned.'
                         : 'We could not check your store assignment. Try again to load your dashboard.'}
                 </p>
+                {userRole === 'SELLER' && <SellerAgreementButton />}
                 {currentUser?.is_business && <a className="seller-action" href="/seller/locations">Choose location</a>}
                 <button type="button" onClick={retryDashboard} disabled={loading} className="seller-action disabled:opacity-65">
                     <RefreshCw size={16} aria-hidden="true" className={loading ? 'motion-safe:animate-spin' : ''} />
@@ -934,7 +936,8 @@ export default function SellerDashboard() {
                 onRefresh={refreshDashboard}
             >
             {userRole === 'SELLER' && <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
-                {currentUser?.is_business ? <span className="text-xs font-bold">Business</span> : <SellerBadge />}
+                <SellerBadge business={currentUser?.is_business} />
+                <SellerAgreementButton />
                 {currentUser?.is_business && <>
                     <span className="min-w-0 flex-1 truncate text-ui-muted"><StoreName truncate business={storeDetails?.is_business}>{storeDetails?.name}</StoreName> · {storeDetails?.location}</span>
                     <a className="seller-action" href="/seller/locations">All locations</a>

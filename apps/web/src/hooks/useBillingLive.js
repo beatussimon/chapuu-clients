@@ -29,7 +29,10 @@ export function useBillingLive(token, workspaceKey) {
                 if (type === 'access_revoked' && token) {
                     useAppStore.getState().clearAuth(true);
                 }
-                if (type === 'access_changed') useAppStore.getState().refreshUserRole();
+                if (type === 'access_changed') {
+                    useAppStore.getState().refreshUserRole();
+                    window.dispatchEvent(new Event('chapuu:agreement'));
+                }
                 if (type === 'directory_changed') window.dispatchEvent(new Event('chapuu:directory'));
                 if (type === 'team') window.dispatchEvent(new Event('chapuu:team'));
                 if (type === 'payment_numbers') window.dispatchEvent(new Event('chapuu:payment-numbers'));

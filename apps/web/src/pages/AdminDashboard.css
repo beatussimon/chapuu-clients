@@ -513,12 +513,17 @@
 .admin-dashboard .admin-content button:is([type=submit],.admin-fill-accent,.admin-sync-button) {min-height:2.75rem}
 .admin-dashboard .admin-content :is(input:not([type=checkbox],[type=radio],[type=range],[type=color]),select,textarea) {
     max-width:100%;
-    border-radius:9999px;
     background-color:var(--ui-inset);
     color:var(--ui-text);
     min-height:2.75rem;
 }
 .admin-dashboard .admin-content :is(input[type=checkbox],input[type=radio]) {accent-color:var(--ui-primary);flex-shrink:0}
+.admin-dashboard .admin-content textarea {
+    border-radius: .875rem;
+    padding: .875rem 1rem;
+    line-height: 1.5;
+    resize: vertical;
+}
 .admin-dashboard .admin-content input::file-selector-button {
     border-radius:999px;
     background:var(--ui-panel);
@@ -537,3 +542,36 @@
 
 .admin-dashboard fieldset label:has(input[type=radio]:checked) {background:var(--ui-primary);color:var(--ui-on-primary)}
 .admin-dashboard fieldset label:has(input[type=radio]:focus-visible) {outline:2px solid var(--ui-focus);outline-offset:3px}
+
+.admin-rankings { container-type: inline-size; }
+.admin-rankings summary::-webkit-details-marker { display: none; }
+.admin-rank {
+    display: grid;
+    grid-template-columns: 1.5rem minmax(0, 1fr) minmax(0, .75fr) minmax(8rem, max-content);
+    align-items: center;
+    gap: 1rem;
+    padding-block: .875rem;
+}
+.admin-rank-bar {
+    background: var(--ui-inset);
+    border-radius: 1rem;
+    height: .375rem;
+}
+.admin-rank-bar > div {
+    background: var(--ui-text);
+    height: 100%;
+    border-radius: inherit;
+}
+@container (width < 26rem) {
+    .admin-rankings [role="group"] {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@container (width < 36rem) {
+    .admin-rank {
+        grid-template-columns: 1rem minmax(0, 1fr) fit-content(42%);
+        gap: .5rem;
+    }
+    .admin-rank-bar { display: none; }
+}

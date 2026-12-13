@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowUpRight, MapPin, Plus, RefreshCw, Users } from 'lucide-react';
 import toast from 'react-hot-toast';
 import apiClient from '../api/client';
+import { ActionDialog } from '../components/BusinessAgreement';
 import SellerBadge, { StoreName } from '../components/SellerBadge';
 import { useAppStore } from '../store/useStore';
 import { locationKey } from '../utils/branchSelection';
@@ -40,7 +41,7 @@ function Metrics({ values, formatPrice }) {
     </dl>;
 }
 
-function Team({ location, owner, version, busy, save }) {
+function Team({ location, owner, version, busy, save, ask }) {
     const { data, error } = useData('/business/' + location.id + '/', version);
     if (error) return <p role="alert" className="text-ui-error-text">{error}</p>;
     if (!data) return <p role="status">Loading team…</p>;
@@ -56,9 +57,8 @@ function Team({ location, owner, version, busy, save }) {
             const change = action => {
                 const label = { grant: 'Appoint as branch admin', revoke: 'Remove branch admin access',
                     suspend: 'Suspend access', reactivate: 'Restore staff access' }[action];
-                if (window.confirm(label + ' for @' + member.username + ' at ' + location.name + '?')) {
-                    save({ action, member: member.id });
-                }
+                ask({ title: label + '?', text: '@' + member.username + ' at ' + location.name,
+                    run: () => save({ action, member: member.id }) });
             };
             return <div key={member.id} className="flex flex-wrap items-center gap-2 py-2">
                 <div className="mr-auto min-w-0">
@@ -96,7 +96,9 @@ export default function BusinessDashboard() {
     const [days, setDays] = useState(30);
     const [version, setVersion] = useState(0);
     const [expanded, setExpanded] = useState(null);
+    const [decision, ask] = useState(null);
     const [creating, setCreating] = useState(false);
+    const [branchName, setBranchName] = useState('');
     const [busy, setBusy] = useState(false);
     const { data, error } = useData('/business/?days=' + days, version);
     const refresh = () => setVersion(value => value + 1);
@@ -106,7 +108,7 @@ export default function BusinessDashboard() {
         setBusy(true);
         try {
             await apiClient.post(id ? '/business/' + id + '/' : '/business/', payload);
-            if (!id) setCreating(false);
+            if (!id) { setCreating(false); setBranchName(''); }
             toast.success(id ? 'Location updated' : 'Location added. It will stay closed until you open it.');
             refresh();
         } catch (error) {
@@ -124,6 +126,15 @@ export default function BusinessDashboard() {
     };
 
     return <div className="mx-auto max-w-5xl space-y-5 px-3 py-6 pb-32 text-ui-text">
+        {decision && <ActionDialog title={decision.title} close={() => ask(null)}>
+            <div className="ba-body">
+                <p>{decision.text}</p>
+                <div className="flex flex-wrap justify-end gap-2">
+                    <button className={button} onClick={() => ask(null)}>Cancel</button>
+                    <button className={primary} onClick={() => { ask(null); decision.run(); }}>Confirm</button>
+                </div>
+            </div>
+        </ActionDialog>}
         <div className="flex items-center justify-between gap-3">
             <Link className="inline-flex items-center gap-2 text-sm font-bold" to={user?.role === 'DELIVERY' ? '/delivery' : '/seller'}>
                 <ArrowLeft size={16} /> Workspace
@@ -146,13 +157,17 @@ export default function BusinessDashboard() {
             }}>
                 <h2 className="mb-3 font-bold">New location</h2>
                 <div className="grid gap-3 sm:grid-cols-2">
-                    <input className={field} name="name" maxLength={255} required placeholder="Branch name" aria-label="Branch name" />
+                    <input className={field} name="name" maxLength={255} required value={branchName}
+                        onChange={event => setBranchName(event.target.value)}
+                        placeholder={data.brand ? 'Branch name, e.g. Masaki' : 'Brand name'}
+                        aria-label={data.brand ? 'Branch name' : 'Brand name'} />
                     <input className={field} name="location" required placeholder="Street and area" aria-label="Street and area" />
-                    <select className={field} name="store_type" aria-label="Type of business">
+                    {!data.brand && <select className={field} name="store_type" aria-label="Type of business">
                         <option value="RESTAURANT">Restaurant</option><option value="SHOP">Shop</option>
-                    </select>
+                    </select>}
                     <input className={field} name="contact_phone" type="tel" maxLength={50} placeholder="Phone (optional)" aria-label="Contact phone" />
                 </div>
+                {data.brand && <p className="mt-4 font-semibold">{data.brand} - {branchName.trim() || 'Masaki'} branch</p>}
                 <p className="my-4 text-sm text-ui-muted">Each location has its own menu, payment details and team. Set these up before opening.</p>
                 <button className={primary} disabled={busy}>Create closed location</button>
             </form>}
@@ -175,6 +190,7 @@ export default function BusinessDashboard() {
                 return <article key={store.id} className={panel}>
                     <div className="mb-5 flex items-start justify-between gap-4">
                         <div className="min-w-0">
+                            {store.id === data.main_id && <p className="mb-1 text-xs font-semibold text-ui-muted">Main location</p>}
                             <h2 className="break-words text-xl font-bold"><StoreName business={store.is_business}>{store.name}</StoreName></h2>
                             <p className="mt-1 flex gap-1 text-sm text-ui-muted"><MapPin size={16} className="shrink-0" />{store.location}</p>
                         </div>
@@ -187,10 +203,12 @@ export default function BusinessDashboard() {
                             aria-expanded={expanded === store.id}><Users size={16} /> Team</button>
                         <button className={button} disabled={busy} onClick={() => {
                             const action = store.is_open ? 'close' : 'open';
-                            if (window.confirm('Confirm you want to ' + action + ' ' + store.name + ' for orders?')) edit({ action });
+                            ask({ title: store.is_open ? 'Close location?' : 'Open location?',
+                                text: store.name + (store.is_open ? ' will stop accepting orders.' : ' will start accepting orders.'),
+                                run: () => edit({ action }) });
                         }}>{store.is_open ? 'Close location' : 'Open location'}</button>
                     </div>}
-                    {available && expanded === store.id && <Team location={store} owner={data.owner} version={version} busy={busy} save={edit} />}
+                    {available && expanded === store.id && <Team ask={ask} location={store} owner={data.owner} version={version} busy={busy} save={edit} />}
                 </article>;
             })}
         </>}
