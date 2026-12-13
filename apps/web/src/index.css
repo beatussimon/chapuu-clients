@@ -505,6 +505,12 @@ body:has(.inbox-list[open]) { overflow: hidden; }
     padding-bottom: calc(var(--app-bottom-nav-height, 0px) + 5.25rem) !important;
   }
 }
+/* Responsive padding utilities must not override the measured bottom bar on tablets. */
+@media screen and (width < 64rem) {
+  .web-interface:has(> .bottom-nav) > main {
+    padding-bottom: calc(var(--app-bottom-nav-height, 4rem) + 1.5rem);
+  }
+}
 @media (width < 48rem) {
   .web-interface:has(.menu-builder, .stock-view, .booking-form, .thermal-receipt, .admin-shell):has(.inbox-bubble) .app-navigation:not(.bottom-nav) {
     padding-right: 4.25rem;

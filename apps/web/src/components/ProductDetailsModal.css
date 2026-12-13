@@ -73,6 +73,7 @@
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
+    padding-bottom: 1.5rem;
     scrollbar-color: var(--ui-border) transparent;
     scrollbar-width: thin;
 }
@@ -103,12 +104,16 @@
     font-variant-numeric: tabular-nums;
 }
 
-.product-sheet-content {
+.product-sheet-content,
+.product-sheet-more {
     min-width: 0;
-    padding: 1rem 1rem 1.5rem;
+    padding-inline: 1rem;
     max-width: 38rem;
     margin: 0 auto;
 }
+
+.product-sheet-content { padding-top: 1rem; }
+.product-sheet-more > * { min-width: 0; }
 
 .product-sheet-seller {
     margin-bottom: .35rem;
@@ -191,6 +196,7 @@
     scroll-margin: .75rem;
 }
 
+.product-sheet-content > section h3,
 .product-sheet-group legend,
 .product-sheet-related > h3,
 .product-sheet-reviews h3 {
@@ -417,7 +423,7 @@
     text-underline-offset: .2em;
 }
 
-@media (min-width: 48rem), (min-width: 40rem) and (max-height: 36rem) {
+@media (min-width: 48rem) {
     .product-sheet-layout {
         --gutter: max(1.5rem, (100% - var(--page-width)) / 2);
     }
@@ -426,36 +432,43 @@
         padding-block: .625rem;
     }
 
-    .product-sheet-body--with-image {
+    /* Keep both columns in one scroll area. The taller side sets the end
+       of the overview, and the lower sections start together. */
+    .product-sheet-overview--browse {
+        min-height: calc(100% + 1.5rem);
+    }
+
+    .product-sheet-body--with-image > :is(.product-sheet-overview, .product-sheet-more) {
         display: grid;
         grid-template-columns: min(47%, max(10rem, 100dvh - 11rem)) minmax(0, 34rem);
         justify-content: center;
         align-items: start;
         column-gap: clamp(1.5rem, 4vw, 3rem);
-        padding: .5rem var(--gutter) 1.5rem;
+        max-width: none;
+        padding: .5rem var(--gutter);
     }
 
     .product-sheet-visuals {
+        position: sticky;
+        top: .5rem;
         min-width: 0;
     }
 
-    .product-sheet-visuals:not(:has(.product-sheet-related)) {
-        position: sticky;
-        top: .5rem;
-    }
-
-    .product-sheet-media {
-        width: 100%;
-    }
-
-    .product-sheet-visuals .product-sheet-related {
-        padding-top: 0;
-        border-top: 0;
-    }
+    .product-sheet-media { width: 100%; }
 
     .product-sheet-body--with-image .product-sheet-content {
         margin: 0;
         padding: .5rem 0;
+    }
+
+    .product-sheet-body--with-image .product-sheet-reviews {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .product-sheet-body--with-image .product-sheet-related {
+        grid-column: 1;
+        grid-row: 1;
     }
 
     .product-sheet-title {

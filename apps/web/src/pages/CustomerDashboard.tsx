@@ -1,3 +1,4 @@
+import { storeDirections } from '../utils/storeContact';
 import { useAvailability } from '../hooks/useBillingLive';
 import { CategoryScroller } from '../components/CategoryScroller';
 import BrandMark from '../components/BrandMark';
@@ -127,7 +128,7 @@ export default function CustomerDashboard() {
     };
 
     const {
-        cart, addToCart, updateQuantity,
+        cart, updateQuantity,
         selectedStore, setSelectedStore, activeReservation, clearActiveReservation,
         savedStores, toggleSaveStore, token
     } = useAppStore();
@@ -247,7 +248,7 @@ export default function CustomerDashboard() {
     const productsArray = Array.isArray(products) ? products : [];
 
     // Filter products
-    const filteredProducts = productsArray.filter(p => {
+    const items = productsArray.filter(p => {
         const matchesSearch = !searchQuery ||
             p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
             (p.description && p.description.toLowerCase().includes(searchQuery.toLowerCase()));
@@ -255,20 +256,10 @@ export default function CustomerDashboard() {
         return matchesSearch && matchesCategory;
     });
 
-    // Keep category order while letting short categories share a row in the All view.
+    // Preserve the newest-first menu order when filtering.
     const categories = [...new Set(productsArray.map(p => p.category_name || 'Uncategorized'))];
-    const grouped = new Map<string, Product[]>();
-    for (const product of filteredProducts) {
-        const category = product.category_name || 'Uncategorized';
-        if (!grouped.has(category)) grouped.set(category, []);
-        grouped.get(category)!.push(product);
-    }
-    const items = Array.from(grouped.values()).flat();
     const productGrid = 'grid grid-cols-2 gap-x-3 gap-y-5 lg:gap-x-5 ' + responsiveProductColumns;
-    const directionsUrl = selectedStore.latitude != null && selectedStore.longitude != null
-        ? `https://www.google.com/maps/dir/?api=1&destination=${selectedStore.latitude},${selectedStore.longitude}`
-        : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selectedStore.name + ' ' + selectedStore.location)}`;
-
+    const directionsUrl = storeDirections(selectedStore);
     const isSaved = !!token && Array.isArray(savedStores) && savedStores.includes(selectedStore.id);
 
     return (
@@ -335,7 +326,7 @@ export default function CustomerDashboard() {
                         )}
                     </div>
                     <div className="col-span-2 flex flex-wrap items-center gap-x-4 text-sm sm:col-span-1 sm:col-start-2 sm:gap-x-6">
-                                {selectedStore.location && (
+                                {directionsUrl && (
                                     <a href={directionsUrl} target="_blank" rel="noopener noreferrer"
                                         className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-ui-text hover:underline">
                                         <Navigation size={14} /> Directions
@@ -561,7 +552,7 @@ export default function CustomerDashboard() {
                         Retry
                     </button>
                 </div>
-            ) : filteredProducts.length === 0 ? (
+            ) : items.length === 0 ? (
                 <div className="flex flex-col items-center gap-3 px-4 py-12 text-center">
                     <UtensilsCrossed className="size-8 text-ui-muted" aria-hidden="true" />
                     <p className="font-semibold text-ui-text">
@@ -653,12 +644,10 @@ export default function CustomerDashboard() {
                                             <button
                                                 onClick={() => {
                                                     triggerHaptic(hapticPatterns.light);
-                                                    if (p.options?.length) return openProduct(p);
-                                                    if (!addToCart(p, 1)) return;
-                                                    if (window.matchMedia('(min-width: 64rem)').matches) toast.success(`Added ${p.name}`, { position: 'bottom-center', duration: 1500 });
+                                                    openProduct(p);
                                                 }}
                                                 className="flex min-h-9 items-center gap-1 rounded-full bg-emerald-700 px-2.5 py-1 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 cursor-pointer"
-                                                title={p.options?.length ? "Choose options" : "Add to Cart"}
+                                                title={p.options?.length ? "Choose options" : "View product and add to cart"}
                                             >
                                                 <Plus size={12} aria-hidden="true" />
                                                 <span>{p.options?.length ? 'Choose' : 'Add'}</span>

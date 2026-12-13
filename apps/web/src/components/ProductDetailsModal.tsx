@@ -8,13 +8,11 @@ import { useAppStore } from '../store/useStore';
 import apiClient from '../api/client';
 import toast from 'react-hot-toast';
 import OptimizedImage from './OptimizedImage';
+import ProductSeller from './ProductSeller';
 import { RelatedProducts } from './RelatedProducts';
 import { CustomerReviews } from './CustomerReviews';
 import { availableQuantity, initialOptions, limits, unitPrice, validGroup } from '../utils/productOptions';
 import './ProductDetailsModal.css';
-
-// Keep the reading order in sync with the two-column layout in ProductDetailsModal.css.
-const wideSheet = '(min-width: 48rem), (min-width: 40rem) and (max-height: 36rem)';
 
 type Props = {
     product: Product;
@@ -68,17 +66,7 @@ function ProductForm({ product, store, onRelated, onClose, initialItem, onConfir
     const choicesId = (groupId: string) => headingId + '-choices-' + groupId;
     const feedback = reason || error || (attempted && missing ? 'Review your choice for ' + missing.title + '.' : '');
 
-    const [wide, setWide] = useState(() => window.matchMedia(wideSheet).matches);
-    useEffect(() => {
-        const media = window.matchMedia(wideSheet);
-        const update = () => setWide(media.matches);
-        media.addEventListener('change', update);
-        return () => media.removeEventListener('change', update);
-    }, []);
-    const belowPhoto = wide && images.length > 0;
-    const related = onRelated && store && !initialItem && !onConfirm
-        ? <RelatedProducts product={product} store={store} onSelect={onRelated} />
-        : null;
+    const browsing = store && !initialItem && !onConfirm;
 
     function confirm() {
         if (reason) return;
@@ -109,92 +97,96 @@ function ProductForm({ product, store, onRelated, onClose, initialItem, onConfir
 
     return <>
         <div className={'product-sheet-body' + (images.length ? ' product-sheet-body--with-image' : '')}>
-            {images.length > 0 && <div className="product-sheet-visuals">
-                <div className="product-sheet-media">
-                    <OptimizedImage key={image} eager src={images[image]} alt={product.name} placeholderType="product"
-                        wrapperClassName="product-sheet-image" className="h-full w-full object-cover" />
-                    {images.length > 1 && <button type="button" className="product-sheet-gallery"
-                        onClick={() => setImage(nextImage)} aria-label={'Show product photo ' + (nextImage + 1) + ' of ' + images.length}>
-                        <span aria-live="polite">{image + 1} / {images.length}</span>
-                        <ArrowRight size={16} aria-hidden="true" />
-                    </button>}
-                </div>
-                {belowPhoto && related}
-            </div>}
-            <div className="product-sheet-content">
-                <header className="product-sheet-intro">
-                    {sellerName && <p className="product-sheet-seller">{sellerName}</p>}
-                    <h2 id={headingId} className="product-sheet-title">{product.name}</h2>
-                    <div className="product-sheet-meta">
-                        <strong>{formatPrice(product.price)}</strong>
-                        {!onConfirm && (reviewSummary || groups.length > 0) && <button type="button"
-                            className="product-sheet-review-jump"
-                            aria-label={reviewSummary ? reviewSummary + ' out of 5, ' + reviewCount + (reviewCount === 1 ? ' review' : ' reviews') : undefined}
-                            onClick={() => {
-                                reviews.current?.focus({ preventScroll: true });
-                                reviews.current?.scrollIntoView({ block: 'start' });
-                            }}>
-                            {reviewSummary ? <>
-                                <ReviewStar size={15} />
-                                <span>{reviewSummary}</span>
-                                <span className="product-sheet-review-count">({reviewCount.toLocaleString()})</span>
-                            </> : <><MessageSquare size={16} aria-hidden="true" /> Reviews</>}
+            <div className={'product-sheet-overview' + (browsing ? ' product-sheet-overview--browse' : '')}>
+                {images.length > 0 && <div className="product-sheet-visuals">
+                    <div className="product-sheet-media">
+                        <OptimizedImage key={image} eager src={images[image]} alt={product.name} placeholderType="product"
+                            wrapperClassName="product-sheet-image" className="h-full w-full object-cover" />
+                        {images.length > 1 && <button type="button" className="product-sheet-gallery"
+                            onClick={() => setImage(nextImage)} aria-label={'Show product photo ' + (nextImage + 1) + ' of ' + images.length}>
+                            <span aria-live="polite">{image + 1} / {images.length}</span>
+                            <ArrowRight size={16} aria-hidden="true" />
                         </button>}
-                        {Number(prep) > 0 && <span><Clock size={16} aria-hidden="true" />{prep} min prep</span>}
-                        {Number.isFinite(capacity) && <span>{capacity} available</span>}
                     </div>
-                    {product.description && <p className="product-sheet-description">{product.description}</p>}
-
-                </header>
-                {reviewChanges && <p role="status" className="product-sheet-notice">
-                    The menu changed. Review your choices before updating.
-                </p>}
-                {groups.map(group => {
-                    const single = group.type === 'single';
-                    const value = selections[group.id];
-                    const selected = Array.isArray(value) ? value : value ? [value] : [];
-                    const [min, max] = limits(group);
-                    const hint = single ? 'Choose one' : min === max ? 'Choose ' + min
-                        : min ? 'Choose ' + min + ' to ' + max : 'Choose up to ' + max;
-                    const choices = single && !min ? [{ id: '', name: 'None', price_delta: 0 }, ...group.choices] : group.choices;
-                    const id = choicesId(group.id);
-                    return <fieldset key={group.id} id={id} tabIndex={-1} className="product-sheet-group"
-                        aria-describedby={id + '-hint'}>
-                        <legend>{group.title}</legend>
-                        <div id={id + '-hint'} className="product-sheet-group-hint">
-                            <p>{min ? 'Required' : 'Optional'} · {hint}</p>
-                            {!single && <span>{selected.length}/{max} selected</span>}
-                        </div>
-                        <div className="product-sheet-choices">
-                            {choices.map(choice => {
-                                const checked = single ? choice.id === value : selected.includes(choice.id);
-                                const capped = !single && !checked && selected.length >= max;
-                                const delta = Number(choice.price_delta ?? 0);
-                                return <label key={choice.id} className="product-sheet-choice">
-                                    <input type={single ? 'radio' : 'checkbox'} name={id} checked={checked} disabled={capped}
-                                        onChange={() => {
-                                            const next = single ? choice.id : checked
-                                                ? selected.filter(id => id !== choice.id) : [...selected, choice.id];
-                                            setError('');
-                                            setSelections({ ...selections, [group.id]: next });
-                                        }} />
-                                    <span className="product-sheet-choice-mark" aria-hidden="true">
-                                        {!single && <Check size={12} strokeWidth={3} />}
-                                    </span>
-                                    <span className="product-sheet-choice-name">{choice.name}</span>
-                                    {delta !== 0 && <span className="product-sheet-choice-price">
-                                        {delta > 0 ? '+' : '−'}{formatPrice(Math.abs(delta))}
-                                    </span>}
-                                </label>;
-                            })}
-                        </div>
-                    </fieldset>;
-                })}
-                {!belowPhoto && related}
-                {!onConfirm && <div className="product-sheet-reviews" ref={reviews} tabIndex={-1} role="region" aria-label="Customer reviews">
-                    <CustomerReviews productId={product.id} />
                 </div>}
+                <div className="product-sheet-content">
+                    <header className="product-sheet-intro">
+                        {sellerName && <p className="product-sheet-seller">{sellerName}</p>}
+                        <h2 id={headingId} className="product-sheet-title">{product.name}</h2>
+                        <div className="product-sheet-meta">
+                            <strong>{formatPrice(product.price)}</strong>
+                            {!onConfirm && (reviewSummary || groups.length > 0) && <button type="button"
+                                className="product-sheet-review-jump"
+                                aria-label={reviewSummary ? reviewSummary + ' out of 5, ' + reviewCount + (reviewCount === 1 ? ' review' : ' reviews') : undefined}
+                                onClick={() => {
+                                    reviews.current?.focus({ preventScroll: true });
+                                    reviews.current?.scrollIntoView({ block: 'start' });
+                                }}>
+                                {reviewSummary ? <>
+                                    <ReviewStar size={15} />
+                                    <span>{reviewSummary}</span>
+                                    <span className="product-sheet-review-count">({reviewCount.toLocaleString()})</span>
+                                </> : <><MessageSquare size={16} aria-hidden="true" /> Reviews</>}
+                            </button>}
+                            {Number(prep) > 0 && <span><Clock size={16} aria-hidden="true" />{prep} min prep</span>}
+                            {Number.isFinite(capacity) && <span>{capacity} available</span>}
+                        </div>
+                        {product.description && <p className="product-sheet-description">{product.description}</p>}
+
+                    </header>
+                    {reviewChanges && <p role="status" className="product-sheet-notice">
+                        The menu changed. Review your choices before updating.
+                    </p>}
+                    {groups.map(group => {
+                        const single = group.type === 'single';
+                        const value = selections[group.id];
+                        const selected = Array.isArray(value) ? value : value ? [value] : [];
+                        const [min, max] = limits(group);
+                        const hint = single ? 'Choose one' : min === max ? 'Choose ' + min
+                            : min ? 'Choose ' + min + ' to ' + max : 'Choose up to ' + max;
+                        const choices = single && !min ? [{ id: '', name: 'None', price_delta: 0 }, ...group.choices] : group.choices;
+                        const id = choicesId(group.id);
+                        return <fieldset key={group.id} id={id} tabIndex={-1} className="product-sheet-group"
+                            aria-describedby={id + '-hint'}>
+                            <legend>{group.title}</legend>
+                            <div id={id + '-hint'} className="product-sheet-group-hint">
+                                <p>{min ? 'Required' : 'Optional'} · {hint}</p>
+                                {!single && <span>{selected.length}/{max} selected</span>}
+                            </div>
+                            <div className="product-sheet-choices">
+                                {choices.map(choice => {
+                                    const checked = single ? choice.id === value : selected.includes(choice.id);
+                                    const capped = !single && !checked && selected.length >= max;
+                                    const delta = Number(choice.price_delta ?? 0);
+                                    return <label key={choice.id} className="product-sheet-choice">
+                                        <input type={single ? 'radio' : 'checkbox'} name={id} checked={checked} disabled={capped}
+                                            onChange={() => {
+                                                const next = single ? choice.id : checked
+                                                    ? selected.filter(id => id !== choice.id) : [...selected, choice.id];
+                                                setError('');
+                                                setSelections({ ...selections, [group.id]: next });
+                                            }} />
+                                        <span className="product-sheet-choice-mark" aria-hidden="true">
+                                            {!single && <Check size={12} strokeWidth={3} />}
+                                        </span>
+                                        <span className="product-sheet-choice-name">{choice.name}</span>
+                                        {delta !== 0 && <span className="product-sheet-choice-price">
+                                            {delta > 0 ? '+' : '−'}{formatPrice(Math.abs(delta))}
+                                        </span>}
+                                    </label>;
+                                })}
+                            </div>
+                        </fieldset>;
+                    })}
+                    {browsing && <ProductSeller store={store} product={product} />}
+                </div>
             </div>
+            {!onConfirm && <div className="product-sheet-more">
+                {browsing && onRelated && <RelatedProducts product={product} store={store} onSelect={onRelated} />}
+                <div className="product-sheet-reviews" ref={reviews} tabIndex={-1} role="region" aria-label="Customer reviews">
+                    <CustomerReviews productId={product.id} />
+                </div>
+            </div>}
         </div>
         <footer className="product-sheet-footer">
             {feedback && <p className="product-sheet-feedback" role="status">{feedback}</p>}

@@ -832,7 +832,7 @@ function AppLayout() {
           ? "flex-1 w-full" 
           : isPOSPage
             ? "flex-1 w-full bg-dark-950 overflow-hidden" 
-            : `flex-1 w-full max-w-[1600px] mx-auto p-4 sm:p-6 lg:p-8 ${isWebView ? '' : 'pb-[calc(1rem+var(--app-bottom-nav-height,0px))] lg:pb-8'}`
+            : "flex-1 w-full max-w-[1600px] mx-auto p-4 sm:p-6 lg:p-8"
       }>
         <Suspense fallback={
           <div role="status" className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-ui-muted">
