@@ -322,6 +322,91 @@
     vertical-align: middle;
 }
 
+.admin-dashboard .record-table th,
+.admin-dashboard .record-table button {
+    overflow-wrap: normal;
+}
+
+.admin-dashboard .record-table-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    border-width: 1px;
+    padding: .25rem .625rem;
+    border-radius: 999px;
+    font-size: .8125rem;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: normal;
+    white-space: nowrap;
+}
+
+.admin-dashboard .record-table-badge svg {
+    flex-shrink: 0;
+}
+
+.record-table-container-commissions {
+    overflow-x: auto;
+}
+
+@container (width > 43em) {
+    .record-table-container-commissions :is(th, td):not(:first-child) {
+        text-align: right;
+        white-space: nowrap;
+    }
+    .record-table-container-commissions :is(th, td):first-child {
+        min-width: 10rem;
+        padding-inline-start: 0;
+    }
+    .record-table-container-commissions :is(th, td):last-child {
+        padding-inline-end: 0;
+    }
+    .record-table-container-roles :is(th, td):nth-child(2) {
+        min-width: 11rem;
+    }
+    .record-table-container-roles :is(th, td):last-child {
+        min-width: 12rem;
+    }
+    .record-table-container-applications .record-table-desktop {
+        overflow-wrap: normal;
+    }
+}
+
+@container (43em < width < 57em) {
+    .admin-dashboard .record-table :is(th, td) {
+        padding-inline: .375rem;
+    }
+}
+
+@container (width <= 43em) {
+    .record-table-container-commissions .record-table-value {
+        text-align: end;
+    }
+    .record-table-container-commissions .record-table tbody td:first-child {
+        display: block;
+        margin-bottom: .375rem;
+    }
+    .record-table-container-commissions td:first-child .record-table-label {
+        display: none;
+    }
+    .record-table-container-commissions td:first-child .record-table-value {
+        text-align: start;
+    }
+    .record-table-container-commissions .record-table-label {
+        flex-basis: 6.5rem;
+    }
+}
+
+@container (width < 20em) {
+    .record-table-container-roles .record-table-label {
+        flex-basis: 100%;
+        margin-bottom: .2rem;
+    }
+    .record-table-container-roles .record-table-value {
+        text-align: start;
+    }
+}
+
 .admin-dashboard .recharts-legend-item-text,
 .admin-dashboard .recharts-tooltip-item {
     color: var(--ui-text) !important;

@@ -35,6 +35,10 @@ const formatDateTimeLocal = (isoString) => {
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
 
+function storeTypeLabel(type) {
+    return type === 'SHOP' ? 'Shop' : type === 'RESTAURANT' ? 'Restaurant' : type;
+}
+
 const ADMIN_SECTIONS = [
     { id: 'ANALYTICS', label: 'Analytics', icon: BarChart3 },
     { id: 'MANAGEMENT', label: 'Stores Hub', icon: Store },
@@ -1447,11 +1451,9 @@ export default function AdminDashboard() {
                                 const storeOwnerName = users.find(u => u.id === s.owner)?.username || `Owner #${s.owner}`;
                                 return (
                                     <div key={s.id} className={`p-3 sm:p-4 rounded-xl transition-colors flex flex-col group ${s.is_active ? 'bg-ui-inset' : 'admin-error-bg'}`}>
-                                        <div className="flex flex-wrap justify-between items-start gap-2 mb-2">
-                                            <h3 className="font-bold text-base text-ui-text group-hover:text-[var(--admin-accent-text)] transition-colors leading-snug break-words"><StoreName business={s.is_business}>{s.name}</StoreName></h3>
-                                            <span className={`text-xs font-semibold px-2 py-0.5 rounded max-w-full ${s.store_type === 'SHOP' ? 'admin-accent-bg admin-accent-text' : 'admin-warning-bg admin-warning-text'}`}>
-                                                {s.store_type}
-                                            </span>
+                                        <div className="mb-2 space-y-1">
+                                            <h3 className="font-bold text-base text-ui-text leading-snug break-words"><StoreName business={s.is_business}>{s.name}</StoreName></h3>
+                                            <p className="text-xs text-ui-muted">{storeTypeLabel(s.store_type)}</p>
                                         </div>
                                         {(() => {
                                             if (!s.free_trial_start || !s.free_trial_end) return null;
@@ -1688,7 +1690,7 @@ export default function AdminDashboard() {
                             <thead role="rowgroup" className="bg-ui-panel text-ui-muted border-b border-ui-border">
                                 <tr role="row" className="font-semibold">
                                     <th role="columnheader" className="p-4">Username</th>
-                                    <th role="columnheader" className="p-4">Assigned Role</th>
+                                    <th role="columnheader" className="p-4">Assigned role</th>
                                     <th role="columnheader" className="p-4">Store branch</th>
                                     <th role="columnheader" className="p-4 text-center">Status</th>
                                 </tr>
@@ -1846,7 +1848,7 @@ export default function AdminDashboard() {
                                 <table role="table" aria-label="Seller applications" className="record-table text-left">
                                     <thead role="rowgroup">
                                         <tr role="row" className="bg-ui-inset text-ui-muted border-b border-ui-border">
-                                            <th role="columnheader" className="p-4 font-semibold">Store Name</th>
+                                            <th role="columnheader" className="p-4 font-semibold">Store name</th>
                                             <th role="columnheader" className="p-4 font-semibold">Applicant</th>
                                             <th role="columnheader" className="p-4 font-semibold">Type</th>
                                             <th role="columnheader" className="p-4 font-semibold">Status</th>
@@ -1866,7 +1868,7 @@ export default function AdminDashboard() {
                                                     <div className="record-table-desktop text-xs text-ui-muted">{app.contact_phone}</div>
                                                 </RecordCell>
                                                 <RecordCell label="Type" className="record-table-desktop p-4 font-medium">
-                                                    {app.store_type || '—'}
+                                                    {storeTypeLabel(app.store_type) || '—'}
                                                 </RecordCell>
                                                 <RecordCell label="Status" className="p-4">
                                                     <span className={`record-table-badge px-2.5 py-1 text-xs font-semibold rounded-full border ${
@@ -1875,7 +1877,7 @@ export default function AdminDashboard() {
                                                         app.status === 'AWAITING_SIGNATURE' ? 'admin-violet-bg admin-violet-text admin-violet-border' :
                                                         'admin-warning-bg admin-warning-text admin-warning-border'
                                                     }`}>
-                                                        {app.status?.replaceAll('_', ' ')}
+                                                        {app.status?.replaceAll('_', ' ').toLowerCase().replace(/^./, letter => letter.toUpperCase())}
                                                     </span>
                                                 </RecordCell>
                                                 <RecordCell label="Date" className="record-table-desktop p-4 text-ui-muted tabular-nums">
@@ -1897,7 +1899,7 @@ export default function AdminDashboard() {
                                                         <dl>
                                                             <div><dt>Location</dt><dd>{app.location || '—'}</dd></div>
                                                             <div><dt>Phone</dt><dd>{app.contact_phone || '—'}</dd></div>
-                                                            <div><dt>Type</dt><dd>{app.store_type || '—'}</dd></div>
+                                                            <div><dt>Type</dt><dd>{storeTypeLabel(app.store_type) || '—'}</dd></div>
                                                             <div><dt>Applied</dt><dd>{new Date(app.created_at).toLocaleDateString()}</dd></div>
                                                         </dl>
                                                     </details>
@@ -2338,10 +2340,9 @@ export default function AdminDashboard() {
                                     <table role="table" aria-label="Store commissions" className="record-table text-left text-ui-muted">
                                         <thead role="rowgroup" className="bg-ui-panel text-ui-muted border-b border-ui-border font-bold">
                                             <tr role="row" className="font-semibold">
-                                                <th role="columnheader" className="p-4">Store Name</th>
-                                                <th role="columnheader" className="p-4">Vendor Profile</th>
+                                                <th role="columnheader" className="p-4">Store</th>
                                                 <th role="columnheader" className="p-4">Gross sales</th>
-                                                <th role="columnheader" className="p-4">Accrued commission</th>
+                                                <th role="columnheader" className="p-4">Commission</th>
                                                 <th role="columnheader" className="p-4">Settled</th>
                                                 <th role="columnheader" className="p-4">Outstanding</th>
                                                 <th role="columnheader" className="p-4 text-center">Status</th>
@@ -2354,21 +2355,15 @@ export default function AdminDashboard() {
                                                 return (
                                                     <tr role="row" key={s.store_id} className="hover:bg-ui-inset transition-colors border-ui-border">
                                                         <RecordCell label="Store" className="p-4 font-semibold text-ui-text">
-                                                            <div className="flex flex-wrap items-center gap-2">
-                                                                <Store size={14} className="text-ui-muted shrink-0" aria-hidden="true" />
-                                                                <span><StoreName business={s.store_is_business}>{s.store_name}</StoreName></span>
-                                                                <span className="text-xs font-semibold bg-ui-inset px-1.5 py-0.5 rounded text-ui-muted">
-                                                                    {s.store_type}
-                                                                </span>
+                                                            <StoreName business={s.store_is_business}>{s.store_name}</StoreName>
+                                                            <div className="mt-1 text-xs font-normal text-ui-muted">
+                                                                {s.store_type && <>{storeTypeLabel(s.store_type)} · </>}@{s.owner_username}
                                                             </div>
-                                                        </RecordCell>
-                                                        <RecordCell label="Vendor" className="p-4 text-ui-muted">
-                                                            @{s.owner_username}
                                                         </RecordCell>
                                                         <RecordCell label="Gross sales" className="p-4 tabular-nums font-semibold text-ui-text">
                                                             {formatPrice(s.total_sales)}
                                                         </RecordCell>
-                                                        <RecordCell label="Accrued commission" className="p-4 tabular-nums font-semibold text-ui-text">
+                                                        <RecordCell label="Commission" className="p-4 tabular-nums font-semibold text-ui-text">
                                                             {formatPrice(s.total_commission)}
                                                         </RecordCell>
                                                         <RecordCell label="Settled" className="p-4 tabular-nums font-semibold admin-success-text">
@@ -2382,28 +2377,28 @@ export default function AdminDashboard() {
                                                             )}
                                                         </RecordCell>
                                                         <RecordCell label="Status" className="p-4">
-                                                            <div className="flex justify-center">
-                                                                {s.billing_paused ? <span className="admin-error-text font-semibold">Paused</span> : isPending ? (
-                                                                    <span className="px-2.5 py-1 rounded-full record-table-badge text-xs font-semibold admin-info-bg admin-info-text border admin-info-border inline-flex items-center gap-1">
-                                                                        <RefreshCw size={10} className="animate-spin-slow" /> {s.pending_invoice_count} Review
-                                                                    </span>
-                                                                ) : hasOutstanding ? (
-                                                                    <span className="px-2.5 py-1 rounded-full record-table-badge text-xs font-semibold admin-warning-bg admin-warning-text border admin-warning-border inline-flex items-center gap-1">
-                                                                        <AlertTriangle size={10} /> {s.unpaid_invoice_count} unpaid
-                                                                    </span>
-                                                                ) : (
-                                                                    <span className="px-2.5 py-1 rounded-full record-table-badge text-xs font-semibold admin-success-bg admin-success-text border admin-success-border inline-flex items-center gap-1">
-                                                                        <Check size={10} /> Clear
-                                                                    </span>
-                                                                )}
-                                                            </div>
+                                                            {s.billing_paused ? (
+                                                                <span className="record-table-badge admin-error-bg admin-error-text admin-error-border">Paused</span>
+                                                            ) : isPending ? (
+                                                                <span className="record-table-badge admin-info-bg admin-info-text admin-info-border">
+                                                                    <RefreshCw size={13} aria-hidden="true" /> {s.pending_invoice_count} to review
+                                                                </span>
+                                                            ) : hasOutstanding ? (
+                                                                <span className="record-table-badge admin-warning-bg admin-warning-text admin-warning-border">
+                                                                    <AlertTriangle size={14} aria-hidden="true" /> {s.unpaid_invoice_count} unpaid
+                                                                </span>
+                                                            ) : (
+                                                                <span className="record-table-badge admin-success-bg admin-success-text admin-success-border">
+                                                                    <Check size={14} aria-hidden="true" /> Clear
+                                                                </span>
+                                                            )}
                                                         </RecordCell>
                                                     </tr>
                                                 );
                                             })}
                                             {billingData.length === 0 && (
                                                 <tr role="row">
-                                                    <td role="cell" colSpan="7" className="record-table-empty py-12 text-center text-xs text-ui-muted">
+                                                    <td role="cell" colSpan="6" className="record-table-empty py-12 text-center text-xs text-ui-muted">
                                                         No store commission records matched search parameters.
                                                     </td>
                                                 </tr>
@@ -2707,7 +2702,7 @@ export default function AdminDashboard() {
                                     </div>
                                     <div className="bg-ui-inset p-4 rounded-2xl">
                                         <p className="text-xs uppercase text-ui-muted font-bold mb-1">Store Details</p>
-                                        <p className="text-sm text-ui-text font-medium">{previewApp.store_name} ({previewApp.store_type})</p>
+                                        <p className="text-sm text-ui-text font-medium">{previewApp.store_name} ({storeTypeLabel(previewApp.store_type)})</p>
                                         <p className="text-xs text-ui-muted">{previewApp.location}</p>
                                     </div>
                                 </div>

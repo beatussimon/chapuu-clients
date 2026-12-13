@@ -541,13 +541,14 @@ export default function Checkout() {
                                         exit={{ opacity: 0, height: 0 }}
                                         className="space-y-2 overflow-hidden mt-4 pt-4 border-t border-ui-border"
                                     >
-                                        <label className="text-sm font-medium text-ui-muted">
+                                        <label htmlFor="checkout-table" className="text-sm font-medium text-ui-muted">
                                             {selectedStore.requires_table_for_dine_in !== false ? "Select Table" : "Select Table (Optional)"}
                                         </label>
                                         <select
+                                            id="checkout-table"
                                             value={selectedTable}
                                             onChange={(e) => setSelectedTable(e.target.value)}
-                                            className="w-full bg-ui-canvas rounded-xl px-4 py-3 text-sm text-ui-text focus:outline-none focus:border-ui-focus transition-all appearance-none"
+                                            className="w-full bg-ui-canvas rounded-xl px-4 py-3 text-sm text-ui-text focus:outline-none focus:border-ui-focus transition-all"
                                         >
                                             {selectedStore.requires_table_for_dine_in !== false ? (
                                                 <option value="" disabled>Choose your table...</option>

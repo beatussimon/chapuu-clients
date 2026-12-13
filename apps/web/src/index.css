@@ -123,6 +123,31 @@ body {
   border-radius: 9999px;
 }
 
+/* One inset chevron for single-choice dropdowns. Keep native listboxes and high-contrast controls. */
+@media not (forced-colors: active) {
+  :root {
+    --ui-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='%2318181b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+
+  :root[data-theme="dark"] {
+    --ui-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='%23fafafa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+
+  :root select:not([multiple], [size]:not([size="1"])) {
+    appearance: none;
+    background-image: var(--ui-select-arrow);
+    background-position: right .875rem center;
+    background-repeat: no-repeat;
+    background-size: 1rem 1rem;
+    padding-inline: 1rem 2.5rem;
+    text-overflow: ellipsis;
+  }
+
+  :root select:dir(rtl) {
+    background-position: left .875rem center;
+  }
+}
+
 .app-navigation :focus-visible,
 .app-drawer :focus-visible {
   outline: 2px solid var(--ui-focus);

@@ -793,8 +793,11 @@ function AppLayout() {
           {branchAdmin && <Link className="text-sm font-bold" to="/seller/locations">Branch</Link>}
           <span ref={setBellHost} />
           <ThemeToggle {...themeSettings} />
-          <button type="button" aria-label="Sign out" className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full hover:bg-ui-inset"
-            onClick={() => clearAuth(true)}><LogOut size={18}/><span className="hidden text-sm sm:inline">Sign out</span></button>
+          <button type="button" aria-label="Sign out" title="Sign out"
+            className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border border-ui-border bg-ui-inset text-sm font-semibold text-ui-text transition-colors hover:border-ui-error-border hover:bg-ui-error-bg hover:text-ui-error-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus sm:px-4"
+            onClick={() => clearAuth(true)}>
+            <LogOut size={17} aria-hidden="true" /><span className="hidden sm:inline">Sign out</span>
+          </button>
         </header>}
         <Toaster position="bottom-right" />
         <main className={printing ? undefined : "mx-auto max-w-[1600px] p-4 sm:p-6 lg:p-8"}>
