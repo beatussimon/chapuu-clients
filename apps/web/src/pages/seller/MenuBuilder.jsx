@@ -15,7 +15,15 @@ import ProductModifierEditor from './ProductModifierEditor';
 import ProductPhotoInput from './ProductPhotoInput';
 import { createModifierDraft, prepareProductModifiers } from './productModifiers';
 
-export default function MenuBuilder() {
+function loadCatalog(sid, signal) {
+    return Promise.all([
+        loadDashboardList('/categories/', { store: sid }, signal),
+        loadDashboardList('/products/', { store: sid }, signal),
+    ]);
+}
+
+export default function MenuBuilder({ activeStoreId }) {
+    const initialStoreId = useRef(activeStoreId);
     const [categories, setCategories] = useState([]);
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -48,10 +56,7 @@ export default function MenuBuilder() {
     }, [loading, sharedProductId]);
 
     const fetchData = (sid) => {
-        Promise.all([
-            loadDashboardList('/categories/', { store: sid }),
-            loadDashboardList('/products/', { store: sid })
-        ]).then(([categories, products]) => {
+        loadCatalog(sid).then(([categories, products]) => {
             setCategories(categories);
             setProducts(products);
             setLoading(false);
@@ -62,22 +67,31 @@ export default function MenuBuilder() {
     };
 
     useEffect(() => {
-        apiClient.get('/stores/my_store/')
-            .then(res => {
-                if (res.data && res.data.id) {
-                    const sid = res.data.id;
-                    setStoreId(sid);
-                    setOffer(res.data);
-                    fetchData(sid);
-                } else {
-                    setLoading(false);
-                }
-            })
-            .catch(err => {
-                setLoading(false);
-                toast.error("You don't have an active store to manage.");
-                console.error("Failed to load store for MenuBuilder:", err);
-            });
+        const controller = new AbortController();
+        const { signal } = controller;
+        async function openMenu() {
+            // Fetch current discount settings alongside the catalog when navigating from the dashboard.
+            const sid = initialStoreId.current;
+            const [{ data: store }, catalog] = await Promise.all([
+                apiClient.get('/stores/my_store/', { signal }),
+                sid ? loadCatalog(sid, signal) : null,
+            ]);
+            if (signal.aborted || !store?.id) return;
+            const [categories, products] = sid === store.id ? catalog : await loadCatalog(store.id, signal);
+            if (signal.aborted) return;
+            setStoreId(store.id);
+            setOffer(store);
+            setCategories(categories);
+            setProducts(products);
+        }
+        openMenu().catch(error => {
+            if (signal.aborted) return;
+            toast.error("Failed to load store and catalog data");
+            console.error("Failed to open menu:", error);
+        }).finally(() => {
+            if (!signal.aborted) setLoading(false);
+        });
+        return () => controller.abort();
     }, []);
 
 

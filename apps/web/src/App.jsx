@@ -1,3 +1,4 @@
+import { sellerLink, sellerPages } from './utils/sellerPages';
 import { ListSkeleton, PageSkeleton } from './components/LoadingSkeleton';
 import { productReference } from './utils/publicLinks';
 import { StoreName } from './components/SellerBadge';
@@ -39,16 +40,16 @@ const BusinessAgreement = lazy(() => import('./components/BusinessAgreement'));
 const BusinessDashboard = lazy(() => import('./pages/BusinessDashboard'));
 const SellerDashboard = lazy(() => import('./pages/SellerDashboard'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
-const MenuBuilder = lazy(() => import('./pages/seller/MenuBuilder'));
-const SellerAnalytics = lazy(() => import('./pages/seller/SellerAnalytics'));
+const MenuBuilder = lazy(sellerPages.get('/seller/menu'));
+const SellerAnalytics = lazy(sellerPages.get('/seller/analytics'));
 const DeliveryDashboard = lazy(() => import('./pages/staff/DeliveryDashboard'));
-const InventoryDashboard = lazy(() => import('./pages/InventoryDashboard'));
-const ReservationManager = lazy(() => import('./pages/ReservationManager'));
-const TableQRCodes = lazy(() => import('./pages/TableQRCodes'));
-const TVSettings = lazy(() => import('./pages/TVSettings'));
+const InventoryDashboard = lazy(sellerPages.get('/seller/inventory'));
+const ReservationManager = lazy(sellerPages.get('/seller/reservations'));
+const TableQRCodes = lazy(sellerPages.get('/seller/qrcodes'));
+const TVSettings = lazy(sellerPages.get('/seller/tv'));
 const PublicDisplay = lazy(() => import('./pages/PublicDisplay'));
 const CustomerProfile = lazy(() => import('./pages/CustomerProfile'));
-const PointOfSale = lazy(() => import('./pages/seller/PointOfSale'));
+const PointOfSale = lazy(sellerPages.get('/seller/pos'));
 const OrderVerification = lazy(() => import('./pages/OrderVerification'));
 const StoreBrandingPrint = lazy(() => import('./pages/admin/StoreBrandingPrint'));
 const PrintReceipt = lazy(() => import('./pages/seller/PrintReceipt'));
@@ -399,6 +400,7 @@ function BottomNav({ liveOrder, moreMenuOpen, onToggleMore, moreTrigger }) {
         return (
           <Link
             key={path}
+            {...sellerLink(path)}
             to={path === '/search' && pathname === '/' ? searchLink(search) : path}
             aria-label={path === '/orders' && liveOrder ? 'Orders, live order' : path === '/cart' && count ? 'Cart, ' + count + ' items' : undefined}
             aria-current={active ? 'page' : undefined}
@@ -569,7 +571,7 @@ function BottomDrawer({ onClose, onAgreement, storeId, themeSettings }) {
                 </button>
               );
               return (
-                <Link key={link.path} to={link.path} onClick={onClose} className={row}
+                <Link key={link.path} to={link.path} {...sellerLink(link.path)} onClick={onClose} className={row}
                   aria-current={location.pathname === link.path ? 'page' : undefined}>
                   {label}
                   {link.count > 0 && <span className="ml-auto min-w-6 rounded-full bg-ui-inset px-2 text-center text-sm leading-6 tabular-nums">{link.count}</span>}
@@ -605,7 +607,15 @@ function AppLayout() {
   const [ownedStore, setOwnedStore] = useState(null);
   const branchAdmin = useAppStore(state => state.currentUser?.branch_admin_for);
   const accountId = useAppStore(state => state.currentUser?.id);
-  const storeId = ownedStore?.accountId === accountId && ownedStore?.role === userRole ? ownedStore?.id : null;
+  // Undefined while the account lookup is pending, null if a tool needs to retry it.
+  const activeStore = ownedStore && ownedStore.accountId === accountId && ownedStore.role === userRole
+    ? (ownedStore.id ? ownedStore : null) : undefined;
+  const storeId = activeStore?.id ?? null;
+  function updateStoreProfile(data) {
+    setOwnedStore(current => current && current.accountId === accountId && current.id === data.id
+      ? { ...current, name: data.name, store_type: data.store_type, is_business: data.is_business }
+      : current);
+  }
   const themeSettings = useTheme();
   const moreTrigger = useRef(null);
   const location = useLocation();
@@ -670,9 +680,11 @@ function AppLayout() {
     if (!token || userRole !== 'SELLER') return;
     const controller = new AbortController();
     apiClient.get('/stores/my_store/', { signal: controller.signal }).then(({ data }) => {
-      if (!controller.signal.aborted) setOwnedStore({ id: data?.id, public_id: data?.public_id, name: data?.name, is_business: data?.is_business, accountId, role: userRole });
+      if (!controller.signal.aborted) setOwnedStore({ id: data?.id, public_id: data?.public_id, name: data?.name, store_type: data?.store_type, is_business: data?.is_business, accountId, role: userRole });
     }).catch(error => {
-      if (!controller.signal.aborted) console.error('Failed to fetch my store', error);
+      if (controller.signal.aborted) return;
+      setOwnedStore({ accountId, role: userRole });
+      console.error('Failed to fetch my store', error);
     });
     return () => controller.abort();
   }, [token, userRole, accountId, businessOwner]);
@@ -848,7 +860,7 @@ function AppLayout() {
           <ThemeToggle {...themeSettings} />
         </div>}
       </header>}
-      {!hideNavigation && <TopNavigation storeId={storeId && (ownedStore.public_id || storeId)} storeBusiness={ownedStore?.is_business} storeName={userRole === 'SELLER' && storeId ? ownedStore.name : undefined} setBellHost={setBellHost} setSearchHost={setSearchHost} themeSettings={themeSettings} onChooseLocation={() => setIsLocationModalOpen(true)} />}
+      {!hideNavigation && <TopNavigation storeId={storeId && (ownedStore.public_id || storeId)} storeBusiness={activeStore?.is_business} storeName={userRole === 'SELLER' && storeId ? ownedStore.name : undefined} setBellHost={setBellHost} setSearchHost={setSearchHost} themeSettings={themeSettings} onChooseLocation={() => setIsLocationModalOpen(true)} />}
       <Toaster
         position="bottom-right"
         containerStyle={{ bottom: 'calc(16px + var(--app-bottom-nav-height, 0px) + max(var(--mobile-cart-space, 0px), var(--inbox-space, 0px)))' }}
@@ -899,15 +911,15 @@ function AppLayout() {
             <Route path="/reserve" element={<ProtectedRoute><ReservationForm /></ProtectedRoute>} />
             <Route path="/profile" element={<ProtectedRoute><CustomerProfile /></ProtectedRoute>} />
             <Route path="/renew" element={<ProtectedRoute>{paused || userRole === 'SELLER' ? <SellerBilling renewal /> : <Navigate to="/" replace />}</ProtectedRoute>} />
-            <Route path="/seller" element={<ProtectedRoute role={paused ? 'CUSTOMER' : 'SELLER'}>{paused ? <SellerBilling renewal /> : <SellerDashboard businessInHeader={businessOwner && !hideNavigation} />}</ProtectedRoute>} />
+            <Route path="/seller" element={<ProtectedRoute role={paused ? 'CUSTOMER' : 'SELLER'}>{paused ? <SellerBilling renewal /> : <SellerDashboard onProfileSaved={updateStoreProfile} businessInHeader={businessOwner && !hideNavigation} />}</ProtectedRoute>} />
             <Route path="/seller/tv" element={<ProtectedRoute role="SELLER"><TVSettings storeId={storeId} /></ProtectedRoute>} />
-            <Route path="/seller/locations" element={<ProtectedRoute role="SELLER">{businessOwner === false ? <Navigate to="/seller" replace /> : <SellerDashboard businessInHeader={businessOwner && !hideNavigation} />}</ProtectedRoute>} />
-            <Route path="/seller/menu" element={<ProtectedRoute role="SELLER"><MenuBuilder /></ProtectedRoute>} />
+            <Route path="/seller/locations" element={<ProtectedRoute role="SELLER">{businessOwner === false ? <Navigate to="/seller" replace /> : <SellerDashboard onProfileSaved={updateStoreProfile} businessInHeader={businessOwner && !hideNavigation} />}</ProtectedRoute>} />
+            <Route path="/seller/menu" element={<ProtectedRoute role="SELLER"><MenuBuilder key={accountId} activeStoreId={storeId} /></ProtectedRoute>} />
             <Route path="/seller/reservations" element={<ProtectedRoute role="SELLER"><ReservationManager storeId={storeId} /></ProtectedRoute>} />
-            <Route path="/seller/inventory" element={<ProtectedRoute role="SELLER"><InventoryDashboard /></ProtectedRoute>} />
-            <Route path="/seller/pos" element={<ProtectedRoute role="SELLER"><PointOfSale /></ProtectedRoute>} />
-            <Route path="/seller/analytics" element={<ProtectedRoute role="SELLER"><SellerAnalytics /></ProtectedRoute>} />
-            <Route path="/seller/qrcodes" element={<ProtectedRoute role="SELLER"><TableQRCodes /></ProtectedRoute>} />
+            <Route path="/seller/inventory" element={<ProtectedRoute role="SELLER"><InventoryDashboard key={accountId} activeStore={activeStore} /></ProtectedRoute>} />
+            <Route path="/seller/pos" element={<ProtectedRoute role="SELLER"><PointOfSale key={accountId} activeStore={activeStore} /></ProtectedRoute>} />
+            <Route path="/seller/analytics" element={<ProtectedRoute role="SELLER"><SellerAnalytics key={accountId} activeStore={activeStore} /></ProtectedRoute>} />
+            <Route path="/seller/qrcodes" element={<ProtectedRoute role="SELLER"><TableQRCodes key={accountId} activeStore={activeStore} /></ProtectedRoute>} />
             <Route path="/orders/:orderId/receipt" element={<ProtectedRoute><PrintReceipt /></ProtectedRoute>} />
             <Route path="/seller/print-receipt/:orderId" element={<ProtectedRoute role="SELLER"><PrintReceipt /></ProtectedRoute>} />
             <Route path="/admin" element={<ProtectedRoute role="ADMIN"><AdminDashboard /></ProtectedRoute>} />

@@ -1,11 +1,10 @@
 import { disposeSocket } from '../utils/liveSocket';
-import { storePath, validReference } from '../utils/publicLinks';
+import { validReference } from '../utils/publicLinks';
 import { StoreName } from '../components/SellerBadge';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
-import { QRCodeSVG } from 'qrcode.react';
-import { ChefHat, CircleCheck, Clock3, Maximize, Store } from 'lucide-react';
+import { ChefHat, CircleCheck, Clock3, Maximize } from 'lucide-react';
 import BrandMark from '../components/BrandMark';
 import { BACKEND_URL } from '../api/client';
 import { resolveMediaUrl } from '../utils/imageUtils';
@@ -154,18 +153,23 @@ function Feature({ slide, name }) {
     </section>;
 }
 
-function Menu({ menu, tick, limit }) {
-    const { rows, pages, index } = pageOf(menu, limit, tick);
-    return <section className="tv-menu">
-        <div className="tv-menu-head"><h2>Menu</h2>{pages > 1 && <span>{index + 1} / {pages}</span>}</div>
+function Menu({ rows, limit }) {
+    return <section className="tv-menu" aria-label="Products">
         {rows.length ? <ul style={{'--rows':limit}}>{rows.map(item => <li key={item.id}>
             <Media key={item.photo} src={item.photo} className="tv-thumb"/>
             <span>{item.name}</span><b>{money(item.price)}</b>
-        </li>)}</ul> : <p className="tv-empty">Ask at the counter for the menu.</p>}
+        </li>)}</ul> : <p className="tv-empty">Ask at the counter for available items.</p>}
     </section>;
 }
 
 const stages = [['QUEUED','In queue',Clock3],['PREPARING','Preparing',ChefHat],['READY','Ready',CircleCheck]];
+function OrderCode({ order }) {
+    const code = String(order.code ?? order.id);
+    const lastDash = code.lastIndexOf('-');
+    if (lastDash < 0) return <b>{code}</b>;
+    return <b className="tv-order-code"><span className="tv-order-day">{code.slice(0, lastDash + 1)}</span>{code.slice(lastDash + 1)}</b>;
+}
+
 function Queue({ orders, tick, status, limit }) {
     return <div className="tv-queue">{stages.map((stage) => {
         const [state,label,Icon] = stage;
@@ -174,7 +178,7 @@ function Queue({ orders, tick, status, limit }) {
         return <section key={state} className={'tv-stage tv-' + state}>
             <h2><Icon aria-hidden="true"/>{label}<small>{pages > 1 ? (index + 1) + '/' + pages : list.length}</small></h2>
             {rows.length ? <ul style={{'--rows':limit}}>{rows.map(order => <li key={order.id}>
-                <b>{order.code ?? order.id}</b><span>{order.table_number ? 'Table ' + order.table_number : order.fulfillment_mode === 'DELIVERY' ? 'Delivery' : ''}</span>
+                <OrderCode order={order} /><span>{order.table_number ? 'Table ' + order.table_number : order.fulfillment_mode === 'DELIVERY' ? 'Delivery' : ''}</span>
             </li>)}</ul> : <p className="tv-empty">{status === 'Reconnecting' ? 'Checking orders…' : state === 'READY' ? 'Watch for your number' : 'No orders yet'}</p>}
         </section>;
     })}</div>;
@@ -198,32 +202,36 @@ function Board({ id, override }) {
     const tick = Math.floor(seconds/settings.seconds);
     const rotation = busy ? Math.floor(tick/2) : tick;
     const photo = <Feature slide={slides[rotation % Math.max(1,slides.length)]} name={name}/>;
-    const list = <Menu menu={menu} tick={rotation} limit={busy ? 5 : 6}/>;
-    const menuUrl = new URL(id ? storePath({handle:catalog?.handle, id}) : '/',window.location.origin).href;
+    const showMenu = mode !== 'orders' && (!busy || tick % 2 === 1);
+    const limit = busy ? 5 : 6;
+    const { rows, pages, index } = pageOf(menu, limit, rotation);
     function fullscreen() {
-        if (document.fullscreenElement) { document.exitFullscreen(); return; }
         enableSound();
         document.documentElement.requestFullscreen?.().catch(() => {});
     }
     return <div className={'tv-board tv-mode-' + (busy ? 'hybrid' : mode === 'orders' ? 'orders' : 'menu')}>
         <header>
-            <div className="tv-brand"><BrandMark light className="tv-mark"/>CHAPUU</div>
-            <div className="tv-time"><time>{clock.format(new Date())}</time>
+            <div className="tv-brand">
+                <BrandMark light className="tv-mark"/>CHAPUU
+            </div>
+            <h1 className="tv-store">{name}</h1>
+            <div className="tv-time">
+                <div className="tv-clock">
+                    <button type="button" className="tv-fullscreen" aria-label="Enter fullscreen" title="Enter fullscreen" onClick={fullscreen}>
+                        <Maximize aria-hidden="true"/>
+                    </button>
+                    {showMenu && pages > 1 && <span className="tv-page">Page {index + 1}/{pages}</span>}
+                    <time>{clock.format(new Date())}</time>
+                </div>
                 {mode !== 'menu' && <span data-live={status === 'Live'}>{status}</span>}
             </div>
-            <div className="tv-store"><h1>{name}</h1><Media key={catalog?.image} src={catalog?.image} className="tv-logo" fallback={<Store/>}/></div>
         </header>
         {!catalog ? <div className="tv-unavailable">{missing ? 'This store is currently unavailable' : 'Connecting to the store…'}</div> :
             <div className="tv-body">
                 {(busy || mode === 'orders') && <Queue orders={orders} status={status} tick={Math.floor(seconds/7)} limit={portrait ? (busy ? 4 : 7) : 6}/>}
                 {mode !== 'orders' && (!busy || tick%2 === 0) && photo}
-                {mode !== 'orders' && (!busy || tick%2 === 1) && list}
+                {showMenu && <Menu rows={rows} limit={limit} />}
             </div>}
-        {catalog && <footer>
-            <QRCodeSVG value={menuUrl} size={120} marginSize={3} title="Open the menu"/>
-            <div><strong>Scan to order</strong><span>View the full menu on Chapuu</span></div>
-            <button type="button" aria-label="Toggle fullscreen" onClick={fullscreen}><Maximize/></button>
-        </footer>}
     </div>;
 }
 

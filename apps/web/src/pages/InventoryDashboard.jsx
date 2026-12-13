@@ -10,7 +10,7 @@ import toast from 'react-hot-toast';
 import apiClient from '../api/client';
 import OptimizedImage from '../components/OptimizedImage';
 
-export default function InventoryDashboard() {
+export default function InventoryDashboard({ activeStore }) {
     const [inventory, setInventory] = useState([]);
     const [products, setProducts] = useState([]);
     const [ingredients, setIngredients] = useState([]);
@@ -27,12 +27,13 @@ export default function InventoryDashboard() {
     const request = useRef(null);
     const [failed, setFailed] = useState(false);
     const fetchData = useCallback(async () => {
+        if (activeStore === undefined) return;
         request.current?.abort();
         const controller = new AbortController();
         request.current = controller;
         const { signal } = controller;
         try {
-            const { data: store } = await apiClient.get('/stores/my_store/', { signal });
+            const store = activeStore ?? (await apiClient.get('/stores/my_store/', { signal })).data;
             if (!store?.id) throw new Error('Store unavailable');
             const [stock, catalog, materials, formulas] = await Promise.all(
                 ['/inventory/', '/products/', '/ingredients/', '/recipes/'].map(path =>
@@ -48,7 +49,7 @@ export default function InventoryDashboard() {
         } catch {
             if (!signal.aborted) setFailed(true);
         }
-    }, []);
+    }, [activeStore]);
 
     useEffect(() => {
         const initial = setTimeout(fetchData, 0);

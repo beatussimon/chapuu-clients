@@ -1,3 +1,4 @@
+import { sellerLink } from '../utils/sellerPages';
 import { StoreName } from './SellerBadge';
 import { workspaceLinks } from './workspaceLinks';
 import React, { useState, useRef, useEffect, useId } from 'react';
@@ -154,7 +155,7 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({ themeControl, 
             <section key={section.title} aria-label={section.title} className="mt-3">
               <h3 className="text-sm px-3 font-semibold text-ui-muted">{section.title}</h3>
               {section.items.map(({ path, label, Icon }) => (
-                <Link key={path} to={path} onClick={() => setIsOpen(false)}
+                <Link key={path} to={path} {...sellerLink(path)} onClick={() => setIsOpen(false)}
                   className="flex min-h-11 items-center gap-3 rounded-full px-3 text-sm font-medium hover:bg-ui-inset">
                   <Icon size={18} className="text-ui-muted" aria-hidden="true" />
                   {label}

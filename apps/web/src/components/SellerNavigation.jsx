@@ -1,4 +1,5 @@
-import { NavLink } from 'react-router-dom';
+import { sellerLink } from '../utils/sellerPages';
+import { Link, NavLink } from 'react-router-dom';
 import { StoreName } from './SellerBadge';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Building2, ChevronDown, FileSignature, LayoutDashboard, ListOrdered, MapPin, Menu, PanelLeftClose, PanelLeftOpen, RefreshCw, Store, X } from 'lucide-react';
@@ -180,10 +181,10 @@ export default function SellerNavigation({
                     </div>
                     <div className="ml-auto flex shrink-0 items-center justify-end gap-1.5 sm:gap-2">
                         {canLaunchPos && (
-                            <a href="/seller/pos" aria-label="Launch POS" className="seller-nav-focus inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--ui-primary)] px-3 max-[23rem]:px-2 text-sm font-semibold text-[var(--ui-on-primary)] hover:opacity-85 sm:px-4">
+                            <Link to="/seller/pos" {...sellerLink('/seller/pos')} aria-label="Launch POS" className="seller-nav-focus inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--ui-primary)] px-3 max-[23rem]:px-2 text-sm font-semibold text-[var(--ui-on-primary)] hover:opacity-85 sm:px-4">
                                 <ListOrdered size={17} aria-hidden="true" className="max-[28rem]:hidden" />
                                 <span><span className="max-[34rem]:hidden">Launch </span>POS</span>
-                            </a>
+                            </Link>
                         )}
                         <button
                             type="button"

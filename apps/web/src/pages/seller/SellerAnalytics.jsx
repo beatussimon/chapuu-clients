@@ -42,8 +42,9 @@ function presetRange(preset) {
     return { from: localDate(start), to: localDate(today) };
 }
 
-export default function SellerAnalytics() {
-    const [storeDetails, setStoreDetails] = useState(null);
+export default function SellerAnalytics({ activeStore }) {
+    const [fallbackStore, setFallbackStore] = useState(null);
+    const storeDetails = activeStore ?? fallbackStore;
     const [data, setData] = useState(null);
     const [activePreset, setActivePreset] = useState(2);
     const [custom, setCustom] = useState(() => presetRange(PRESETS[2]));
@@ -56,10 +57,13 @@ export default function SellerAnalytics() {
     const loading = resultKey !== requestKey;
 
     useEffect(() => {
-        apiClient.get('/stores/my_store/')
-            .then(res => setStoreDetails(res.data))
-            .catch(() => setStoreDetails(false));
-    }, []);
+        if (activeStore !== null) return;
+        const controller = new AbortController();
+        apiClient.get('/stores/my_store/', { signal: controller.signal })
+            .then(res => setFallbackStore(res.data))
+            .catch(() => { if (!controller.signal.aborted) setFallbackStore(false); });
+        return () => controller.abort();
+    }, [activeStore]);
 
     useEffect(() => {
         if (invalid || !storeDetails?.id) return;

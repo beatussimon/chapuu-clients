@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import { sellerLink } from '../utils/sellerPages';
 import { RowsSkeleton } from '../components/LoadingSkeleton';
 import { StoreName } from '../components/SellerBadge';
 import PaymentNumbers from './PaymentNumbers';
@@ -51,8 +53,8 @@ function Ticket({b,now}) {
             {['PENDING','CONFIRMED'].includes(b.status) && <button disabled={busy} onClick={()=>confirm('Release this table? Record the deposit outcome under Decisions.') && act('cancel')}>Cancel</button>}
         </div>
         {b.status==='ACTIVE' && (b.verified_at ?
-            <a className="action" href={'/seller/pos?store='+b.store+'&booking='+b.id}>Settle in POS</a> : <button disabled={busy} onClick={()=>act('close')}>Close walk-in</button>)}
-        {b.receipt_order && <a className="action" href={'/seller/print-receipt/'+(b.receipt_public_id ?? b.receipt_order)}>Print receipt</a>}
+            <Link className="action" to={'/seller/pos?store='+b.store+'&booking='+b.id} {...sellerLink('/seller/pos')}>Settle in POS</Link> : <button disabled={busy} onClick={()=>act('close')}>Close walk-in</button>)}
+        {b.receipt_order && <Link className="action" to={'/seller/print-receipt/'+(b.receipt_public_id ?? b.receipt_order)}>Print receipt</Link>}
         {b.outcome && <p>{b.outcome} · {b.bill_total ? 'Bill '+amount(b.bill_total) : b.outcome_note}</p>}
         {b.reference && !b.outcome && ['CANCELLED','NO_SHOW'].includes(b.status) &&
             <form onSubmit={e=>{e.preventDefault();if(confirm('Save this final offline decision?'))act('resolve',Object.fromEntries(new FormData(e.currentTarget)));}}>

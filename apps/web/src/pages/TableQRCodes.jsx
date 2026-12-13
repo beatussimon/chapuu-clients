@@ -76,7 +76,7 @@ function QRCard({ id, label, value, filename, storeName, seats }) {
     );
 }
 
-export default function TableQRCodes() {
+export default function TableQRCodes({ activeStore }) {
     const [tables, setTables] = useState([]);
     const [loading, setLoading] = useState(true);
     const storeAppUrl = window.location.origin;
@@ -90,30 +90,24 @@ export default function TableQRCodes() {
     const [submitting, setSubmitting] = useState(false);
 
     useEffect(() => {
-        apiClient.get('/stores/my_store/')
-            .then(res => {
-                const store = res.data;
-                if (store && store.id) {
-                    const sid = store.id;
-                    setStoreId(sid);
-                    setStoreInfo(store);
-                    return apiClient.get(`/stores/${sid}/tables/`);
-                } else {
-                    setLoading(false);
-                    return Promise.reject("No store found.");
-                }
-            })
-            .then(res => {
-                if (res) {
-                    setTables(Array.isArray(res.data) ? res.data : []);
-                    setLoading(false);
-                }
-            })
-            .catch(err => {
-                console.error(err);
-                setLoading(false);
-            });
-    }, []);
+        if (activeStore === undefined) return;
+        const controller = new AbortController();
+        const { signal } = controller;
+        async function loadTables() {
+            const store = activeStore ?? (await apiClient.get('/stores/my_store/', { signal })).data;
+            if (!store?.id || signal.aborted) return;
+            setStoreId(store.id);
+            setStoreInfo(store);
+            const { data } = await apiClient.get(`/stores/${store.id}/tables/`, { signal });
+            if (!signal.aborted) setTables(Array.isArray(data) ? data : []);
+        }
+        loadTables().catch(err => {
+            if (!signal.aborted) console.error(err);
+        }).finally(() => {
+            if (!signal.aborted) setLoading(false);
+        });
+        return () => controller.abort();
+    }, [activeStore]);
 
     const handleAddTable = (e) => {
         e.preventDefault();

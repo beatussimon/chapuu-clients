@@ -79,7 +79,7 @@ const parseTime12h = (time12hStr) => {
     return `${formattedHours}:${minutesStr}`;
 };
 
-export default function SellerDashboard({ businessInHeader = false }) {
+export default function SellerDashboard({ businessInHeader = false, onProfileSaved }) {
     const [orders, setOrders] = useState([]);
     const [orderSyncFailed, setOrderSyncFailed] = useState(false);
     const [printingOrder, setPrintingOrder] = useState(null);
@@ -1517,6 +1517,7 @@ export default function SellerDashboard({ businessInHeader = false }) {
                                     toast.success('Store profile updated!', { id: toastId });
                                     if (res.data) {
                                         setStoreDetails(res.data);
+                                        onProfileSaved?.(res.data);
                                         setEditLocation(res.data.location || '');
                                         setEditLatitude(res.data.latitude || '');
                                         setEditLongitude(res.data.longitude || '');

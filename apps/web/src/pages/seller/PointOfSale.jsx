@@ -92,7 +92,7 @@ function SaleDiscounts({ cart, amount, extras, formatPrice, onApply, close }) {
     </dialog>;
 }
 
-export default function PointOfSale() {
+export default function PointOfSale({ activeStore }) {
     const navigate = useNavigate();
     const [params,setParams] = useSearchParams();
     const storeId = Number(params.get('store'));
@@ -136,10 +136,13 @@ export default function PointOfSale() {
     const searchInputRef = useRef(null);
 
     useEffect(() => {
-        if (!token) return;
+        if (!token || activeStore === undefined) return;
 
         const controller = new AbortController();
-        apiClient.get(storeId ? '/stores/'+storeId+'/' : '/stores/my_store/', { signal: controller.signal }).then(async ({ data: store }) => {
+        const request = activeStore && (!storeId || Number(activeStore.id) === storeId)
+            ? Promise.resolve({ data: activeStore })
+            : apiClient.get(storeId ? '/stores/'+storeId+'/' : '/stores/my_store/', { signal: controller.signal });
+        request.then(async ({ data: store }) => {
             if (controller.signal.aborted) return;
             if (!store?.id) throw new Error('POS requires a store');
             const catalog = await loadDashboardList('/products/', { store: store.id, page_size: 100 }, controller.signal);
@@ -155,7 +158,7 @@ export default function PointOfSale() {
         });
 
         return () => controller.abort();
-    }, [token,storeId]);
+    }, [token,storeId,activeStore]);
 
     useEffect(()=>{
         if(!storeDetails || storeDetails.store_type!=='RESTAURANT' || !['SELLER','ADMIN','SUPERUSER'].includes(userRole))return;
