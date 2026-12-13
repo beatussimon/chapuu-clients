@@ -1917,7 +1917,7 @@ export default function SellerDashboard({ businessInHeader = false }) {
 
             {/* Other views omitted for brevity, adding back QR and NOTICES */}
             {activeView === 'TEAM' && (userRole === 'SELLER' || userRole === 'ADMIN' || userRole === 'SUPERUSER') && (
-                <section aria-label="Staff">
+                <section aria-label="Staff" className="@container">
                     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                         <p className="text-sm text-ui-muted">{staffState === 'ready' ? staffList.filter(person => person.is_active).length + ' active · ' + staffList.length + ' total' : staffState === 'loading' ? 'Loading team…' : 'Could not load staff'}</p>
                         {staffState === 'error' && <button onClick={fetchStaff}>Retry</button>}
@@ -1925,10 +1925,10 @@ export default function SellerDashboard({ businessInHeader = false }) {
                             <UserPlus size={17} /> Add staff
                         </button>
                     </div>
-                    <div className="grid gap-3">
+                    <div className="grid grid-cols-1 gap-x-5 gap-y-3 @[30rem]:grid-cols-2 @[48rem]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
                         {staffList.map(staff => (
-                            <article key={staff.id} className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl bg-ui-panel p-4 text-sm">
-                                <div className="flex min-w-0 flex-1 basis-52 items-center gap-3">
+                            <article key={staff.id} className="col-span-full grid grid-cols-subgrid items-center gap-y-3 rounded-2xl bg-ui-panel p-4 text-sm">
+                                <div className="flex min-w-0 items-center gap-3">
                                     <span className="grid size-11 shrink-0 place-items-center rounded-full bg-ui-inset font-semibold" aria-hidden="true">
                                         {(staff.first_name?.[0] || staff.username?.[0])?.toUpperCase()}{staff.last_name?.[0]?.toUpperCase()}
                                     </span>
@@ -1937,10 +1937,10 @@ export default function SellerDashboard({ businessInHeader = false }) {
                                         <p className="text-ui-muted">@{staff.username}{staff.store_name && <> · <StoreName business={staff.store_is_business}>{staff.store_name}</StoreName></>}</p>
                                     </div>
                                 </div>
-                                <div className="flex flex-1 basis-52 flex-wrap items-center gap-x-4 gap-y-1">
+                                <div className="grid min-w-0 grid-cols-[5.25rem_1fr] items-center gap-x-4 gap-y-1">
                                     <span>{{CHEF:'Chef',ACCOUNTANT:'Accountant',DELIVERY:'Delivery'}[staff.role] || staff.role}</span>
                                     <span className={staff.is_active ? 'text-ui-success-text' : 'text-ui-error-text'}>{staff.is_active ? 'Active' : 'Inactive'}</span>
-                                    {staff.phone_number && <a href={'tel:' + staff.phone_number} className="flex w-full items-center gap-1.5 text-ui-muted"><Phone size={14}/>{staff.phone_number}</a>}
+                                    {staff.phone_number && <a href={'tel:' + staff.phone_number} className="col-span-full flex min-w-0 items-center gap-1.5 text-ui-muted"><Phone size={14}/>{staff.phone_number}</a>}
                                 </div>
                                 <div className="flex flex-wrap items-center gap-2">
                                     <button onClick={() => setTeamAction({ staff, action: 'reset_password' })} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-ui-inset px-3 font-medium">
@@ -1953,7 +1953,7 @@ export default function SellerDashboard({ businessInHeader = false }) {
                                 </div>
                             </article>
                         ))}
-                        {staffState === 'ready' && !staffList.length && <p className="py-8 text-center text-ui-muted">Add a chef, cashier or driver to get started.</p>}
+                        {staffState === 'ready' && !staffList.length && <p className="col-span-full py-8 text-center text-ui-muted">Add a chef, cashier or driver to get started.</p>}
                     </div>
                 </section>
             )}
