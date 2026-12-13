@@ -105,6 +105,8 @@ function StoreGallery({ photos, name, start, close }: {
 export default function CustomerDashboard() {
     const [products, setProducts] = useState<Product[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
+    const [menuError, setMenuError] = useState(false);
+    const [menuRetry, setMenuRetry] = useState(0);
     const [userPoints, setUserPoints] = useState<number | null>(null);
     const [searchQuery, setSearchQuery] = useState<string>('');
     const [activeCategory, setActiveCategory] = useState<string | null>(null);
@@ -166,29 +168,45 @@ export default function CustomerDashboard() {
         if (!storeId) return;
         const controller = new AbortController();
         setLoading(true);
+        setMenuError(false);
         setProducts([]);
         setGalleryStart(null);
 
+        let pending = false;
         const fetchStoreData = () => {
+            if (pending || controller.signal.aborted || document.hidden) return;
+            pending = true;
             apiClient.get(`/products/?store=${storeId}`, { signal: controller.signal })
                 .then(res => {
                     if (controller.signal.aborted) return;
                     const data = res.data?.results || (Array.isArray(res.data) ? res.data : []);
                     const unique = Array.from(new Map(data.map((item: Product) => [item.id, item])).values()) as Product[];
+                    setMenuError(false);
                     setProducts(unique);
-                    setLoading(false);
                 })
-                .catch(err => {
-                    if (controller.signal.aborted) return;
-                    console.error("Failed to load menu: " + err.message);
-                    setLoading(false);
+                .catch(() => {
+                    if (!controller.signal.aborted) {
+                        setMenuError(true);
+                        setProducts([]);
+                    }
+                })
+                .finally(() => {
+                    pending = false;
+                    if (!controller.signal.aborted) setLoading(false);
                 });
         };
 
         fetchStoreData();
         const interval = setInterval(fetchStoreData, 45000);
-        return () => { controller.abort(); clearInterval(interval); };
-    }, [storeId]);
+        document.addEventListener('visibilitychange', fetchStoreData);
+        window.addEventListener('online', fetchStoreData);
+        return () => {
+            controller.abort();
+            clearInterval(interval);
+            document.removeEventListener('visibilitychange', fetchStoreData);
+            window.removeEventListener('online', fetchStoreData);
+        };
+    }, [storeId, menuRetry]);
 
     // Highlight product from search or navigation state
     useEffect(() => {
@@ -532,6 +550,13 @@ export default function CustomerDashboard() {
                             </div>
                         </div>
                     ))}
+                </div>
+            ) : menuError ? (
+                <div role="status" className="space-y-3 px-4 py-12 text-center">
+                    <p>We could not refresh this menu. Check your connection and try again.</p>
+                    <button type="button" className="font-semibold underline" onClick={() => setMenuRetry(value => value + 1)}>
+                        Retry
+                    </button>
                 </div>
             ) : filteredProducts.length === 0 ? (
                 <div className="flex flex-col items-center gap-3 px-4 py-12 text-center">

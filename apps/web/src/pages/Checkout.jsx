@@ -52,6 +52,9 @@ export default function Checkout() {
     const activeReservation = booking?.store === selectedStoreId && booking?.id ? booking.id : null;
     const availability = useAvailability();
     const [unavailable, setUnavailable] = useState(null);
+    const requestRef = useRef(null);
+    const [paymentInfo, setPaymentInfo] = useState(null);
+    const [paymentRetry, setPaymentRetry] = useState(0);
     const isShop = selectedStore?.store_type === 'SHOP';
     const defaultMode = isShop ? 'PICKUP' : (localStorage.getItem('scanned_table_id') ? 'DINE_IN' : 'TAKEAWAY');
     const [fulfillmentMode, setFulfillmentMode] = useState(defaultMode);
@@ -152,11 +155,26 @@ export default function Checkout() {
                 .then(res => setTables(Array.isArray(res.data) ? res.data : []))
                 .catch(err => console.error("Could not fetch tables", err));
             
-            // Re-fetch store details to get latest payment methods
-            const controller = new AbortController();
-            apiClient.get(`/stores/${selectedStoreId}/`, { signal: controller.signal })
+        }
+    }, [selectedStoreId]);
+
+    useEffect(() => {
+        if (!selectedStoreId) return;
+        let controller;
+        const refresh = () => {
+            controller?.abort();
+            setPaymentInfo(null);
+            if (document.hidden) return;
+            controller = new AbortController();
+            const { signal } = controller;
+            apiClient.get(`/stores/${selectedStoreId}/`, { signal })
                 .then(res => {
-                    if (controller.signal.aborted) return;
+                    if (signal.aborted) return;
+                    if (res.data?.id !== selectedStoreId) {
+                        setPaymentInfo({ storeId: selectedStoreId, failed: true });
+                        return;
+                    }
+                    setPaymentInfo({ storeId: selectedStoreId, methods: res.data.payment_methods });
                     setUnavailable(null);
                     // Update global state if data differs
                     const store = useAppStore.getState();
@@ -165,11 +183,20 @@ export default function Checkout() {
                     }
                 })
                 .catch(err => {
-                    if (!controller.signal.aborted && err.response?.status === 404) setUnavailable(selectedStoreId);
+                    if (signal.aborted) return;
+                    if (err.response?.status === 404) setUnavailable(selectedStoreId);
+                    setPaymentInfo({ storeId: selectedStoreId, failed: true });
                 });
-            return () => controller.abort();
-        }
-    }, [selectedStoreId, availability]);
+        };
+        refresh();
+        document.addEventListener('visibilitychange', refresh);
+        window.addEventListener('online', refresh);
+        return () => {
+            controller?.abort();
+            document.removeEventListener('visibilitychange', refresh);
+            window.removeEventListener('online', refresh);
+        };
+    }, [selectedStoreId, availability, paymentRetry]);
 
     if (selectedStoreId && unavailable === selectedStoreId) return (
         <section role="status" className="mx-auto max-w-md py-16 text-center text-ui-text">
@@ -204,12 +231,17 @@ export default function Checkout() {
         );
     }
 
-    const paymentMethods = Array.isArray(selectedStore.payment_methods) ? selectedStore.payment_methods.filter(method => method.is_active) : [];
+    const verifiedStore = paymentInfo?.storeId === selectedStoreId && !paymentInfo?.failed;
+    const paymentMethods = verifiedStore && Array.isArray(paymentInfo.methods)
+        ? paymentInfo.methods.filter(method => method.is_active) : [];
     const cartTotal = storeCart.reduce((sum, item) => sum + unitPrice(item) * item.quantity, 0);
 
-    const requestRef = useRef(null);
     const handleCheckout = async () => {
         if (isCheckingOut) return;
+        if (!isInstantPayment && !verifiedStore) {
+            toast.error('Wait for the store payment details to load before submitting.');
+            return;
+        }
         if (!activeReservation && fulfillmentMode === 'DINE_IN' && !selectedTable) {
             const tableRequired = selectedStore?.requires_table_for_dine_in !== false;
             if (tableRequired) {
@@ -621,7 +653,18 @@ export default function Checkout() {
                                 <>
                                     <h3 className="text-base font-bold mb-3 text-ui-text">Proof of payment</h3>
                                     
-                                    {paymentMethods.length > 0 ? (
+                                    {!verifiedStore ? (
+                                        <div className="mb-4 text-sm" role="status">
+                                            {paymentInfo?.failed ? (
+                                                <>
+                                                    <p>Could not verify payment details. Wait before sending money.</p>
+                                                    <button type="button" className="font-semibold underline" onClick={() => setPaymentRetry(n => n + 1)}>
+                                                        Retry
+                                                    </button>
+                                                </>
+                                            ) : 'Checking current payment details…'}
+                                        </div>
+                                    ) : paymentMethods.length > 0 ? (
                                         <div className="mb-5 space-y-4">
                                             <p className="text-sm text-ui-muted">Pay using one of these methods, then attach your receipt.</p>
                                             {paymentMethods.map(pm => (
