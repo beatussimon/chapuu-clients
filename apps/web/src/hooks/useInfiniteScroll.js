@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import apiClient from '../api/client';
 
-const emptyPage = { items: [], count: null, page: 0, hasMore: false, error: null, isLoadingMore: false };
+const emptyPage = { metadata: null, items: [], count: null, page: 0, hasMore: false, error: null, isLoadingMore: false };
 
 export default function useInfiniteScroll(endpoint, params = {}, enabled = true) {
     const [result, setResult] = useState(null);
@@ -20,12 +20,13 @@ export default function useInfiniteScroll(endpoint, params = {}, enabled = true)
         }).then(({ data }) => {
             if (controller.signal.aborted) return;
 
-            const results = data?.results ?? data;
+            const { results, ...metadata } = Array.isArray(data) ? { results: data } : data ?? {};
             const items = Array.isArray(results) ? results : [];
             setResult({
                 query,
                 page,
                 items: [...previous.items, ...items],
+                metadata: page === 1 ? metadata : previous.metadata,
                 count: data?.count ?? previous.items.length + items.length,
                 hasMore: Boolean(data?.next),
                 error: null,
@@ -70,6 +71,7 @@ export default function useInfiniteScroll(endpoint, params = {}, enabled = true)
     return {
         items: current.items,
         count: current.count,
+        metadata: current.metadata,
         loadMore,
         hasMore: current.hasMore,
         isLoading: enabled && current === emptyPage,

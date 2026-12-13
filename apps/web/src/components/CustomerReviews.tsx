@@ -1,22 +1,58 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { X } from 'lucide-react';
+import { Star, X } from 'lucide-react';
+import { ratingSummary } from '../utils/ratingSummary';
 import { ReviewStar } from './ReviewStars';
 import useInfiniteScroll from '../hooks/useInfiniteScroll';
 import type { Review, Store } from '../types';
 
 type Target = { productId: number; storeId?: never } | { storeId: number; productId?: never };
 
+function RatingSummary({ counts }: { counts: Record<number, number> }) {
+    const summary = ratingSummary(counts);
+    if (!summary) return null;
+    const { average, total, rows } = summary;
+    const score = average.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+    return <div role="group" aria-label="Rating breakdown"
+        className="my-4 flex items-center gap-5 tabular-nums sm:gap-8">
+        <div className="grid min-w-0 flex-1 gap-1">
+            {rows.map(({ stars, count, width }) => (
+                <div key={stars} className="flex items-center gap-2 text-xs font-medium text-ui-muted">
+                    <span className="w-2 text-center">{stars}</span>
+                    <span className="sr-only">{stars === 1 ? 'star' : 'stars'}, {count.toLocaleString()} {count === 1 ? 'review' : 'reviews'}</span>
+                    <span className="h-2 flex-1 overflow-hidden rounded-full bg-ui-border">
+                        <span className="block h-full rounded-full bg-[#ed7416]" style={{ width: width + '%' }} />
+                    </span>
+                </div>
+            ))}
+        </div>
+        <div className="flex flex-col items-center gap-1.5">
+            <strong className="text-[2.75rem] font-semibold leading-none tracking-tight">{score}<span className="sr-only"> out of 5</span></strong>
+            <div className="flex" aria-hidden="true">
+                {[0, 1, 2, 3, 4].map(index => (
+                    <span key={index} className="relative">
+                        <Star size={17} className="fill-ui-border stroke-none" />
+                        <span className="absolute inset-y-0 left-0 overflow-hidden"
+                            style={{ width: Math.max(0, Math.min(1, average - index)) * 100 + '%' }}>
+                            <Star size={17} className="fill-amber-400 stroke-none" />
+                        </span>
+                    </span>
+                ))}
+            </div>
+            <span className="text-xs text-ui-muted">{total.toLocaleString()} {total === 1 ? 'review' : 'reviews'}</span>
+        </div>
+    </div>;
+}
+
 export function CustomerReviews({ productId, storeId }: Target) {
-    const { items, count, error, isLoading, isLoadingMore, loadMore, hasMore, refresh } = useInfiniteScroll(
+    const { items, metadata, error, isLoading, isLoadingMore, loadMore, hasMore, refresh } = useInfiniteScroll(
         '/reviews/', productId ? { product: productId } : { store: storeId }
     );
 
     return <section className="mt-5">
-        <h3 className="flex items-baseline gap-2 text-lg font-semibold">
-            Customer reviews
-            {!productId && count > 0 && <span className="text-sm font-normal text-ui-muted">({count})</span>}
-        </h3>
+        <h3 className="text-lg font-semibold">Customer reviews</h3>
+        <RatingSummary counts={metadata?.star_counts} />
         {isLoading && <p role="status" className="py-3 text-sm text-ui-muted">Loading reviews…</p>}
         {!isLoading && !error && !items.length && <p className="py-3 text-sm text-ui-muted">No reviews yet</p>}
         {items.map((review: Review) => (
