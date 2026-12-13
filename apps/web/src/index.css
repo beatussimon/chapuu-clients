@@ -607,26 +607,6 @@ body:has(.inbox-list[open]) { overflow: hidden; }
   .inbox-list { margin: calc(var(--app-top-nav-height, 4.5rem) + .5rem) 2rem auto auto; }
   .mobile-cart[data-compact="true"] { padding-inline: 0; width: 3.25rem; }
 }
-@media (width < 64rem) {
-  .seller-floating-menu {
-    position: fixed;
-    left: 1rem;
-    bottom: calc(max(var(--app-bottom-nav-height, 0px), env(safe-area-inset-bottom)) + 1rem);
-    z-index: 52;
-    display: grid;
-    place-items: center;
-    width: 3.25rem;
-    height: 3.25rem;
-    border-radius: 50%;
-    background: var(--ui-primary);
-    color: var(--ui-on-primary);
-    box-shadow: 0 4px 18px rgb(0 0 0 / .16);
-  }
-  .web-interface:has(.seller-floating-menu) > main {
-    padding-bottom: calc(var(--app-bottom-nav-height, 0px) + 5.25rem) !important;
-  }
-}
-
 /* Keep native scrolling and narrow gutters in nested panels too. */
 @media screen {
   :where(*) {

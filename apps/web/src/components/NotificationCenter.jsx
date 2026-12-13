@@ -164,7 +164,7 @@ export default function NotificationCenter({ accountId, bellHost, workspace, mer
     const open = () => { dialog.current.showModal(); readOrders(); };
     return <>
         {bellHost && createPortal(
-            <button type="button" className="relative grid size-10 place-items-center rounded-full text-ui-text hover:bg-ui-inset"
+            <button type="button" data-unread={count > 0} className="relative grid size-10 place-items-center rounded-full text-ui-text hover:bg-ui-inset"
                 aria-label={count ? 'Notifications, ' + count + ' unread' : 'Notifications'}
                 aria-haspopup="dialog" onClick={open}>
                 <Bell size={20} />
@@ -173,7 +173,7 @@ export default function NotificationCenter({ accountId, bellHost, workspace, mer
         {!workspace && !merchant && Array.isArray(feed.live_orders) && feed.live_orders.length > 0 &&
             (['/', '/favorites', '/search', '/menu'].includes(pathname) || pathname.startsWith('/collections/')) &&
             <FloatingOrder orders={feed.live_orders} more={feed.more_live_orders} />}
-        {!workspace && count > 0 && !pathname.startsWith('/products/') &&
+        {!workspace && !(merchant && bellHost) && count > 0 && !pathname.startsWith('/products/') &&
             <button type="button" className="inbox-bubble no-print" aria-label={'Notifications, ' + count + ' unread'}
                 aria-haspopup="dialog" onClick={open}>
                 <Bell size={22} /><span>{count > 99 ? '99+' : count}</span>

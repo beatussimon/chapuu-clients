@@ -975,9 +975,9 @@ export default function SellerDashboard({ businessInHeader = false }) {
                 canLaunchPos={canSeeAdminStuff}
                 onRefresh={refreshDashboard}
             >
-            {locationsActive ? (
+            {locationsActive ? menuTrigger => (
                 <Suspense fallback={<ReportSkeleton />}>
-                    <BusinessDashboard embedded key={currentUser?.id}
+                    <BusinessDashboard embedded menuTrigger={menuTrigger} key={currentUser?.id}
                         preview={reportPreview?.account === currentUser?.id ? reportPreview : null}
                         remember={setReportPreview} />
                 </Suspense>
@@ -1449,10 +1449,10 @@ export default function SellerDashboard({ businessInHeader = false }) {
 
             {activeView === 'SETTINGS' && storeDetails && canSeeAdminStuff && (
                 <div className="seller-settings space-y-4 lg:space-y-6">
-                    <div role="group" aria-label="Store settings" className="flex flex-wrap gap-1 text-sm">
+                    <div role="group" aria-label="Store settings" className="grid grid-cols-[1fr_1.3fr_1fr_1.1fr] gap-1 text-sm max-[23rem]:text-[13px] sm:flex sm:flex-wrap">
                         {['Profile','Payments','Gallery','Support'].map(tab => (
                             <button type="button" key={tab} aria-pressed={settingsTab === tab} onClick={() => setSettingsTab(tab)}
-                                className="min-h-11 rounded-full px-2.5 font-medium text-ui-muted aria-pressed:bg-ui-inset aria-pressed:text-ui-text sm:px-4">{tab}</button>
+                                className="min-h-11 rounded-full px-1 font-medium text-ui-muted aria-pressed:bg-ui-inset aria-pressed:text-ui-text sm:px-4">{tab}</button>
                         ))}
                     </div>
                     <div hidden={settingsTab !== 'Profile'}><CurrencySetting /></div>
@@ -1673,7 +1673,7 @@ export default function SellerDashboard({ businessInHeader = false }) {
                             <h3 className="text-lg font-bold text-ui-text">Payment methods</h3>
                             <button
                                 onClick={() => setEditingPaymentMethod({ global_payment_method: '', account_name: '', account_number: '', instructions: '', is_active: true })}
-                                className="bg-ui-inset hover:bg-ui-inset text-ui-text p-2 rounded-xl transition-colors flex items-center gap-1 text-sm font-bold"
+                                className="bg-ui-inset hover:opacity-85 text-ui-text p-2 rounded-xl transition-colors flex items-center justify-center gap-1 text-sm font-bold max-[24rem]:w-full"
                             >
                                 <Plus size={16} /> Add method
                             </button>
@@ -1828,7 +1828,7 @@ export default function SellerDashboard({ businessInHeader = false }) {
 
                         {/* Upload Form */}
                         {(storeDetails.gallery_images || []).length < 10 ? (
-                            <form onSubmit={handleUploadGalleryImage} className="mb-6 bg-ui-panel  p-4 rounded-xl space-y-4">
+                            <form onSubmit={handleUploadGalleryImage} className="mb-6 space-y-4">
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
                                     <div className="md:col-span-2">
                                         <label htmlFor="seller-gallery-photo" className="text-sm text-ui-muted block mb-1">Upload Photo (Max 10MB)</label>
@@ -1840,7 +1840,7 @@ export default function SellerDashboard({ businessInHeader = false }) {
                                     </div>
                                 </div>
                                 <div className="flex justify-end pt-2">
-                                    <button type="submit" className="bg-ui-primary hover:opacity-85 text-ui-on-primary px-6 py-2 rounded-xl text-sm font-bold flex items-center gap-2">
+                                    <button type="submit" className="bg-ui-primary hover:opacity-85 text-ui-on-primary px-6 py-2 rounded-xl text-sm font-bold flex items-center justify-center gap-2 max-sm:w-full">
                                         <Upload size={16} /> Upload to Gallery
                                     </button>
                                 </div>
@@ -2048,7 +2048,7 @@ export default function SellerDashboard({ businessInHeader = false }) {
                             </div>
                             <h3 className="mt-2 font-semibold wrap-anywhere">{n.title}</h3>
                             <p className="mt-1 max-w-prose whitespace-pre-wrap wrap-anywhere text-ui-muted">{n.message}</p>
-                            <div className="mt-2 flex gap-5 text-sm font-medium">
+                            <div className="mt-3 flex flex-wrap justify-between gap-x-5 border-t border-ui-border pt-1 text-sm font-medium sm:justify-start">
                                 {!n.is_read && <button onClick={() => handleMarkAsRead(n.id)} className="flex min-h-11 items-center gap-2"><CheckCircle2 size={16}/>Mark as read</button>}
                                 <button onClick={() => handleDeleteNotice(n.id)} className="flex min-h-11 items-center gap-2 text-ui-error-text"><Trash2 size={16}/>Delete</button>
                             </div>
@@ -2617,7 +2617,7 @@ const OrderCard = ({ order, kitchenNow, markItemReadyFn, advanceOrderStateFn, on
             <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-lg font-semibold tabular-nums">{order.code ?? order.id}</h3>
+                        <h3 className="text-base font-semibold tabular-nums sm:text-lg">{order.code ?? order.id}</h3>
                         {orderStatus && <span className="seller-status" data-tone={orderStatus.tone}>{orderStatus.label}</span>}
                     </div>
                     <p className="mt-1 break-words text-xs text-ui-muted">
@@ -2693,7 +2693,7 @@ const OrderCard = ({ order, kitchenNow, markItemReadyFn, advanceOrderStateFn, on
             </div>
 
             {(canEditDeliveryFee || onPrint) && (
-                <div className="flex flex-wrap gap-2">
+                <div className="seller-order-actions flex flex-wrap gap-2">
                     {canEditDeliveryFee && <button type="button" onClick={() => onOpenUpdateFeeModal(order)} className="seller-secondary">Edit delivery fee</button>}
                     {onPrint && (
                         <div className="seller-order-print">

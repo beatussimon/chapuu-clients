@@ -106,7 +106,7 @@ function Team({ location, owner, version, busy, save, ask }) {
     </section>;
 }
 
-export default function BusinessDashboard({ embedded = false, preview, remember }) {
+export default function BusinessDashboard({ embedded = false, preview, remember, menuTrigger }) {
     const user = useAppStore(state => state.currentUser);
     const { formatPrice } = useCurrency('base');
     const [location, setLocation] = useState('');
@@ -162,11 +162,12 @@ export default function BusinessDashboard({ embedded = false, preview, remember 
             <ArrowLeft size={16} /> Workspace
         </Link>}
         <div className="flex flex-wrap items-center gap-2">
-            <h1 className="mr-auto text-2xl font-semibold tracking-tight sm:text-3xl">{location ? 'Location report' : user?.role === 'SELLER' ? 'All locations' : 'My branch'}</h1>
-            {data?.owner && <button className={primary} aria-expanded={creating} onClick={() => setCreating(!creating)}>
-                {!creating && <Plus size={17} />}{creating ? 'Cancel' : 'Add location'}
+            {menuTrigger}
+            <h1 className="mr-auto min-w-0 flex-1 text-xl font-semibold leading-tight tracking-tight min-[25rem]:text-2xl sm:text-3xl">{location ? 'Location report' : user?.role === 'SELLER' ? 'All locations' : 'My branch'}</h1>
+            {data?.owner && <button className={primary + ' min-w-11 max-[32rem]:!px-3'} aria-label={creating ? 'Cancel' : 'Add location'} aria-expanded={creating} onClick={() => setCreating(!creating)}>
+                {creating ? 'Cancel' : <><Plus size={17} /><span className="max-[22rem]:hidden">Add<span className="max-[32rem]:hidden"> location</span></span></>}
             </button>}
-            {pending && data && <span role="status" className="text-xs text-ui-muted">Updating…</span>}
+            {pending && data && <span role="status" className="text-xs text-ui-muted max-sm:sr-only">Updating…</span>}
             <button className={button + ' size-11 !px-0'} aria-label="Refresh locations" title="Refresh locations"
                 onClick={refresh} disabled={busy || pending} aria-busy={!!pending}><RefreshCw size={16} /></button>
         </div>

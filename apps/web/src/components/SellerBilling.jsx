@@ -53,7 +53,7 @@ export function BillingReminder({ onOpen }) {
     return <button type="button" onClick={onOpen} className="mb-4 flex w-full items-center gap-3 rounded-2xl bg-ui-panel px-4 py-3 text-left text-sm text-ui-text hover:bg-ui-inset">
         <CalendarDays size={19} className={owing ? 'text-ui-warning-text' : 'text-ui-muted'}/>
         <span className="flex-1">
-            <strong>{error ? 'View commissions' : owing ? money(bill.outstanding) + ' due ' + day(bill.earliest_due_date) : Number(bill.pending) ? money(bill.pending) + ' under review' : 'Next commission · ' + day(bill.next_due_date)}</strong>
+            <strong>{error ? 'View commissions' : owing ? <>{money(bill.outstanding)} <span className="whitespace-nowrap">due {day(bill.earliest_due_date)}</span></> : Number(bill.pending) ? money(bill.pending) + ' under review' : 'Next commission · ' + day(bill.next_due_date)}</strong>
             {bill && <span className="block text-ui-muted">{bill.suspension_date ? 'Submit before ' + cutoff(bill) + ' to keep selling.' : Number(bill.pending) ? 'Your store stays open during review.' : money(bill.accrued_commission) + ' accrued'}</span>}
         </span>
         <ArrowRight size={17}/>
@@ -139,16 +139,16 @@ export default function SellerBilling({ renewal = false }) {
         {renewal && (role === 'SELLER' ? <Link className={action} to="/seller">Return to dashboard</Link> :
             <p className="mt-2 text-sm text-ui-muted">Your store is hidden. You can still shop and track personal orders. Seller access returns automatically once overdue payments are approved.</p>)}
         {(error || failed) && <p role="alert">Could not load billing. Select Refresh to retry.</p>}
-        {bill && <div className="my-5 grid grid-cols-2 gap-5 sm:grid-cols-4">
+        {bill && <div className="my-4 grid grid-cols-2 gap-x-2 gap-y-4 sm:grid-cols-4 sm:gap-5">
             {[[bill.outstanding, 'To pay'], [bill.pending, 'Under review'], [bill.accrued_commission, 'Next · ' + day(bill.next_due_date)], [bill.paid, 'Paid']].map(([value, label]) =>
-                <div key={label}><p className="text-sm text-ui-muted">{label}</p><strong className="text-lg tabular-nums">{money(value)}</strong></div>)}
+                <div key={label}><p className="text-sm text-ui-muted">{label}</p><strong className="block text-sm tabular-nums wrap-anywhere min-[24rem]:text-base sm:text-lg">{money(value).replace(/\s/g, "\u00a0")}</strong></div>)}
         </div>}
         {data?.results.map(row => <article key={row.id} className="mb-3 rounded-2xl bg-ui-panel p-4 text-sm sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div><h3 className="font-bold"><StoreName business={row.store_is_business}>{row.store_name}</StoreName> · #{row.id}</h3>
-                    <p className="text-ui-muted">Due {day(row.due_date)} {row.due_date.slice(0,4)} · {row.order_count} orders · {money(row.total_order_amount)} in sales</p>
+                    <p className="text-ui-muted">Due {day(row.due_date)} {row.due_date.slice(0,4)} · {row.order_count} orders<span className="block sm:inline"><span className="hidden sm:inline"> · </span>{money(row.total_order_amount)} in sales</span></p>
                 </div>
-                <div className="flex items-center gap-3"><strong>{money(row.total_commission)}</strong>
+                <div className="flex flex-wrap items-center justify-between gap-3 max-sm:w-full"><strong>{money(row.total_commission)}</strong>
                     {row.status === 'PAID' ? <span className="text-ui-success-text">Paid</span> : row.status === 'PENDING_REVIEW' ? <span className="text-ui-info-text">Under review</span> : pay === row.id ? null :
                         <button className={action} onClick={() => setPay(row.id)}>{row.rejection_reason ? 'Resubmit' : 'Pay now'}</button>}
                 </div>

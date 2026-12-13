@@ -124,6 +124,22 @@ export default function SellerNavigation({
         setDrawerOpen(true);
     };
 
+    const menuTrigger = items.length > 1 && (
+        <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-controls="seller-mobile-sections"
+            aria-expanded={drawerOpen}
+            aria-label="Open Seller navigation"
+            className="seller-menu-trigger seller-nav-focus relative grid size-11 shrink-0 place-items-center rounded-full bg-ui-inset lg:hidden"
+            onClick={openDrawer}
+            ref={triggerRef}
+        >
+            <Menu size={20} aria-hidden="true" />
+            {business?.needsSignature && <span className="seller-signature-dot" aria-hidden="true" />}
+        </button>
+    );
+
     return (
         <div className={items.length > 1 ? "seller-shell no-print grid w-full gap-4 lg:gap-10" : "no-print w-full"} data-collapsed={collapsed}>
             {items.length > 1 && <aside className="seller-sidebar hidden self-start lg:block" aria-label="Seller dashboard">
@@ -148,25 +164,11 @@ export default function SellerNavigation({
             </aside>}
 
             <div className="min-w-0">
-                <header className={business?.locationsActive ? undefined : 'mb-4 flex flex-wrap items-center justify-between gap-3 lg:mb-6 lg:gap-4'}>
+                {!business?.locationsActive && <header className="mb-4 flex items-center justify-between gap-2 sm:gap-3 lg:mb-6 lg:flex-wrap lg:gap-4">
                     <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-                        {items.length > 1 && <button
-                            type="button"
-                            aria-haspopup="dialog"
-                            aria-controls="seller-mobile-sections"
-                            aria-expanded={drawerOpen}
-                            aria-label="Open Seller navigation"
-                            className={activeView === 'TEAM'
-                                ? 'seller-nav-focus relative grid size-11 shrink-0 place-items-center rounded-full bg-ui-inset lg:hidden'
-                                : 'seller-floating-menu lg:hidden'}
-                            onClick={openDrawer}
-                            ref={triggerRef}
-                        >
-                            <Menu size={20} aria-hidden="true" />
-                            {business?.needsSignature && <span className="seller-signature-dot" aria-hidden="true" />}
-                        </button>}
-                        {!business?.locationsActive && <div className="min-w-0 flex-1">
-                            <h1 className="break-words text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{current?.label ?? 'Seller dashboard'}</h1>
+                        {menuTrigger}
+                        <div className="min-w-0 flex-1">
+                            <h1 className="text-lg font-semibold leading-tight tracking-tight min-[22rem]:text-xl min-[28rem]:text-2xl sm:text-3xl">{current?.label ?? 'Seller dashboard'}</h1>
                             {!business && storeDetails?.name && (
                                 <p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-[var(--ui-muted)]">
                                     <Store size={14} aria-hidden="true" className="shrink-0" />
@@ -174,32 +176,32 @@ export default function SellerNavigation({
                                     {storeDetails.store_type && <span className="hidden shrink-0 sm:inline">· {storeType}</span>}
                                 </p>
                             )}
-                        </div>}
+                        </div>
                     </div>
-                    {!business?.locationsActive && <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+                    <div className="ml-auto flex shrink-0 items-center justify-end gap-1.5 sm:gap-2">
                         {canLaunchPos && (
-                            <a href="/seller/pos" aria-label="Launch POS" className="seller-nav-focus inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--ui-primary)] px-3 text-sm font-semibold text-[var(--ui-on-primary)] hover:opacity-85 sm:px-4">
-                                <ListOrdered size={17} aria-hidden="true" />
-                                {activeView === 'TEAM' ? <span><span className="max-[26rem]:hidden">Launch </span>POS</span> : 'Launch POS'}
+                            <a href="/seller/pos" aria-label="Launch POS" className="seller-nav-focus inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--ui-primary)] px-3 max-[23rem]:px-2 text-sm font-semibold text-[var(--ui-on-primary)] hover:opacity-85 sm:px-4">
+                                <ListOrdered size={17} aria-hidden="true" className="max-[28rem]:hidden" />
+                                <span><span className="max-[34rem]:hidden">Launch </span>POS</span>
                             </a>
                         )}
                         <button
                             type="button"
                             title="Refresh dashboard"
                             aria-label={`Refresh dashboard, ${connection}`}
-                            className="seller-nav-focus seller-nav-connection min-h-11 shrink-0 rounded-full px-3"
+                            className="seller-nav-focus seller-nav-connection min-h-11 shrink-0 rounded-full px-3 max-[23rem]:px-2"
                             data-live={wsConnected && !orderSyncFailed}
                             disabled={refreshing}
                             aria-busy={refreshing}
                             onClick={refresh}
                         >
                             <RefreshCw size={17} aria-hidden="true" className={refreshing ? 'motion-safe:animate-spin' : undefined} />
-                            <span role="status">{connection}</span>
+                            <span role="status" className={orderSyncFailed ? 'max-[23rem]:max-w-10 max-[23rem]:leading-tight' : undefined}>{connection}</span>
                         </button>
-                    </div>}
-                </header>
+                    </div>
+                </header>}
 
-                {children}
+                {typeof children === 'function' ? children(menuTrigger) : children}
             </div>
 
             <dialog

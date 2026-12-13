@@ -467,11 +467,30 @@ html:has(.seller-dialog[open]) {
     gap: 0.5rem;
 }
 
-/* On Team, keep unread notifications beside the store name, clear of row actions. */
-@media (width < 64rem) {
-    .web-interface:has(.team-roster):has(.inbox-bubble) .seller-bell { display: flex; }
-    .web-interface:has(.team-roster) .inbox-bubble { display: none; }
+@media (width < 40rem) {
+    .seller-order {
+        grid-template-columns: minmax(0, 1fr);
+        overflow-wrap: anywhere;
+    }
 
+    .seller-order-actions,
+    .seller-order-print {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .seller-order-print .order-print-customer {
+        order: -1;
+        flex-flow: row wrap;
+        justify-content: space-between;
+        gap: .25rem .75rem;
+        font-size: .875rem;
+        border-top: 1px solid var(--ui-border);
+        padding-top: .75rem;
+    }
+}
+
+@media (width < 64rem) {
     .team-status {
         min-width: 4.5rem;
         padding: .25rem .625rem;

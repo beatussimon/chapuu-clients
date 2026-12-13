@@ -23,7 +23,7 @@ export function PeriodFilter({ period, from, to, onChange, locations, brand, loc
             <CalendarDays size={16} />
             {rangeLabel.formatRange(new Date(from), new Date(to))} (EAT)
         </button>
-        <div className={locations ? 'grid w-full min-w-0 grid-cols-2 gap-2 @[42rem]:w-auto @[42rem]:grid-cols-[minmax(11rem,16rem)_10rem]' : 'w-full sm:w-auto'}>
+        <div className={locations ? 'seller-report-filters grid w-full min-w-0 grid-cols-2 gap-2 @[42rem]:w-auto @[42rem]:grid-cols-[minmax(11rem,16rem)_10rem]' : 'w-full sm:w-auto'}>
             {locations && <select aria-label="Reporting location" value={location}
                 className="min-h-11 w-full min-w-0 rounded-full bg-ui-inset text-sm font-semibold"
                 onChange={event => onLocationChange(event.target.value)}>

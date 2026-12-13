@@ -199,8 +199,8 @@ function TopNavigation({ storeId, storeName, storeBusiness, setBellHost, themeSe
   if (userRole === 'SELLER') return (
     <nav ref={navRef} aria-label="Header" className="app-navigation sticky top-0 z-50 flex items-center justify-between gap-3 bg-ui-canvas px-4 py-2 text-ui-text sm:px-8">
       <Link to="/seller" className="inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap font-black tracking-wider"><SeasonalMark alt="" /><SeasonalWordmark /></Link>
-      <div className="flex min-w-0 items-center gap-4">
-        <div ref={setBellHost} className="seller-bell hidden lg:flex" />
+      <div className="flex min-w-0 items-center gap-1 lg:gap-4">
+        <div ref={setBellHost} className="hidden shrink-0 has-[[data-unread=true]]:flex lg:flex" />
         <div className="hidden lg:block">
           <ProfileDropdown storeId={storeId} storeName={storeName} storeBusiness={storeBusiness} themeControl={<ThemeToggle {...themeSettings} />} />
         </div>

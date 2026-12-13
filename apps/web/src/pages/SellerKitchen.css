@@ -618,7 +618,12 @@
         max-width: 100%;
         flex: 1 1 7rem;
     }
-    .kitchen-ticket-summary { grid-template-columns: minmax(0, 1fr); }
+    .kitchen-ticket-summary {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+    }
+    .kitchen-ticket-summary :is(.kitchen-store-name, .kitchen-fee) { flex-basis: 100%; }
     .kitchen-ticket { padding: min(4vw, 1rem); }
     .kitchen-items > li:has(button) { grid-template-columns: auto minmax(0, 1fr); }
     .kitchen-item-action { grid-column: 2; }
@@ -644,4 +649,16 @@
 
 .order-print-customer strong {
     color: var(--ui-text);
+}
+
+@media (width < 40rem) {
+    .kitchen-ticket-footer { flex-direction: column; }
+    .kitchen-ticket-footer .kitchen-primary { flex: none; }
+    .kitchen-print-action {
+        flex-direction: row-reverse;
+        justify-content: space-between;
+        border-top: 1px solid var(--ui-border);
+        padding-top: .5rem;
+    }
+    .kitchen-print-action .order-print-customer { font-size: .875rem; }
 }
