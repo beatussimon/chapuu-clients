@@ -13,12 +13,18 @@ export function storeDirections(store) {
     return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(store.name + ' ' + store.location);
 }
 
-export function sellerContact(store, message, ios = false) {
-    const phone = store.contact_phone?.replace(/[\s().-]/g, '');
-    const email = store.contact_email?.trim();
-    const body = encodeURIComponent(message.trim());
+export function sellerContact(store, productId, ios = false) {
+    let phone = store.contact_phone?.replace(/[\s().-]/g, '') ?? '';
+    if (!Number.isSafeInteger(productId) || productId < 1) return null;
+
+    // Local store numbers use Tanzania's country code. Preserve explicit international numbers.
+    if (/^0?[67]\d{8}$/.test(phone)) phone = '255' + phone.slice(-9);
+    else phone = phone.replace(/^(?:\+|00)/, '');
+    if (!/^[1-9]\d{7,14}$/.test(phone) || (phone.startsWith('255') && phone.length !== 12)) return null;
+
+    const body = encodeURIComponent('I want this!\nhttps://chapuu.com/api/p/' + productId + '/');
     return {
-        sms: /^\+?\d{5,15}$/.test(phone) ? 'sms:' + phone + (ios ? '&' : '?') + 'body=' + body : null,
-        email: email && /^[^\s?&#@]+@[^\s?&#@]+$/.test(email) ? 'mailto:' + email + '?body=' + body : null,
+        sms: 'sms:+' + phone + (ios ? '&' : '?') + 'body=' + body,
+        whatsapp: 'https://wa.me/' + phone + '?text=' + body,
     };
 }

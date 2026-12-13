@@ -13,11 +13,25 @@ test('store pins support decimal strings and zero without turning missing coordi
     assert.equal(storeDirections({ longitude: 181, latitude: 0 }), null);
 });
 
-test('seller drafts use published contacts, with encoded text and platform SMS separators', () => {
-    const store = { contact_phone: '+1 (202) 555-0123', contact_email: 'shop@example.org' };
-    assert.deepEqual(sellerContact(store, 'A & B?'), {
-        sms: 'sms:+12025550123?body=A%20%26%20B%3F', email: 'mailto:shop@example.org?body=A%20%26%20B%3F',
-    });
-    assert.equal(sellerContact(store, 'Hi', true).sms, 'sms:+12025550123&body=Hi');
-    assert.deepEqual(sellerContact({}, 'Hi'), { sms: null, email: null });
+test('both drafts target the published store number and include only the public product link', () => {
+    const text = encodeURIComponent('I want this!\nhttps://chapuu.com/api/p/42/');
+    for (const contact_phone of ['0712 345 678', '712345678', '+255 (712) 345-678', '255712345678', '00255712345678']) {
+        assert.deepEqual(sellerContact({ contact_phone }, 42), {
+            sms: 'sms:+255712345678?body=' + text,
+            whatsapp: 'https://wa.me/255712345678?text=' + text,
+        });
+    }
+});
+
+test('international numbers retain the country code and iOS SMS uses the body separator', () => {
+    const contact = sellerContact({ contact_phone: '+1 (202) 555-0123' }, 84, true);
+    assert.ok(contact.sms.startsWith('sms:+12025550123&body='));
+    assert.equal(decodeURIComponent(contact.whatsapp), 'https://wa.me/12025550123?text=I want this!\nhttps://chapuu.com/api/p/84/');
+});
+
+test('do not open a composer with no recipient or an invalid product', () => {
+    for (const contact_phone of [null, '', 'bad', '123', '255700000', '0712345678;0712345679']) {
+        assert.equal(sellerContact({ contact_phone, contact_email: 'shop@example.org' }, 42), null);
+    }
+    assert.equal(sellerContact({ contact_phone: '0712345678' }, undefined), null);
 });

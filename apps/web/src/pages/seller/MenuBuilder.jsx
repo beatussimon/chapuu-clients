@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom';
 import loadDashboardList from '../../api/loadDashboardList';
 import '../SellerTools.css';
 import './MenuBuilder.css';
@@ -32,6 +33,15 @@ export default function MenuBuilder() {
     const modifierErrors = showModifierErrors ? prepareProductModifiers(editingProduct?.options || []).errors : [];
 
     const [storeId, setStoreId] = useState(null);
+    const sharedProductId = useLocation().state?.sharedProductId;
+    const sharedRow = useRef(null);
+
+    useEffect(() => {
+        if (!loading && sharedRow.current) {
+            sharedRow.current.focus({ preventScroll: true });
+            sharedRow.current.scrollIntoView({ block: 'center' });
+        }
+    }, [loading, sharedProductId]);
 
     const fetchData = (sid) => {
         Promise.all([
@@ -313,7 +323,9 @@ export default function MenuBuilder() {
                         const stock = product.stock_quantity;
 
                         return (
-                            <li key={product.id} className="menu-builder-product">
+                            <li key={product.id} className="menu-builder-product focus:bg-ui-inset"
+                                ref={product.id === sharedProductId ? sharedRow : null}
+                                tabIndex={product.id === sharedProductId ? -1 : undefined}>
                                 <div className="menu-builder-thumbnail">
                                     {product.image_url ? (
                                         <OptimizedImage src={product.image_url} alt="" className="w-full h-full object-cover" wrapperClassName="w-full h-full" />

@@ -1,6 +1,5 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, Navigation, Store as StoreIcon } from 'lucide-react';
+import { ChevronRight, MessageSquareText, Navigation, Store as StoreIcon } from 'lucide-react';
 import type { Product, Store } from '../types';
 import { sellerContact, storeDirections, storePoint } from '../utils/storeContact';
 import OptimizedImage from './OptimizedImage';
@@ -8,15 +7,14 @@ import { ReviewStar } from './ReviewStars';
 import StoreLocationMap from './StoreLocationMap';
 
 export default function ProductSeller({ store, product }: { store: Store; product: Product }) {
-    const [message, setMessage] = useState(() => 'Hi, is ' + product.name + ' available?');
     const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    const { sms, email } = sellerContact(store, message, ios);
+    const contact = sellerContact(store, product.id, ios);
     const point = storePoint(store);
     const directions = storeDirections(store);
     const count = store.review_count || 0;
     const rating = Number(store.avg_rating);
     const photo = store.image_url || store.image;
-    const action = 'inline-flex min-h-11 items-center justify-center rounded-full bg-ui-primary px-4 text-sm font-semibold text-ui-on-primary hover:opacity-90';
+    const action = 'inline-flex min-h-11 flex-1 basis-28 items-center justify-center gap-1.5 rounded-full px-2 text-sm font-semibold transition-colors';
 
     return <>
         <section aria-label="Seller info" className="mt-6">
@@ -37,15 +35,18 @@ export default function ProductSeller({ store, product }: { store: Store; produc
                     </div>
                     <ChevronRight size={19} aria-hidden="true" className="shrink-0 text-ui-muted" />
                 </Link>
-                {(sms || email) && <div className="mt-4">
-                    <label className="block text-sm font-semibold">Message seller
-                        <input className="mt-1.5 block min-h-11 w-full rounded-xl bg-ui-panel px-3 text-base font-normal text-ui-text"
-                            value={message} onChange={event => setMessage(event.target.value)} />
-                    </label>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                        {sms && <a className={action} href={message.trim() ? sms : undefined} aria-disabled={!message.trim()}>Open SMS</a>}
-                        {email && <a className={action} href={message.trim() ? email : undefined} aria-disabled={!message.trim()}>Open email</a>}
-                    </div>
+                {contact && <div className="mt-4 flex flex-wrap justify-center gap-2" role="group" aria-label="Message seller">
+                    <a href={contact.sms} className={action + ' bg-ui-primary text-ui-on-primary hover:opacity-90'}>
+                        <MessageSquareText size={17} aria-hidden="true" />Send SMS
+                    </a>
+                    <a href={contact.whatsapp} target="_blank" rel="noopener noreferrer"
+                        className={action + ' bg-emerald-700 text-white hover:bg-emerald-800'}>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M3.6 17.3a10 10 0 1 1 3.3 3.2L2 22l1.6-4.7Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+                            <path fill="currentColor" d="M8.6 6.6c.5 0 .7.1.9.6l1 2.3c.1.3 0 .6-.2.9l-.8 1c.7 1.4 1.9 2.5 3.5 3.2l1-1.2c.2-.3.5-.4.9-.2l2.4 1.2c.3.2.3.5.2 1-.2 1.4-1.8 2.3-3.3 2-3.5-.8-6.6-3.7-7.7-7-.5-1.5.5-3.8 2.1-3.8Z" />
+                        </svg>
+                        WhatsApp
+                    </a>
                 </div>}
             </div>
         </section>
