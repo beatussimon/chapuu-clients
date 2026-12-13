@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion as Motion, useReducedMotion } from 'framer-motion';
-import { CalendarDays } from 'lucide-react';
+import { CalendarDays, ChartNoAxesColumn, ChartPie, TrendingUp } from 'lucide-react';
 import './SellerTools.css';
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { dateRange, periods, reportZone } from '../utils/locationDates';
@@ -121,7 +121,7 @@ function Trend({ report, metric, setMetric, hidden, setHidden }) {
     return <section className={panel}>
         <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-lg font-bold">
-                {period} trend
+                <TrendingUp size={20} className="shrink-0 text-ui-muted" aria-hidden="true" /> {period} trend
             </h2>
             <MetricSwitch metric={metric} onChange={setMetric} label="Trend metric" />
         </div>
@@ -197,7 +197,7 @@ function StatusMix({ statuses, total }) {
     const active = statuses.find(item => item.state === highlight);
     return <section className={panel}>
         <h2 className="flex min-h-11 items-center gap-2 text-lg font-bold">
-            Order status
+            <ChartPie size={19} className="shrink-0 text-ui-muted" aria-hidden="true" /> Order status
         </h2>
         {total ? <>
             <div className="relative mx-auto my-3 size-52">
@@ -237,7 +237,7 @@ function Comparison({ stores, metric, setMetric }) {
     return <section className={panel}>
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-lg font-bold">
-                Compare locations
+                <ChartNoAxesColumn size={20} className="shrink-0 text-ui-muted" aria-hidden="true" /> Compare locations
             </h2>
             <MetricSwitch metric={metric} onChange={setMetric} label="Comparison metric" />
         </div>

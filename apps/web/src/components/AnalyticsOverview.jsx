@@ -1,3 +1,4 @@
+import { CheckCircle2, DollarSign, Percent, ShoppingBag, Target, TrendingUp } from 'lucide-react';
 import {
     Area, AreaChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
@@ -22,8 +23,8 @@ function RevenueChart({ points, interval, formatPrice, currency }) {
     const dates = new Intl.DateTimeFormat('en-GB', { ...options, timeZone: reportZone });
     const label = value => dates.format(new Date(value));
     return <section className={chartPanel + ' @[54rem]:col-span-2'}>
-        <h3 className="text-lg font-bold text-ui-text">
-            Revenue over time ({currency.code})
+        <h3 className="flex items-center gap-2 text-lg font-bold text-ui-text">
+            <TrendingUp size={20} className="shrink-0 text-ui-muted" aria-hidden="true" /> Revenue over time ({currency.code})
         </h3>
         <p className="mb-6 mt-1 text-sm text-ui-muted">{frequency} gross and net revenue for the selected period</p>
         {!points.some(p => Number(p.revenue) || Number(p.net_revenue)) ?
@@ -65,8 +66,8 @@ function FulfillmentMix({ modes }) {
         fill: 'var(--seller-chart-' + colors[i % colors.length] + ')',
     }));
     return <section className={chartPanel}>
-        <h3 className="text-lg font-bold text-ui-text">
-            Fulfillment Mix
+        <h3 className="flex items-center gap-2 text-lg font-bold text-ui-text">
+            <Percent size={20} className="shrink-0 text-ui-muted" aria-hidden="true" /> Fulfillment Mix
         </h3>
         <p className="mb-4 mt-1 text-sm text-ui-muted">Completed orders by type</p>
         {items.length ? <>
@@ -93,25 +94,28 @@ export default function AnalyticsOverview({ kpi, revenue = [], modes = [], inter
     const { formatPrice, defaultCurrency } = useCurrency('base');
     const completed = kpi.completed_orders;
     const cards = [
-        ['Total Revenue', formatPrice(kpi.total_revenue), 'cyan', `${completed} completed order${completed === 1 ? '' : 's'}`],
-        ['Net Revenue', formatPrice(kpi.net_revenue), 'green', 'After commission'],
-        ['Platform Commission', formatPrice(kpi.total_commission), 'orange', commissionNote || 'Recorded fees'],
-        ['Total Orders', kpi.total_orders, 'purple', kpi.cancelled_orders + ' cancelled'],
-        ['Avg Order Value', formatPrice(kpi.avg_order_value), 'blue', 'Per completed order'],
-        ['Completion Rate', kpi.completion_rate + '%', 'amber', completed + ' / ' + kpi.total_orders],
+        ['Total Revenue', formatPrice(kpi.total_revenue), 'cyan', DollarSign, `${completed} completed order${completed === 1 ? '' : 's'}`],
+        ['Net Revenue', formatPrice(kpi.net_revenue), 'green', TrendingUp, 'After commission'],
+        ['Platform Commission', formatPrice(kpi.total_commission), 'orange', Percent, commissionNote || 'Recorded fees'],
+        ['Total Orders', kpi.total_orders, 'purple', ShoppingBag, kpi.cancelled_orders + ' cancelled'],
+        ['Avg Order Value', formatPrice(kpi.avg_order_value), 'blue', Target, 'Per completed order'],
+        ['Completion Rate', kpi.completion_rate + '%', 'amber', CheckCircle2, completed + ' / ' + kpi.total_orders],
     ];
     // Size all values consistently, including the currency prefix and separators.
     const longest = Math.max(11, ...cards.map(([, value]) => String(value).length));
     return <section className="@container min-w-0 space-y-6" aria-label="Sales overview">
         <dl className="analytics-cards grid gap-2 md:gap-3" data-wide={longest > 13}
             style={{ '--value-length': longest }}>
-            {cards.map(([title, value, color, note]) => (
-                <div key={title} data-metric={color} className="seller-tool-panel flex min-w-0 flex-col rounded-2xl p-3 md:p-4">
+            {cards.map(([title, value, color, icon, note]) => {
+                const Icon = icon;
+                return <div key={title} data-metric={color} className="seller-tool-panel flex min-w-0 flex-col rounded-2xl p-3 md:p-4">
                     <dt className="mb-1 text-sm font-medium text-ui-muted">{title}</dt>
                     <dd className="seller-tool-kpi-value mb-2 whitespace-nowrap font-bold">{value}</dd>
-                    <dd className="mt-auto text-sm font-medium text-ui-muted">{note}</dd>
-                </div>
-            ))}
+                    <dd className="mt-auto flex items-center gap-1 text-sm font-medium text-ui-muted">
+                        <Icon size={14} className="shrink-0" aria-hidden="true" /> {note}
+                    </dd>
+                </div>;
+            })}
         </dl>
         <div className="grid grid-cols-1 gap-6 @[54rem]:grid-cols-3">
             <RevenueChart points={revenue} interval={interval} formatPrice={formatPrice} currency={defaultCurrency} />

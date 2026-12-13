@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ReportSkeleton, ListSkeleton } from '../components/LoadingSkeleton';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowUpRight, Plus, RefreshCw, Users } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, MapPin, Plus, RefreshCw, Users } from 'lucide-react';
 import toast from 'react-hot-toast';
 import apiClient from '../api/client';
 import { ActionDialog } from '../components/BusinessAgreement';
@@ -205,7 +205,7 @@ export default function BusinessDashboard({ embedded = false, preview, remember 
                         <div className="min-w-0">
                             {store.id === data.main_id && <p className="mb-1 text-xs font-semibold text-ui-muted">Main location</p>}
                             <h2 className="break-words text-xl font-bold"><StoreName business={store.is_business}>{store.name}</StoreName></h2>
-                            <p className="mt-1 text-sm text-ui-muted">{store.location}</p>
+                            <p className="mt-1 flex gap-1 text-sm text-ui-muted"><MapPin size={16} className="shrink-0" aria-hidden="true" />{store.location}</p>
                         </div>
                         <span className={status === 'Open' ? 'text-ui-success-text' : 'text-ui-muted'}>{status}</span>
                     </div>
