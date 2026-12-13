@@ -19,7 +19,7 @@
 }
 
 .product-sheet-layout {
-    --page-width: 70rem;
+    --page-width: 90rem;
     --gutter: max(1rem, (100% - var(--page-width)) / 2);
     height: 100%;
     display: flex;
@@ -197,6 +197,14 @@
     scroll-margin: .75rem;
 }
 
+.product-sheet-content > .product-sheet-location { margin-top: 1.25rem; }
+.product-sheet-visuals .product-sheet-location p {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.product-sheet-location h3,
 .product-sheet-content > section h3,
 .product-sheet-group legend,
 .product-sheet-related > h3,
@@ -449,7 +457,7 @@
 
     .product-sheet-body--with-image > :is(.product-sheet-overview, .product-sheet-more) {
         display: grid;
-        grid-template-columns: min(47%, max(10rem, 100dvh - 11rem)) minmax(0, 34rem);
+        grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
         justify-content: center;
         align-items: start;
         --section-gap: clamp(1.5rem, 4vw, 3rem);
@@ -483,13 +491,20 @@
         & .product-sheet-visuals {
             top: 0;
             display: grid;
-            align-items: center;
+            grid-template-rows: minmax(0, 1fr);
+            gap: .75rem;
             height: 100cqh;
+            padding-block: .75rem;
         }
 
         & .product-sheet-media {
-            width: min(100%, 100cqh - 1rem);
+            width: 100%;
+            height: 100%;
+            aspect-ratio: auto;
+            background: transparent;
         }
+
+        & .product-sheet-image img { object-fit: contain; }
 
         & .product-sheet-content {
             padding-block: 1rem 1.5rem;
@@ -525,6 +540,13 @@
 
         & .product-sheet-related > h3 {
             box-shadow: calc(var(--section-gap) - 1.5rem) 0 var(--ui-inset);
+        }
+
+        & .product-sheet-column:only-child,
+        & .product-sheet-column:empty + .product-sheet-column {
+            grid-column: 1 / -1;
+            width: min(100%, 48rem);
+            justify-self: center;
         }
 
         & .product-sheet-column :is(button, a) { scroll-margin-top: 4rem; }

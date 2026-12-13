@@ -1,3 +1,4 @@
+import { useProductFavorites } from '../components/ProductFavorites';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, RefreshControl, Modal, Pressable, Dimensions, Linking, Share, LayoutAnimation, UIManager, Platform } from 'react-native';
 import Animated, { useAnimatedStyle, withSpring } from 'react-native-reanimated';
@@ -8,7 +9,7 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Search, MapPin, ChefHat, Store as StoreIcon, Heart, Phone, Mail, Clock, Star, Plus, Minus, X, UtensilsCrossed, ArrowLeft, Share2, ShoppingCart } from 'lucide-react-native';
 import { BlurView } from 'expo-blur';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import apiClient from '../services/api';
 import { useUser } from '../context/UserContext';
@@ -55,6 +56,7 @@ interface StoreMenuScreenProps {
 export default function StoreMenuScreen({ storeId }: StoreMenuScreenProps) {
 
   const router = useRouter();
+  const productHeart = useProductFavorites();
   const { cart, updateCart, savedStores, updateSavedStores, theme, token } = useUser();
   const activeColors = {
     bg: theme === 'legacy' ? '#020617' : '#000000',
@@ -75,6 +77,14 @@ export default function StoreMenuScreen({ storeId }: StoreMenuScreenProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [lightboxProduct, setLightboxProduct] = useState<Product | null>(null);
+  const { highlight } = useLocalSearchParams<{ highlight?: string }>();
+  useEffect(() => {
+    const match = highlight && products.find(product => product.id === Number(highlight));
+    if (match) {
+      setLightboxProduct(match);
+      router.setParams({ highlight: undefined });
+    }
+  }, [highlight, products, router]);
 
   const [tabLayouts, setTabLayouts] = useState<Record<string, { x: number; width: number }>>({});
 
@@ -383,6 +393,7 @@ export default function StoreMenuScreen({ storeId }: StoreMenuScreenProps) {
               <UtensilsCrossed size={48} color={colors.border} />
             </View>
           )}
+          {productHeart(p.id)}
           {!isAvailable && (
             <View style={styles.outOfStockOverlay}>
               <Text style={styles.outOfStockText}>Out of Stock</Text>
@@ -657,6 +668,7 @@ export default function StoreMenuScreen({ storeId }: StoreMenuScreenProps) {
               </ScaleIconButton>
             </View>
 
+            {lightboxProduct && <View style={{ alignSelf: 'flex-start', marginLeft: spacing.xl, marginTop: spacing.xl }}>{productHeart(lightboxProduct.id, false)}</View>}
             {/* Scrollable content */}
             <ScrollView
               style={{ flex: 1 }}

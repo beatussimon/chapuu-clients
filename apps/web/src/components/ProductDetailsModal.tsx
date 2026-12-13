@@ -1,4 +1,5 @@
 import { useAvailability } from '../hooks/useBillingLive';
+import { ProductFavorite } from './ProductActions';
 import BrandMark from './BrandMark';
 import { useLayoutEffect, useEffect, useId, useRef, useState } from 'react';
 import { ArrowRight, Check, Clock, MessageSquare, Minus, Plus, X } from 'lucide-react';
@@ -8,7 +9,8 @@ import { useAppStore } from '../store/useStore';
 import apiClient from '../api/client';
 import toast from 'react-hot-toast';
 import OptimizedImage from './OptimizedImage';
-import ProductSeller from './ProductSeller';
+import { storePoint } from '../utils/storeContact';
+import ProductSeller, { ProductLocation } from './ProductSeller';
 import { RelatedProducts } from './RelatedProducts';
 import { CustomerReviews } from './CustomerReviews';
 import { availableQuantity, initialOptions, limits, unitPrice, validGroup } from '../utils/productOptions';
@@ -77,6 +79,38 @@ function ProductForm({ product, store, onRelated, onClose, initialItem, onConfir
     const feedback = reason || error || (attempted && missing ? 'Review your choice for ' + missing.title + '.' : '');
 
     const browsing = store && !initialItem && !onConfirm;
+    const visuals = useRef<HTMLDivElement>(null);
+    const content = useRef<HTMLDivElement>(null);
+    const [mapBelowPhoto, setMapBelowPhoto] = useState(false);
+    useLayoutEffect(() => {
+        const gallery = visuals.current;
+        const details = content.current;
+        if (!gallery || !details || !browsing || !storePoint(store)) {
+            setMapBelowPhoto(false);
+            return;
+        }
+        const desktop = window.matchMedia('(min-width: 48rem)');
+        const measure = () => {
+            // Measure through the seller card only, so moving the map cannot flip the decision.
+            const seller = details.querySelector('[aria-label="Seller info"]');
+            if (!seller) return;
+            const rightHeight = seller.getBoundingClientRect().bottom - details.getBoundingClientRect().top;
+            const room = gallery.clientHeight - gallery.clientWidth;
+            const mapSpace = 20 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+            setMapBelowPhoto(desktop.matches && room >= mapSpace &&
+                rightHeight + mapSpace > gallery.clientHeight && rightHeight > gallery.clientWidth);
+        };
+        const observer = new ResizeObserver(measure);
+        observer.observe(gallery);
+        observer.observe(details);
+        desktop.addEventListener('change', measure);
+        measure();
+        return () => {
+            observer.disconnect();
+            desktop.removeEventListener('change', measure);
+        };
+    }, [browsing, store, images.length]);
+    const location = browsing && <ProductLocation store={store} />;
 
     function confirm() {
         if (reason) return;
@@ -109,7 +143,7 @@ function ProductForm({ product, store, onRelated, onClose, initialItem, onConfir
         <div className={'product-sheet-body' + (images.length ? ' product-sheet-body--with-image' : '') +
             (browsing ? ' product-sheet-body--browse' : '')}>
             <div className="product-sheet-overview">
-                {images.length > 0 && <div className="product-sheet-visuals">
+                {images.length > 0 && <div ref={visuals} className="product-sheet-visuals">
                     <div className="product-sheet-media">
                         <OptimizedImage key={image} eager src={images[image]} alt={product.name} placeholderType="product"
                             wrapperClassName="product-sheet-image" className="h-full w-full object-cover" />
@@ -119,8 +153,9 @@ function ProductForm({ product, store, onRelated, onClose, initialItem, onConfir
                             <ArrowRight size={16} aria-hidden="true" />
                         </button>}
                     </div>
+                    {mapBelowPhoto && location}
                 </div>}
-                <div className="product-sheet-content">
+                <div ref={content} className="product-sheet-content">
                     <header className="product-sheet-intro">
                         {sellerName && <p className="product-sheet-seller">{sellerName}</p>}
                         <h2 id={headingId} className="product-sheet-title">{product.name}</h2>
@@ -190,6 +225,7 @@ function ProductForm({ product, store, onRelated, onClose, initialItem, onConfir
                         </fieldset>;
                     })}
                     {browsing && <ProductSeller store={store} product={product} />}
+                    {!mapBelowPhoto && location}
                 </div>
             </div>
             {!onConfirm && <div className="product-sheet-more">
@@ -267,6 +303,7 @@ export function ProductDetailsModal(props: Props | PublicProduct) {
                     <X size={21} />
                 </button>
                 <BrandMark />
+                {ready && !('onConfirm' in props && props.onConfirm) && <ProductFavorite key={id} product={ready.product} toolbar />}
             </div>
             {ready ? <ProductForm key={id} {...props} {...ready} headingId={headingId} />
                 : <div className="product-sheet-loading">

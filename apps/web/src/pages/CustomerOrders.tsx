@@ -14,6 +14,7 @@ import { Order, OrderItem, Product } from '../types';
 import { orderItemName } from '../utils/orderItems';
 import { mergeCart, validOptions } from '../utils/productOptions';
 import { triggerHaptic, hapticPatterns } from '../utils/haptics';
+import { remainingProducts, ReviewProduct } from '../components/ReviewProduct';
 import { ReviewRatingPicker, ReviewStar } from '../components/ReviewStars';
 import './CustomerOrderPages.css';
 
@@ -96,7 +97,8 @@ export default function CustomerOrders() {
     const [ratingModalOrder, setRatingModalOrder] = useState<Order | null>(null);
     const [ratingScore, setRatingScore] = useState(0);
     const [ratingComment, setRatingComment] = useState<string>('');
-    const [submittedOrderIds, setSubmittedOrderIds] = useState<Set<number>>(() => new Set());
+    const [productId, setProductId] = useState(0);
+    const [submitted, setSubmitted] = useState<Set<string>>(() => new Set());
     const [submittingRating, setSubmittingRating] = useState(false);
 
     const navigate = useNavigate();
@@ -202,6 +204,7 @@ export default function CustomerOrders() {
     const handleOpenRating = (order: Order) => {
         triggerHaptic(hapticPatterns.light);
         setRatingModalOrder(order);
+        setProductId(remainingProducts(order, submitted)[0][0]);
         setRatingScore(0);
         setRatingComment('');
     };
@@ -222,12 +225,13 @@ export default function CustomerOrders() {
             await apiClient.post('/reviews/', {
                 store: typeof ratingModalOrder.store === 'object' ? ratingModalOrder.store?.id : ratingModalOrder.store ?? ratingModalOrder.store_id,
                 order: ratingModalOrder.id,
+                product: productId,
                 rating: ratingScore,
                 comment: ratingComment.trim()
             });
-            setSubmittedOrderIds(previous => new Set(previous).add(ratingModalOrder.id));
+            setSubmitted(previous => new Set(previous).add(ratingModalOrder.id + '/' + productId));
             triggerHaptic(hapticPatterns.success);
-            toast.success(`Thank you for reviewing ${ratingModalOrder.store_name || "your order"}!`, { id: toastId });
+            toast.success(`Thank you for your product review!`, { id: toastId });
             setRatingModalOrder(null);
             setRatingComment("");
         } catch (err: any) {
@@ -401,7 +405,7 @@ export default function CustomerOrders() {
                                                 <button type="button" onClick={() => handleReorder(order)} className="customer-order-button customer-order-button-primary">
                                                     <RotateCcw size={16} aria-hidden="true" /> Reorder
                                                 </button>
-                                                {['COMPLETED', 'DELIVERED'].includes(state) && !order.has_review && !submittedOrderIds.has(order.id) && (
+                                                {state === 'COMPLETED' && remainingProducts(order, submitted).length > 0 && (
                                                     <button type="button" onClick={() => handleOpenRating(order)} className="customer-order-button">
                                                         <ReviewStar size={16} /> Rate
                                                     </button>
@@ -433,10 +437,9 @@ export default function CustomerOrders() {
                     <div role="dialog" aria-modal="true" aria-labelledby="customer-order-rating-title"
                         className="customer-order-panel max-h-[calc(100dvh-2rem)] w-full max-w-sm space-y-4 overflow-y-auto">
                         <div>
-                            <h2 id="customer-order-rating-title" className="customer-order-heading">Rate your order</h2>
-                            <p className="mt-1 text-sm text-ui-muted">
-                                How was your food from {ratingModalOrder.store_name || 'the restaurant'}?
-                            </p>
+                            <h2 id="customer-order-rating-title" className="customer-order-heading">Rate a product</h2>
+                            <ReviewProduct products={remainingProducts(ratingModalOrder, submitted)} value={productId}
+                                onChange={id => { setProductId(id); setRatingScore(0); setRatingComment(''); }} />
                         </div>
                         <ReviewRatingPicker value={ratingScore} onChange={score => {
                             triggerHaptic(hapticPatterns.light);

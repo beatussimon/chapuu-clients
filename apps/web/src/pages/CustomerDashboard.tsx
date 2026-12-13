@@ -3,6 +3,7 @@ import { useAvailability } from '../hooks/useBillingLive';
 import { CategoryScroller } from '../components/CategoryScroller';
 import BrandMark from '../components/BrandMark';
 import { useOpenProduct } from '../hooks/useOpenProduct';
+import { ProductFavorite } from '../components/ProductActions';
 import { ProductRating, responsiveProductColumns } from '../components/DiscoveryCards';
 import { ReviewStar } from '../components/ReviewStars';
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
@@ -128,7 +129,7 @@ export default function CustomerDashboard() {
     };
 
     const {
-        cart, updateQuantity,
+        cart, addToCart, updateQuantity,
         selectedStore, setSelectedStore, activeReservation, clearActiveReservation,
         savedStores, toggleSaveStore, token
     } = useAppStore();
@@ -573,7 +574,7 @@ export default function CustomerDashboard() {
                         return (
                             <div
                                 key={p.id}
-                                className="group flex min-w-0 flex-col gap-2"
+                                className="group relative flex min-w-0 flex-col gap-2"
                             >
                                 {/* Product Image */}
                                 <button type="button" aria-label={`View details for ${p.name}`}
@@ -596,6 +597,8 @@ export default function CustomerDashboard() {
                                         </div>
                                     )}
                                 </button>
+
+                                <ProductFavorite product={p} />
 
                                 {/* Product Info */}
                                 <div className="flex grow flex-col gap-1 text-left">
@@ -644,10 +647,11 @@ export default function CustomerDashboard() {
                                             <button
                                                 onClick={() => {
                                                     triggerHaptic(hapticPatterns.light);
-                                                    openProduct(p);
+                                                    if (p.options?.length || selectedStore.is_open === false) return openProduct(p);
+                                                    addToCart(p, 1, selectedStore);
                                                 }}
                                                 className="flex min-h-9 items-center gap-1 rounded-full bg-emerald-700 px-2.5 py-1 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 cursor-pointer"
-                                                title={p.options?.length ? "Choose options" : "View product and add to cart"}
+                                                title={p.options?.length ? "Choose options" : "Add to cart"}
                                             >
                                                 <Plus size={12} aria-hidden="true" />
                                                 <span>{p.options?.length ? 'Choose' : 'Add'}</span>

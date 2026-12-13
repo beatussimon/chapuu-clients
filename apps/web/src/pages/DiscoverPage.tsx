@@ -11,7 +11,7 @@ import InfiniteScrollTrigger from '../components/InfiniteScrollTrigger';
 import { DiscoveryPlaces, DiscoveryProducts, homepagePreviewVisibility, responsiveProductColumns } from '../components/DiscoveryCards';
 import { useCatalogSearch } from '../hooks/useCatalogSearch';
 import {
-    Store, Category, BillboardStats
+    Product, Store, Category, BillboardStats
 } from '../types';
 import {
     Heart, ChevronRight, MapPin, Store as StoreIcon, X
@@ -79,6 +79,20 @@ export default function DiscoverPage() {
 
     const [searchParams, setSearchParams] = useSearchParams();
     const favorites = route.pathname === '/favorites';
+    const savedIds = useAppStore(state => state.currentUser?.favorite_products?.join(',') ?? '');
+    const [products, setProducts] = useState<Product[]>([]);
+    const [favoritesError, setFavoritesError] = useState(false);
+    useEffect(() => {
+        setProducts([]);
+        setFavoritesError(false);
+        if (!favorites || !token || !savedIds) return;
+        const controller = new AbortController();
+        const { signal } = controller;
+        apiClient.get('/products/', { params: { favorites: 1 }, signal })
+            .then(({ data }) => { if (!signal.aborted) setProducts(data); })
+            .catch(() => { if (!signal.aborted) setFavoritesError(true); });
+        return () => controller.abort();
+    }, [favorites, token, savedIds]);
     const requestedView = favorites ? 'favorites' : searchParams.get('view');
     const browseView = browseViews.find(({ value }) => value === requestedView)?.value ?? '';
     const effectiveSearch = (searchParams.get('q') || '').trim();
@@ -365,6 +379,11 @@ export default function DiscoverPage() {
                         </button>
                     </div>
 
+                    {favorites && token && products.length > 0 && <section className="mb-6 space-y-3">
+                        <h2 className="text-lg font-bold">Saved products</h2>
+                        <DiscoveryProducts items={products} onSelect={openProduct} />
+                    </section>}
+                    {favoritesError && <p role="alert">Could not load saved products.</p>}
                     {favorites && !!favoritesKey && <BrowseTools places />}
                     {/* Stores Grid */}
                     {favoritesRequireSignIn ? (
@@ -398,7 +417,7 @@ export default function DiscoverPage() {
                         <div className="px-4 py-12 text-center">
                             <StoreIcon size={36} className="mx-auto text-neutral-400 mb-3" />
                             <h3 className="text-base font-bold text-neutral-900 dark:text-white">
-                                {favorites && !favoritesKey ? 'No favorites yet' : favorites && !hasRefinements ? 'No saved places in this area' : 'No matching places'}
+                                {favorites && !favoritesKey ? 'No saved places yet' : favorites && !hasRefinements ? 'No saved places in this area' : 'No matching places'}
                             </h3>
                             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                                 {favorites && !favoritesKey && <Link to="/" className="rounded-full bg-ui-primary px-5 py-3 text-sm font-semibold text-ui-on-primary">Explore places</Link>}

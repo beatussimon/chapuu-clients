@@ -50,14 +50,14 @@ export default function Login() {
         <form onSubmit={handleSubmit} className="mt-7 space-y-5">
             <div>
                 <label htmlFor="login-username" className="mb-2 block text-sm font-semibold">Username</label>
-                <input type="text" required id="login-username" name="username" autoComplete="username" autoCapitalize="none"
+                <input type="text" required id="login-username" name="username" placeholder="Enter your username" autoComplete="username" autoCapitalize="none"
                     spellCheck={false} value={username} onChange={e => setUsername(e.target.value)}
                     className="w-full rounded-xl bg-ui-inset px-4 py-3 text-base" />
             </div>
             <div>
                 <label htmlFor="login-password" className="mb-2 block text-sm font-semibold">Password</label>
                 <div className="relative">
-                    <input type={visible ? 'text' : 'password'} required id="login-password" name="password"
+                    <input type={visible ? 'text' : 'password'} required id="login-password" name="password" placeholder="Enter your password"
                         autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)}
                         className="w-full rounded-xl bg-ui-inset py-3 pl-4 pr-12 text-base" />
                     <button type="button" aria-label={visible ? 'Hide password' : 'Show password'}

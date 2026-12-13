@@ -35,12 +35,15 @@ export default function FavoritesScreen() {
     card: theme === 'legacy' ? colors.surfaceHighlight : '#121212',
     border: theme === 'legacy' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.16)',
   };
+  const [products, setProducts] = useState<{ id: number; name: string; store_id: number; store_name: string; image_url: string }[]>([]);
   const [stores, setStores] = useState<Store[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const fetchFavorites = async () => {
     try {
+      const saved = await apiClient.get('/products/', { params: { favorites: 1 } });
+      setProducts(saved.data);
       const params: any = {};
       if (userLocation.granted && userLocation.lat && userLocation.lng) {
         params.lat = userLocation.lat;
@@ -56,7 +59,7 @@ export default function FavoritesScreen() {
       const ids = data.map((s: any) => s.id);
       updateSavedStores(ids);
     } catch (err) {
-      console.warn("[Favorites] Failed to fetch:", err);
+      CustomAlert.alert('Favorites', 'Could not load favorites. Please try again.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -67,6 +70,7 @@ export default function FavoritesScreen() {
     if (token) {
       fetchFavorites();
     } else {
+      setProducts([]);
       setStores([]);
       setLoading(false);
     }
@@ -185,11 +189,11 @@ export default function FavoritesScreen() {
         <View style={styles.listContent}>
           <SkeletonFavoriteList count={4} />
         </View>
-      ) : stores.length === 0 ? (
+      ) : !stores.length && !products.length ? (
         <View style={styles.emptyState}>
           <Heart size={64} color="rgba(239, 68, 68, 0.2)" />
           <Text style={styles.emptyTitle}>No Favorites Yet</Text>
-          <Text style={styles.emptyDesc}>Start saving your favorite restaurants and shops to find them quickly here!</Text>
+          <Text style={styles.emptyDesc}>Start saving your favorite products, restaurants and shops to find them quickly here!</Text>
           <ScalePressable style={styles.browseBtn} onPress={() => router.push('/')}>
             <Text style={styles.browseBtnText}>Explore Spots</Text>
           </ScalePressable>
@@ -198,6 +202,30 @@ export default function FavoritesScreen() {
         <FlatList
           data={stores}
           keyExtractor={item => item.id.toString()}
+          ListHeaderComponent={<>
+            {products.map(product => (
+              <ScalePressable key={product.id} style={[styles.storeCard, { backgroundColor: activeColors.card }]}
+                onPress={() => router.push('/(tabs)/tab2?store=' + product.store_id + '&highlight=' + product.id)}>
+                <View style={styles.storeImageContainer}>
+                  <OptimizedImage src={product.image_url} wrapperStyle={StyleSheet.absoluteFill} placeholderType="product" />
+                  <ScaleIconButton style={styles.favoriteButton} onPress={async () => {
+                    try {
+                      await apiClient.delete('/products/' + product.id + '/favorite/');
+                      setProducts(current => current.filter(item => item.id !== product.id));
+                    } catch {
+                      CustomAlert.alert('Favorites', 'Could not remove product.');
+                    }
+                  }}>
+                    <Heart size={18} color={colors.error} fill={colors.error} />
+                  </ScaleIconButton>
+                </View>
+                <View style={styles.storeCardContent}>
+                  <Text style={styles.storeTitle}>{product.name}</Text>
+                  <Text style={styles.storeSubtitle}>{product.store_name}</Text>
+                </View>
+              </ScalePressable>
+            ))}
+          </>}
           renderItem={renderStoreCard}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}

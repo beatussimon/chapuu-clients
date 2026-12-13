@@ -11,6 +11,8 @@ import { triggerSelectionHaptic, triggerNotificationHaptic } from '../../hooks/u
 import ScalePressable, { ScaleIconButton } from '../../components/ScalePressable';
 
 interface ReviewModalProps {
+  items: import('../../types').OrderItem[];
+  reviewed?: number[];
   visible: boolean;
   orderId: string | number;
   storeId: string | number;
@@ -18,7 +20,7 @@ interface ReviewModalProps {
   onSuccess: () => void;
 }
 
-export function ReviewModal({ visible, orderId, storeId, onClose, onSuccess }: ReviewModalProps) {
+export function ReviewModal({ items, reviewed, visible, orderId, storeId, onClose, onSuccess }: ReviewModalProps) {
   const { theme } = useUser();
   const activeColors = {
     overlayBg: theme === 'legacy' ? 'rgba(2, 6, 23, 0.85)' : 'rgba(0, 0, 0, 0.9)',
@@ -27,6 +29,11 @@ export function ReviewModal({ visible, orderId, storeId, onClose, onSuccess }: R
     inputBg: theme === 'legacy' ? 'rgba(255, 255, 255, 0.05)' : '#000000',
   };
 
+  const products = new Map<number, string>();
+  for (const { product } of items ?? []) {
+    if (product?.id && !reviewed?.includes(Number(product.id))) products.set(Number(product.id), product.name);
+  }
+  const [productId, setProductId] = useState([...products.keys()][0]);
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
   const [loading, setLoading] = useState(false);
@@ -36,11 +43,16 @@ export function ReviewModal({ visible, orderId, storeId, onClose, onSuccess }: R
       CustomAlert.alert("Required", "Please select a star rating.");
       return;
     }
+    if (!comment.trim()) {
+      CustomAlert.alert('Required', 'Please add a comment.');
+      return;
+    }
     setLoading(true);
     try {
       await apiClient.post('/reviews/', {
         store: storeId,
         order: orderId,
+        product: productId,
         rating,
         comment,
       });
@@ -77,7 +89,7 @@ export function ReviewModal({ visible, orderId, storeId, onClose, onSuccess }: R
     );
   };
 
-  if (!visible) return null;
+  if (!visible || !products.size) return null;
 
   return (
     <Modal visible={visible} transparent animationType="fade">
@@ -90,19 +102,27 @@ export function ReviewModal({ visible, orderId, storeId, onClose, onSuccess }: R
         >
           <Animated.View entering={SlideInDown.duration(250).springify()} style={[styles.container, { backgroundColor: activeColors.card, borderColor: activeColors.border, borderTopColor: activeColors.border }]}>
             <View style={styles.header}>
-              <Text style={styles.title}>Rate Your Experience</Text>
+              <Text style={styles.title}>Rate a product</Text>
               <ScaleIconButton onPress={onClose} style={styles.closeBtn}>
                 <X size={20} color={colors.text.secondary} />
               </ScaleIconButton>
             </View>
 
-            <Text style={styles.desc}>How was your meal? Your feedback helps the restaurant improve.</Text>
+            {[...products].map(([id, name]) => (
+              <ScalePressable key={id} onPress={() => {
+                if (id !== productId) { setProductId(id); setRating(0); setComment(''); }
+              }}>
+                <Text style={[styles.desc, id === productId && { color: colors.text.primary, fontWeight: '700' }]}>
+                  {id === productId ? '\u2713 ' : ''}{name}
+                </Text>
+              </ScalePressable>
+            ))}
 
             {renderStars()}
 
             <TextInput
               style={[styles.input, { backgroundColor: activeColors.inputBg, borderColor: activeColors.border }]}
-              placeholder="Leave a comment (optional)..."
+              placeholder="Add a comment"
               placeholderTextColor={colors.text.tertiary}
               value={comment}
               onChangeText={setComment}

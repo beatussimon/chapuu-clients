@@ -1,7 +1,8 @@
+import { useProductFavorites } from '../components/ProductFavorites';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TextInput, FlatList, RefreshControl, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Search, ArrowLeft, X, Store as StoreIcon, Star, MapPin, TrendingUp, History, ChevronRight, Plus, Tag } from 'lucide-react-native';
+import { Search, ArrowLeft, X, Store as StoreIcon, Star, MapPin, TrendingUp, History, ChevronRight, Tag } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -51,6 +52,7 @@ const RECENT_SEARCHES_KEY = 'chapuu_recent_searches';
 
 export default function SearchScreen() {
   const router = useRouter();
+  const productHeart = useProductFavorites();
   const { userLocation, theme } = useUser();
   const activeColors = {
     bg: theme === 'legacy' ? '#020617' : '#000000',
@@ -247,9 +249,7 @@ export default function SearchScreen() {
                     </View>
                     <PriceDisplay amount={product.price} style={styles.resultPrice} />
                   </View>
-                  <View style={styles.addBadge}>
-                    <Plus size={16} color={colors.dark[950]} />
-                  </View>
+                  {productHeart(product.id, false)}
                 </ScalePressable>
               ))}
             </View>

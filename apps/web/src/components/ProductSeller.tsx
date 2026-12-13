@@ -9,14 +9,12 @@ import StoreLocationMap from './StoreLocationMap';
 export default function ProductSeller({ store, product }: { store: Store; product: Product }) {
     const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const contact = sellerContact(store, product.id, ios);
-    const point = storePoint(store);
-    const directions = storeDirections(store);
     const count = store.review_count || 0;
     const rating = Number(store.avg_rating);
     const photo = store.image_url || store.image;
     const action = 'inline-flex min-h-11 flex-1 basis-28 items-center justify-center gap-1.5 rounded-full px-2 text-sm font-semibold transition-colors';
 
-    return <>
+    return (
         <section aria-label="Seller info" className="mt-6">
             <h3>Seller info</h3>
             <div className="mt-3 rounded-2xl bg-ui-inset p-4">
@@ -50,7 +48,15 @@ export default function ProductSeller({ store, product }: { store: Store; produc
                 </div>}
             </div>
         </section>
-        {directions && <section className="mt-5" aria-label="Store location">
+    );
+}
+
+export function ProductLocation({ store }: { store: Store }) {
+    const point = storePoint(store);
+    const directions = storeDirections(store);
+    if (!directions) return null;
+    return (
+        <section className="product-sheet-location" aria-label="Store location">
             <div className="flex flex-wrap items-center justify-between gap-x-4">
                 <h3>Store location</h3>
                 <a className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold hover:underline" href={directions}
@@ -58,6 +64,6 @@ export default function ProductSeller({ store, product }: { store: Store; produc
             </div>
             {store.location && <p className="mb-2 text-sm text-ui-muted">{store.location}</p>}
             {point && <StoreLocationMap key={store.id} lat={point.lat} lng={point.lng} name={store.name} />}
-        </section>}
-    </>;
+        </section>
+    );
 }

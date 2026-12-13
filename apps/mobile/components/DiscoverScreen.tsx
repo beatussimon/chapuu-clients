@@ -1,3 +1,4 @@
+import { useProductFavorites } from '../components/ProductFavorites';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, RefreshControl, Platform, Dimensions } from 'react-native';
 import Animated, { FadeInDown, useAnimatedStyle, withSpring } from 'react-native-reanimated';
@@ -48,6 +49,7 @@ interface TrendingItem {
 
 export default function DiscoverScreen() {
   const router = useRouter();
+  const productHeart = useProductFavorites();
   const { token, userLocation, requestLocationPermission, savedStores, updateSavedStores, theme } = useUser();
   const isAuthenticated = !!token;
 
@@ -372,6 +374,7 @@ export default function DiscoverScreen() {
                       placeholderType="product"
                       wrapperStyle={styles.cardImage}
                     />
+                    {productHeart(item.id)}
                     {item.distance_km !== undefined && (
                       <BlurView intensity={80} tint="dark" style={styles.badgeTopLeft}>
                         <MapPin size={9} color={colors.primary[400]} />

@@ -158,6 +158,7 @@ export interface UserLocation {
 }
 
 export interface Product {
+    has_options?: boolean;
     avg_rating?: number | null;
     review_count?: number;
     rating?: number | null;
@@ -211,6 +212,7 @@ export interface OrderItem {
 
 export interface Order {
     state?: string;
+    reviewed_products?: number[];
     has_review?: boolean;
     store?: number | Store;
     store_phone?: string | null;

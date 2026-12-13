@@ -1,4 +1,5 @@
-import { Clock, Heart, Plus, TrendingUp } from 'lucide-react';
+import { ProductFavorite, QuickAdd } from './ProductActions';
+import { Clock, Heart, TrendingUp } from 'lucide-react';
 import { ReviewStar } from './ReviewStars';
 import type { Product, Store } from '../types';
 import { distanceLabel } from '../utils/discovery';
@@ -46,6 +47,7 @@ export function DiscoveryProducts({ items, onSelect, shelf, preview = false, two
                 <div className="relative aspect-square overflow-hidden rounded-xl bg-ui-inset">
                     <CatalogImage src={item.image_url || item.image} thumbnailUrl={item.thumbnail_url} alt={item.name}
                         eager={(!shelf || shelf === 'quick') && index < 4} />
+                    <ProductFavorite product={item} />
                     <ProductRating product={item} overlay />
                     {badge && <span className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-black/75 px-2 py-1 text-xs font-semibold text-white">
                         {badge}
@@ -64,11 +66,7 @@ export function DiscoveryProducts({ items, onSelect, shelf, preview = false, two
                     <div className="flex flex-wrap items-center justify-between gap-1 pt-1">
                         <span className="text-xs font-bold tabular-nums text-ui-text sm:text-sm">{formatPrice(item.price)}</span>
                         {unavailable ? <span className="text-xs text-ui-muted">{unavailable}</span> :
-                            <button type="button" aria-label={'Add ' + item.name}
-                                onClick={() => onSelect(item)}
-                                className="relative inline-flex min-h-8 items-center gap-1 rounded-full bg-emerald-700 px-2.5 text-xs font-semibold text-white hover:bg-emerald-800">
-                                <Plus size={14} />Add
-                            </button>}
+                            <QuickAdd product={item} onSelect={onSelect} />}
                     </div>
                 </div>
             </article>;

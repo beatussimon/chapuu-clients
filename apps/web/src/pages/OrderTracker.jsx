@@ -9,6 +9,7 @@ import toast from 'react-hot-toast';
 import OrderOptions from '../components/OrderOptions';
 import { useCurrency } from '../utils/useCurrency';
 import { orderItemName, orderItemPrice } from '../utils/orderItems';
+import { remainingProducts, ReviewProduct } from '../components/ReviewProduct';
 import { ReviewRatingPicker, ReviewStar } from '../components/ReviewStars';
 import './CustomerOrderPages.css';
 
@@ -45,6 +46,7 @@ export default function OrderTracker({ historyView = false }) {
 
     // Review State
     const [showReviewModal, setShowReviewModal] = useState(false);
+    const [productId, setProductId] = useState(0);
     const [rating, setRating] = useState(0);
     const [comment, setComment] = useState('');
     const [reviewedOrderId, setReviewedOrderId] = useState(null);
@@ -62,8 +64,9 @@ export default function OrderTracker({ historyView = false }) {
                 setOrder(res.data);
                 setLoading(false);
                 // Only show review modal if order is strictly COMPLETED and not already reviewed
-                if (!historyView && res.data.state === 'COMPLETED' && !res.data.has_review && promptedOrder.current !== id) {
+                if (!historyView && res.data.state === 'COMPLETED' && remainingProducts(res.data).length && promptedOrder.current !== id) {
                     promptedOrder.current = id;
+                    setProductId(remainingProducts(res.data)[0][0]);
                     setRating(0);
                     setComment('');
                     setShowReviewModal(true);
@@ -90,6 +93,7 @@ export default function OrderTracker({ historyView = false }) {
         apiClient.post('/reviews/', {
             store: order.store,
             order: order.id,
+            product: productId,
             rating: rating,
             comment: comment
         }).then(() => {
@@ -97,8 +101,7 @@ export default function OrderTracker({ historyView = false }) {
             setReviewedOrderId(order.id);
             setShowReviewModal(false);
             fetchOrder(); // Refresh to show review details
-        }).catch(err => {
-            console.error("Failed to submit review", err);
+        }).catch(() => {
             toast.error("Could not submit review.");
         }).finally(() => setSubmittingReview(false));
     }
@@ -599,8 +602,9 @@ export default function OrderTracker({ historyView = false }) {
                             className="customer-order-panel w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto space-y-4"
                         >
                             <div>
-                                <h2 id="tracking-review-title" className="customer-order-heading">Rate your order</h2>
-                                <p className="mt-1 text-sm text-ui-muted">How was your order from {order.store_name || 'the restaurant'}?</p>
+                                <h2 id="tracking-review-title" className="customer-order-heading">Rate a product</h2>
+                                <ReviewProduct products={remainingProducts(order)} value={productId}
+                                    onChange={id => { setProductId(id); setRating(0); setComment(''); }} />
                             </div>
                             <ReviewRatingPicker value={rating} onChange={setRating} />
                             <textarea value={comment} onChange={event => setComment(event.target.value)}

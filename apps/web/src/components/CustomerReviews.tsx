@@ -59,16 +59,13 @@ export function CustomerReviews({ productId, storeId }: Target) {
             <article key={review.id} className="py-3">
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm font-semibold">
                     <span className="break-words">{review.customer_name || review.customer_username || 'Customer'}</span>
-                    <span className="inline-flex items-center gap-1 tabular-nums">
+                    <span className="ml-auto inline-flex items-center gap-1 tabular-nums">
+                        <time className="mr-2 text-xs font-normal text-ui-muted" dateTime={review.created_at}>{new Date(review.created_at).toLocaleDateString(undefined,
+                        { year: 'numeric', month: 'short', day: 'numeric' })}</time>
                         <ReviewStar size={15} />{review.rating}/5
                     </span>
                 </div>
-                <div className="mt-1 text-sm text-ui-muted">
-                    {productId && review.product == null && 'Order including this item · '}
-                    {!productId && review.product_name && review.product_name + ' · '}
-                    <time dateTime={review.created_at}>{new Date(review.created_at).toLocaleDateString(undefined,
-                        { year: 'numeric', month: 'short', day: 'numeric' })}</time>
-                </div>
+                {!productId && review.product_name && <p className="mt-1 text-sm text-ui-muted">{review.product_name}</p>}
                 {review.comment && <p className="mt-1 whitespace-pre-line break-words">{review.comment}</p>}
             </article>
         ))}

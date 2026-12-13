@@ -199,7 +199,7 @@ export default function Signup() {
                                             value={firstName}
                                             onChange={(e) => setFirstName(e.target.value)}
                                             className="w-full min-w-0 bg-ui-inset rounded-xl py-3 pl-10 pr-3 text-base text-ui-text placeholder:text-ui-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus"
-                                            placeholder="First name"
+                                            placeholder="Amina"
                                         />
                                     </div>
                                 </div>
@@ -217,7 +217,7 @@ export default function Signup() {
                                             value={lastName}
                                             onChange={(e) => setLastName(e.target.value)}
                                             className="w-full min-w-0 bg-ui-inset rounded-xl py-3 pl-10 pr-3 text-base text-ui-text placeholder:text-ui-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus"
-                                            placeholder="Last name"
+                                            placeholder="Juma"
                                         />
                                     </div>
                                 </div>
@@ -236,7 +236,7 @@ export default function Signup() {
                                         value={email}
                                         onChange={(e) => setEmail(e.target.value)}
                                         className="w-full min-w-0 bg-ui-inset rounded-xl py-3 pl-10 pr-3 text-base text-ui-text placeholder:text-ui-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus"
-                                        placeholder="Email address"
+                                        placeholder="amina@example.com"
                                     />
                                 </div>
                             </div>
@@ -272,7 +272,7 @@ export default function Signup() {
                                         value={phone}
                                         onChange={(e) => setPhone(e.target.value)}
                                         className="w-full min-w-0 bg-ui-inset rounded-xl py-3 pl-10 pr-3 text-base text-ui-text placeholder:text-ui-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus"
-                                        placeholder="Phone number"
+                                        placeholder="0712 345 678"
                                     />
                                 </div>
                             </div>
@@ -290,7 +290,7 @@ export default function Signup() {
                                         value={username}
                                         onChange={(e) => setUsername(e.target.value)}
                                         className="w-full min-w-0 bg-ui-inset rounded-xl py-3 pl-10 pr-3 text-base text-ui-text placeholder:text-ui-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus"
-                                        placeholder="Username"
+                                        placeholder="amina_juma"
                                     />
                                 </div>
                             </div>
@@ -309,7 +309,7 @@ export default function Signup() {
                                         onChange={(e) => setPassword(e.target.value)}
                                         minLength={4}
                                         className="w-full min-w-0 bg-ui-inset rounded-xl py-3 pl-10 pr-3 text-base text-ui-text placeholder:text-ui-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus"
-                                        placeholder="Password"
+                                        placeholder="Create a password"
                                     />
                                 </div>
                             </div>

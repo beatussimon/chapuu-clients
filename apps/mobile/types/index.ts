@@ -114,6 +114,7 @@ export interface Order {
   reschedule_rejection_reason?: string;
   reschedule_count?: number;
   reschedule_requests?: any[];
+  reviewed_products?: number[];
   has_review?: boolean;
   review_details?: any;
   pos_custom_items?: any[];

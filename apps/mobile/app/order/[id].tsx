@@ -638,6 +638,9 @@ export default function OrderTrackerScreen() {
             onSuccess={() => { setShowRescheduleModal(false); fetchOrder(); }}
           />
           <ReviewModal 
+            key={order.id + '-' + order.reviewed_products?.join(',')}
+            items={order.items}
+            reviewed={order.reviewed_products}
             visible={showReviewModal}
             orderId={order.id}
             storeId={order.store}
