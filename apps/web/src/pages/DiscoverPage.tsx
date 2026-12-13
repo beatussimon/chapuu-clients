@@ -1,3 +1,4 @@
+import { storePath } from '../utils/publicLinks';
 import { StoreName } from '../components/SellerBadge';
 import { SeasonalAccent } from '../components/SeasonalMark';
 import { useAvailability } from '../hooks/useBillingLive';
@@ -252,7 +253,7 @@ export default function DiscoverPage() {
 
     const handleSelectStore = (store: Store) => {
         setSelectedStore(store);
-        navigate(`/menu?store=${store.id}`, { state: { fromDiscovery: true } });
+        navigate(storePath(store), { state: { fromDiscovery: true } });
     };
 
     const updateBrowseParams = (values: Record<string, string>) => {

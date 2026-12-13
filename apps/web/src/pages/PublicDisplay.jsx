@@ -1,3 +1,4 @@
+import { storePath, validReference } from '../utils/publicLinks';
 import { StoreName } from '../components/SellerBadge';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
@@ -173,7 +174,7 @@ function Queue({ orders, tick, status, limit }) {
         return <section key={state} className={'tv-stage tv-' + state}>
             <h2><Icon aria-hidden="true"/>{label}<small>{pages > 1 ? (index + 1) + '/' + pages : list.length}</small></h2>
             {rows.length ? <ul style={{'--rows':limit}}>{rows.map(order => <li key={order.id}>
-                <b>#{order.id}</b><span>{order.table_number ? 'Table ' + order.table_number : order.fulfillment_mode === 'DELIVERY' ? 'Delivery' : ''}</span>
+                <b>{order.code ?? order.id}</b><span>{order.table_number ? 'Table ' + order.table_number : order.fulfillment_mode === 'DELIVERY' ? 'Delivery' : ''}</span>
             </li>)}</ul> : <p className="tv-empty">{status === 'Reconnecting' ? 'Checking orders…' : state === 'READY' ? 'Watch for your number' : 'No orders yet'}</p>}
         </section>;
     })}</div>;
@@ -198,7 +199,7 @@ function Board({ id, override }) {
     const rotation = busy ? Math.floor(tick/2) : tick;
     const photo = <Feature slide={slides[rotation % Math.max(1,slides.length)]} name={name}/>;
     const list = <Menu menu={menu} tick={rotation} limit={busy ? 5 : 6}/>;
-    const menuUrl = new URL(id ? '/menu?store=' + id : '/',window.location.origin).href;
+    const menuUrl = new URL(id ? storePath({handle:catalog?.handle, id}) : '/',window.location.origin).href;
     function fullscreen() {
         if (document.fullscreenElement) { document.exitFullscreen(); return; }
         enableSound();
@@ -229,6 +230,6 @@ function Board({ id, override }) {
 export default function PublicDisplay() {
     const {storeId} = useParams();
     const [params] = useSearchParams();
-    if (storeId && !/^[1-9]\d*$/.test(storeId)) return <p>Invalid store</p>;
+    if (storeId && !validReference(storeId)) return <p>Invalid store</p>;
     return <Board id={storeId} key={storeId || 'global'} override={params.get('mode')}/>;
 }

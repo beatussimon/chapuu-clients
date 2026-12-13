@@ -1,3 +1,4 @@
+import { useCanonicalOrder } from '../../hooks/useCanonicalOrder';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { Printer, ArrowLeft } from 'lucide-react';
@@ -36,6 +37,7 @@ export default function PrintReceipt() {
     };
 
     const order = result?.orderId === orderId ? result.order : null;
+    useCanonicalOrder(orderId, order);
     const loading = result?.orderId !== orderId || (order && !currencyReady);
     return (
         <section className="flex min-h-screen flex-col items-center gap-5 bg-ui-canvas px-3 py-6">

@@ -191,9 +191,9 @@ export default function NotificationCenter({ accountId, bellHost, workspace, mer
                     {rows.map(row => {
                     const date = <time className="text-xs text-ui-muted" dateTime={row.created_at}>{new Date(row.created_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</time>;
                     return row.order_id ?
-                        <Link key={'order-' + row.id} to={merchant ? merchantLink(row) : workspace || '/order/' + (closed.includes(row.new_state) ? 'details/' : 'track/') + row.order_id}
+                        <Link key={'order-' + row.id} to={merchant ? merchantLink(row) : workspace || '/order/' + (closed.includes(row.new_state) ? 'details/' : 'track/') + (row.order_public_id ?? row.order_id)}
                             onClick={() => dialog.current.close()} className="block py-2.5 text-sm hover:underline">
-                            <div className="flex flex-wrap items-center justify-between gap-1"><strong>Order #{row.order_id}</strong>
+                            <div className="flex flex-wrap items-center justify-between gap-1"><strong>Order {row.order_code ?? row.order_id}</strong>
                                 <span className={'text-xs font-semibold ' + (['READY','COMPLETED','PAID'].includes(row.new_state) ? 'text-ui-success-text' : ['CANCELLED','EXPIRED'].includes(row.new_state) ? 'text-ui-error-text' : 'text-ui-muted')}>{labels[row.new_state] || row.new_state}</span></div>
                             <p className="text-ui-muted"><StoreName business={row.store_is_business}>{row.order__store__name}</StoreName></p>{date}
                         </Link> :

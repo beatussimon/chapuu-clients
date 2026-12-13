@@ -299,6 +299,7 @@ export default function AdminDashboard() {
 
     const [orders, setOrders] = useState([]);
     const [ordersPage, setOrdersPage] = useState(1);
+    const [supportCode, setSupportCode] = useState('');
     const [ordersPagination, setOrdersPagination] = useState({ count: 0, totalPages: 1 });
     const [ordersLoading, setOrdersLoading] = useState(true);
     const [supportFailed, setSupportFailed] = useState(false);
@@ -543,7 +544,7 @@ export default function AdminDashboard() {
         const request = ++supportRequest.current;
         setOrdersLoading(true);
         setSupportFailed(false);
-        apiClient.get('/orders/', { params: { page: ordersPage, is_locked: true } })
+        apiClient.get('/orders/', { params: { page: ordersPage, is_locked: true, search: supportCode || undefined } })
             .then(({ data }) => {
                 if (request !== supportRequest.current) return;
                 const { rows, count, totalPages } = readPage(data, 20);
@@ -558,7 +559,7 @@ export default function AdminDashboard() {
             .finally(() => {
                 if (request === supportRequest.current) setOrdersLoading(false);
             });
-    }, [ordersPage]);
+    }, [ordersPage, supportCode]);
 
     const fetchGlobalAndAnalytics = useCallback(() => {
         apiClient.get('/global-payment-methods/')
@@ -977,10 +978,11 @@ export default function AdminDashboard() {
             });
     };
 
-    const handleAdminForceComplete = (orderId, confirmed = false) => {
+    const handleAdminForceComplete = (order, confirmed = false) => {
+        const orderId = order.public_id ?? order.id;
         if (!confirmed) return setConfirmation({
-            title: 'Manually complete order #' + orderId + '?', text: 'This will skip the usual code verification for this order.',
-            label: 'Complete order', run: () => handleAdminForceComplete(orderId, true),
+            title: 'Manually complete order ' + (order.code ?? order.id) + '?', text: 'This will skip the usual code verification for this order.',
+            label: 'Complete order', run: () => handleAdminForceComplete(order, true),
         });
         const tid = toast.loading("Performing administrative force override...");
         apiClient.post(`/orders/${orderId}/staff_manual_verify/`)
@@ -1544,7 +1546,7 @@ export default function AdminDashboard() {
                                             </button>
 
                                             <Link
-                                                to={`/admin/print-branding/${s.id}`}
+                                                to={`/admin/print-branding/${s.public_id ?? s.id}`}
                                                 className="px-2.5 py-1.5 bg-ui-inset text-ui-text rounded-lg hover:bg-ui-border transition-all text-xs font-bold flex items-center gap-1.5"
                                                 title="Print Branded Packaging Templates"
                                             >
@@ -1945,15 +1947,28 @@ export default function AdminDashboard() {
                     <section aria-labelledby="handoff-heading">
                         <h2 id="handoff-heading" className="text-lg font-semibold">Handoff support</h2>
                         <p className="mb-4 mt-1 text-sm text-ui-muted">Orders with failed PIN attempts</p>
+                                <form className="mb-4 flex flex-wrap gap-2" onSubmit={event => {
+                                    event.preventDefault();
+                                    const value = String(new FormData(event.currentTarget).get('code')).trim().toUpperCase();
+                                    setSupportCode(value);
+                                    setOrdersPage(1);
+                                }} onReset={() => { setSupportCode(''); setOrdersPage(1); }}>
+                                    <input type="search" aria-label="Find a handoff by order code" name="code"
+                                        className="min-w-0 flex-1 rounded-xl border border-ui-border bg-ui-inset px-3 py-2 text-ui-text"
+                                        placeholder="CHP-13DEC26-84920" pattern="[Cc][Hh][Pp]-[0-9]{2}[A-Za-z]{3}[0-9]{2}-[0-9]{5,19}"
+                                        title="Enter a full order code such as CHP-13DEC26-84920" />
+                                    <button type="submit" className="min-h-11 rounded-xl bg-ui-primary px-4 font-semibold text-ui-on-primary">Find order</button>
+                                    {supportCode && <button type="reset" className="min-h-11 px-3">Clear</button>}
+                                </form>
                         {ordersLoading ? <p role="status">Loading cases…</p> :
                             supportFailed ? <p role="alert">Could not load cases. <button onClick={fetchOrders} className="font-semibold underline">Retry</button></p> :
-                            orders.length === 0 ? <p className="py-4 text-ui-muted">No handoffs need attention.</p> :
+                            orders.length === 0 ? <p className="py-4 text-ui-muted">{supportCode ? 'No matching handoff case.' : 'No handoffs need attention.'}</p> :
                             <div className="space-y-3">
                                 {orders.map(o => (
                                     <article key={o.id} className="admin-panel flex flex-wrap items-center justify-between gap-4 rounded-2xl p-4 sm:p-5">
                                         <div className="min-w-0 space-y-1 text-sm text-ui-muted wrap-anywhere">
                                             <h3 className="flex flex-wrap items-center gap-2 text-base font-semibold text-ui-text">
-                                                Order #{o.id}
+                                                Order {o.code ?? o.id}
                                                 <span className={o.is_locked ? 'admin-error-text text-sm' : 'admin-warning-text text-sm'}>
                                                     {o.is_locked ? 'Locked' : 'Review'} · {o.delivery_code_attempts || 0}/5 attempts
                                                 </span>
@@ -1962,11 +1977,11 @@ export default function AdminDashboard() {
                                             <p>{o.customer_name || 'Walk-in'} · {o.fulfillment_mode?.replaceAll('_', ' ').toLowerCase()}</p>
                                         </div>
                                         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-                                            <button onClick={() => handleAdminResetLock(o.id)} className="min-h-11 grow whitespace-nowrap rounded-full bg-ui-inset px-4 text-sm font-semibold">
+                                            <button onClick={() => handleAdminResetLock(o.public_id ?? o.id)} className="min-h-11 grow whitespace-nowrap rounded-full bg-ui-inset px-4 text-sm font-semibold">
                                                 {o.is_locked ? 'Unlock' : 'Reset attempts'}
                                             </button>
                                             {['READY', 'OUT_FOR_DELIVERY'].includes(o.state) &&
-                                                <button onClick={() => handleAdminForceComplete(o.id)} className="admin-error-text admin-error-bg min-h-11 grow whitespace-nowrap rounded-full px-4 text-sm font-semibold">
+                                                <button onClick={() => handleAdminForceComplete(o)} className="admin-error-text admin-error-bg min-h-11 grow whitespace-nowrap rounded-full px-4 text-sm font-semibold">
                                                     Force complete
                                                 </button>}
                                         </div>

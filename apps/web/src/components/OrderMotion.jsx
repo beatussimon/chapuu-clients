@@ -182,11 +182,11 @@ export function FloatingOrder({ orders, more }) {
     const order = featuredOrder(orders);
     const [kind, label] = phase(order);
     return <aside className="om-dock no-print" data-ready={order.state === 'READY'} aria-label="Active orders">
-        <Link to={'/order/track/' + order.id} className="om-main">
+        <Link to={'/order/track/' + (order.public_id ?? order.id)} className="om-main">
             <OrderArt kind={kind} mini/>
             <span className="om-info" aria-live="polite" aria-atomic="true">
                 <strong>{label}</strong>
-                <span className="om-store">#{order.id} · <StoreName truncate business={order.store_is_business}>{order.store_name}</StoreName></span>
+                <span className="om-store">{order.code ?? order.id} · <StoreName truncate business={order.store_is_business}>{order.store_name}</StoreName></span>
             </span>
             {orders.length === 1 && <ArrowRight size={17}/>}
         </Link>

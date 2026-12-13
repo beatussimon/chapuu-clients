@@ -93,21 +93,21 @@ export default function TableQRCodes() {
             key: 'menu',
             label: 'Menu QR',
             desc: 'Direct link to your menu — perfect for flyers, social media, and receipts',
-            url: `${storeAppUrl}/scan?store=${storeId}`,
+            url: `${storeAppUrl}/scan?store=${storeInfo?.public_id ?? storeId}`,
             icon: <Utensils size={20} />,
         },
         {
             key: 'review',
             label: 'Review QR',
             desc: 'Customers scan to leave a review — place on receipts or checkout counter',
-            url: `${storeAppUrl}/scan?store=${storeId}&action=review`,
+            url: `${storeAppUrl}/scan?store=${storeInfo?.public_id ?? storeId}&action=review`,
             icon: <Star size={20} />,
         },
         {
             key: 'reserve',
             label: 'Reservation QR',
             desc: 'Customers scan to make a reservation — post on your door or website',
-            url: `${storeAppUrl}/scan?store=${storeId}&action=reserve`,
+            url: `${storeAppUrl}/scan?store=${storeInfo?.public_id ?? storeId}&action=reserve`,
             icon: <Calendar size={20} />,
         },
     ] : [];
@@ -214,7 +214,7 @@ export default function TableQRCodes() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 print:gap-12 print:grid-cols-3">
                 {tables.map(t => {
-                    const scanUrl = `${storeAppUrl}/scan?store=${storeId}&table=${t.id}`;
+                    const scanUrl = `${storeAppUrl}/scan?store=${storeInfo?.public_id ?? storeId}&table=${t.public_id ?? t.id}`;
                     return (
                         <div key={t.id} className="seller-tool-panel rounded-2xl p-4 md:p-6 flex flex-col items-center text-center print:border-slate-300 print:shadow-none seller-tool-qr-ticket break-inside-avoid">
                             <span className="text-xs font-black uppercase text-ui-muted print:text-slate-600 tracking-wider mb-1"><StoreName business={storeInfo?.is_business}>{storeName}</StoreName></span>

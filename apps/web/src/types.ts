@@ -1,4 +1,6 @@
 export interface Store {
+    public_id?: string;
+    handle?: string;
     discount_percent?: number;
     discount_minimum?: number;
     id: number;
@@ -220,6 +222,9 @@ export interface OrderItem {
 }
 
 export interface Order {
+    public_id?: string;
+    code?: string;
+    store_handle?: string;
     state?: string;
     reviewed_products?: number[];
     has_review?: boolean;
@@ -242,6 +247,9 @@ export interface Order {
 }
 
 export interface Reservation {
+    public_id?: string;
+    store_public_id?: string;
+    store_handle?: string;
     id: number;
     store_id?: number;
     store_name?: string;

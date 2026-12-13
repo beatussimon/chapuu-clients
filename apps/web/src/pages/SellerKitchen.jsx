@@ -123,17 +123,17 @@ export function KitchenOrderCard({ order, action, now, isSelected, onSelect, onI
         : order.delivery_location || '';
 
     return (
-        <article className="kitchen-ticket" data-selected={isSelected || undefined} aria-label={`Order #${order.id}`}>
+        <article className="kitchen-ticket" data-selected={isSelected || undefined} aria-label={`Order ${order.code ?? order.id}`}>
             <header className="kitchen-ticket-header">
                 <div className="kitchen-ticket-heading">
-                    <h4>#{order.id}</h4>
+                    <h4>{order.code ?? order.id}</h4>
                     <div className="kitchen-ticket-meta">
                         <OrderAge createdAt={order.created_at} now={now} />
                         <Status tone={tone}>{status}</Status>
                     </div>
                 </div>
                 <label className="kitchen-select">
-                    <input type="checkbox" checked={isSelected} onChange={onSelect} aria-label={`Select order #${order.id}`} />
+                    <input type="checkbox" checked={isSelected} onChange={onSelect} aria-label={`Select order ${order.code ?? order.id}`} />
                     <span aria-hidden="true"><Check size={14} strokeWidth={3} /></span>
                 </label>
             </header>
@@ -175,7 +175,7 @@ export function KitchenOrderCard({ order, action, now, isSelected, onSelect, onI
                     {onPrint && (
                         <div className="kitchen-print-action">
                             <button type="button" className="kitchen-button kitchen-print" onClick={() => onPrint(order)}
-                                aria-label={`Print packaging slip for order #${order.id}`} title="Print packaging slip">
+                                aria-label={`Print packaging slip for order ${order.code ?? order.id}`} title="Print packaging slip">
                                 <Printer size={18} aria-hidden="true" />
                             </button>
                             <OrderPrintCustomer order={order} />
@@ -189,10 +189,10 @@ export function KitchenOrderCard({ order, action, now, isSelected, onSelect, onI
 
 function ScheduledOrderCard({ order, isShop, now, onStartNow, onRespondReschedule }) {
     return (
-        <article className="kitchen-ticket" aria-label={`Order #${order.id}`}>
+        <article className="kitchen-ticket" aria-label={`Order ${order.code ?? order.id}`}>
             <header className="kitchen-ticket-header">
                 <div className="kitchen-ticket-heading">
-                    <h4>#{order.id}</h4>
+                    <h4>{order.code ?? order.id}</h4>
                     <div className="kitchen-ticket-meta">
                         <OrderAge createdAt={order.created_at} now={now} />
                         <Status tone="info">Scheduled</Status>

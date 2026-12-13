@@ -16,7 +16,7 @@ export function ProductFavorite({ product, toolbar = false }: { product: Product
         if (!token) return navigate('/login', { state: { from: location } });
         setPending(true);
         try {
-            const url = '/products/' + product.id + '/favorite/';
+            const url = '/products/' + (product.public_id ?? product.id) + '/favorite/';
             if (saved) await apiClient.delete(url);
             else await apiClient.put(url);
             useAppStore.setState(state => {
@@ -48,7 +48,7 @@ export function QuickAdd({ product, onSelect }: { product: Product; onSelect: (p
         if (choose) return onSelect(product);
         setPending(true);
         try {
-            const { data: fresh } = await apiClient.get('/products/' + product.id + '/');
+            const { data: fresh } = await apiClient.get('/products/' + (product.public_id ?? product.id) + '/');
             const seller = fresh.store_id ?? fresh.store;
             if (!seller || fresh.id !== product.id || fresh.options?.length || !fresh.is_active ||
                 fresh.computed_is_available === false || Number(fresh.price) !== Number(product.price)) {

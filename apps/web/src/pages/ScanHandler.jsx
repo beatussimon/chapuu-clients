@@ -1,3 +1,4 @@
+import { storePath, validReference } from '../utils/publicLinks';
 import { StoreName } from '../components/SellerBadge';
 import { useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
@@ -15,19 +16,22 @@ export default function ScanHandler() {
     const { setSelectedStore } = useAppStore();
 
     useEffect(() => {
-        if (!storeId) {
+        if (!validReference(storeId) || (tableId && !validReference(tableId))) {
             toast.error("Invalid QR code — no store specified.");
             navigate('/?view=places');
             return;
         }
 
         apiClient.get(`/stores/${storeId}/`)
-            .then(res => {
+            .then(async res => {
                 setSelectedStore(res.data);
 
                 // Save table context if provided
                 if (tableId) {
-                    localStorage.setItem('scanned_table_id', tableId);
+                    const { data: tables } = await apiClient.get('/stores/' + res.data.public_id + '/tables/');
+                    const table = tables.find(t => (t.public_id === tableId || String(t.id) === tableId) && t.is_active);
+                    if (!table) throw new Error('Unavailable table');
+                    localStorage.setItem('scanned_table_id', String(table.id));
                     localStorage.setItem('scanned_table_time', Date.now().toString());
                 } else {
                     const scanTime = localStorage.getItem('scanned_table_time');
@@ -44,15 +48,15 @@ export default function ScanHandler() {
                 switch (action) {
                     case 'review':
                         toast.success(<span>Leave a review for <StoreName business={res.data.is_business}>{res.data.name}</StoreName>!</span>);
-                        navigate('/menu?tab=reviews');
+                        navigate(storePath(res.data), { replace: true, state: { storePanel: 'reviews' } });
                         break;
                     case 'reserve':
                         toast.success(<span>Make a reservation at <StoreName business={res.data.is_business}>{res.data.name}</StoreName>!</span>);
-                        navigate('/menu?store=' + res.data.id);
+                        navigate('/reserve?store=' + res.data.public_id, { replace: true });
                         break;
                     default:
                         toast.success(<span>Welcome to <StoreName business={res.data.is_business}>{res.data.name}</StoreName>!</span>);
-                        navigate('/menu');
+                        navigate(storePath(res.data), { replace: true });
                         break;
                 }
             })

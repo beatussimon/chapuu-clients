@@ -1,7 +1,7 @@
 import { CalendarDays, ChartColumn, ClipboardList, MonitorCog, Package, QrCode, Shield,
     ShoppingCart, Store, TerminalSquare, Truck, Tv, Utensils } from 'lucide-react';
 
-export function workspaceLinks(role: string | null, storeId?: number | null) {
+export function workspaceLinks(role: string | null, storeId?: number | string | null) {
     const admin = role === 'ADMIN' || role === 'SUPERUSER';
     const merchant = role === 'SELLER';
     const links = [];

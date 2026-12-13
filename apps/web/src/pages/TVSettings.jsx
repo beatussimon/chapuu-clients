@@ -17,7 +17,7 @@ function Screen({id}) {
     const [override,setOverride]=useState('');
     const [busy,setBusy]=useState(false);
     const [error,setError]=useState('');
-    const link=window.location.origin+'/tv/'+id+(override?'?mode='+override:'');
+    const link=window.location.origin+'/tv/'+(data?.public_id ?? id)+(override?'?mode='+override:'');
     useEffect(()=>{
         api.get(url).then(({data})=>{setData(data); setPrefs(data.settings);}).catch(e=>setError(errorText(e)));
     },[url]);

@@ -150,7 +150,7 @@ function useNavigationHeight(property, visible = true) {
 function StoreBack() {
   const location = useLocation();
   const navigate = useNavigate();
-  if (location.pathname !== '/menu') return null;
+  if (location.pathname !== '/menu' && !location.pathname.startsWith('/@')) return null;
   return <button type="button" aria-label="Back to stores"
     className="-ml-2 grid size-11 shrink-0 place-items-center rounded-full hover:bg-ui-inset"
     onClick={() => location.state?.fromDiscovery ? navigate(-1) : navigate('/')}>
@@ -652,7 +652,7 @@ function AppLayout() {
     if (!token || userRole !== 'SELLER') return;
     const controller = new AbortController();
     apiClient.get('/stores/my_store/', { signal: controller.signal }).then(({ data }) => {
-      if (!controller.signal.aborted) setOwnedStore({ id: data?.id, name: data?.name, is_business: data?.is_business, accountId, role: userRole });
+      if (!controller.signal.aborted) setOwnedStore({ id: data?.id, public_id: data?.public_id, name: data?.name, is_business: data?.is_business, accountId, role: userRole });
     }).catch(error => {
       if (!controller.signal.aborted) console.error('Failed to fetch my store', error);
     });
@@ -776,7 +776,7 @@ function AppLayout() {
   if (sharedProduct) {
     return <Navigate to="/seller/menu" state={{ sharedProductId: productReference(sharedProduct[1]) }} replace />;
   }
-  if (merchant && !/^\/(seller(?:\/.*)?|profile|renew|faq|terms|tv(?:\/\d+)?|verify\/order\/\d+)\/?$/.test(location.pathname)) {
+  if (merchant && !/^\/(seller(?:\/.*)?|profile|renew|faq|terms|tv(?:\/[0-9a-f-]+)?|verify\/order\/[0-9a-f-]+)\/?$/.test(location.pathname)) {
     return <Navigate to="/seller" replace />;
   }
 
@@ -830,7 +830,7 @@ function AppLayout() {
           <ThemeToggle {...themeSettings} />
         </div>}
       </header>}
-      {!hideNavigation && <TopNavigation storeId={storeId} storeBusiness={ownedStore?.is_business} storeName={userRole === 'SELLER' && storeId ? ownedStore.name : undefined} setBellHost={setBellHost} setSearchHost={setSearchHost} themeSettings={themeSettings} onChooseLocation={() => setIsLocationModalOpen(true)} />}
+      {!hideNavigation && <TopNavigation storeId={storeId && (ownedStore.public_id || storeId)} storeBusiness={ownedStore?.is_business} storeName={userRole === 'SELLER' && storeId ? ownedStore.name : undefined} setBellHost={setBellHost} setSearchHost={setSearchHost} themeSettings={themeSettings} onChooseLocation={() => setIsLocationModalOpen(true)} />}
       <Toaster
         position="bottom-right"
         containerStyle={{ bottom: 'calc(16px + var(--app-bottom-nav-height, 0px) + max(var(--mobile-cart-space, 0px), var(--inbox-space, 0px)))' }}
@@ -861,6 +861,7 @@ function AppLayout() {
             <Route path="/collections/:collection" element={<CollectionPage />} />
             <Route path="/favorites" element={<ProtectedRoute><DiscoverPage /></ProtectedRoute>} />
             <Route path="/menu" element={<CustomerDashboard />} />
+            <Route path="/:storeHandle" element={<CustomerDashboard />} />
             <Route path="/products/:id" element={<ProductPage />} />
             <Route path="/search" element={<SearchPage searchHost={searchHost} onChooseLocation={() => setIsLocationModalOpen(true)} />} />
             <Route path="/faq" element={<FAQ />} />
@@ -913,7 +914,7 @@ function AppLayout() {
       {!hideNavigation && moreMenuOpen && (
         <BottomDrawer
           onClose={closeMore}
-          storeId={storeId}
+          storeId={storeId && (ownedStore.public_id || storeId)}
           themeSettings={themeSettings}
         />
       )}

@@ -1,3 +1,4 @@
+import { storePath } from '../../utils/publicLinks';
 import { StoreName } from '../../components/SellerBadge';
 import BrandMark from '../../components/BrandMark';
 import { useState, useEffect } from 'react';
@@ -37,7 +38,7 @@ export default function StoreBrandingPrint() {
     const [accentColor, setAccentColor] = useState('#00b4d8'); // Default brand blue
 
     const storeAppUrl = window.location.origin;
-    const storeMenuUrl = `${storeAppUrl}/menu?store_id=${id}`;
+    const storeMenuUrl = storeAppUrl + storePath(store);
 
     useEffect(() => {
         apiClient.get(`/stores/${id}/`)

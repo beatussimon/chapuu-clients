@@ -1,3 +1,4 @@
+import { storePath } from '../utils/publicLinks';
 import { StoreName } from './SellerBadge';
 import { Link } from 'react-router-dom';
 import { ChevronRight, MessageSquareText, Navigation, Store as StoreIcon } from 'lucide-react';
@@ -19,7 +20,7 @@ export default function ProductSeller({ store, product }: { store: Store; produc
         <section aria-label="Seller info" className="mt-6">
             <h3>Seller info</h3>
             <div className="mt-3 rounded-2xl bg-ui-inset p-4">
-                <Link to={'/menu?store=' + store.id + '&tab=info'} className="flex items-center gap-3 rounded-xl">
+                <Link to={storePath(store)} state={{ storePanel: 'info' }} className="flex items-center gap-3 rounded-xl">
                     {photo ? <OptimizedImage src={photo} alt="" placeholderType="store"
                         wrapperClassName="size-12 shrink-0 rounded-full" className="size-full object-cover" />
                         : <span className="grid size-12 shrink-0 place-items-center rounded-full bg-ui-panel">

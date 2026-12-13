@@ -459,7 +459,7 @@ export default function SellerDashboard() {
         const toastId = toast.loading(`Updating order to ${newState}...`);
         apiClient.post(`/orders/${orderId}/advance_state/`, { state: newState, ...payload })
             .then(() => {
-                toast.success(`Order #${orderId} is now ${newState}`, { id: toastId });
+                toast.success(`Order is now ${newState}`, { id: toastId });
                 fetchDashboard(true);
                 if (newState === 'PAID') setVerifyModal({ open: false, order: null, fee: '' });
             })
@@ -1003,7 +1003,7 @@ export default function SellerDashboard() {
                     onToggleStore={async () => {
                         const toastId = toast.loading(storeDetails.is_open ? 'Closing store...' : 'Opening store...');
                         try {
-                            const res = await apiClient.patch(`/stores/${storeDetails.id}/toggle_status/`);
+                            const res = await apiClient.patch(`/stores/${storeDetails.public_id ?? storeDetails.id}/toggle_status/`);
                             setStoreDetails(prev => ({ ...prev, is_open: res.data.is_open }));
                             toast.success(res.data.is_open ? 'Store is now OPEN!' : 'Store is now CLOSED.', { id: toastId });
                         } catch {
@@ -1013,7 +1013,7 @@ export default function SellerDashboard() {
                     onToggleKitchen={async () => {
                         const toastId = toast.loading(storeDetails.kitchen_settings?.is_kitchen_paused ? 'Resuming kitchen...' : 'Pausing kitchen...');
                         try {
-                            const res = await apiClient.patch(`/stores/${storeDetails.id}/toggle_kitchen_pause/`);
+                            const res = await apiClient.patch(`/stores/${storeDetails.public_id ?? storeDetails.id}/toggle_kitchen_pause/`);
                             setStoreDetails(prev => ({
                                 ...prev,
                                 kitchen_settings: { ...prev.kitchen_settings, is_kitchen_paused: res.data.paused },
@@ -1394,7 +1394,7 @@ export default function SellerDashboard() {
                                         {ledgerEntries.map(entry => (
                                             <tr role="row" key={entry.id} className="border-b border-ui-border last:border-0 hover:bg-ui-inset transition-colors">
                                                 <RecordCell label="Date" className="py-3">{new Date(entry.created_at).toLocaleString()}</RecordCell>
-                                                <RecordCell label="Order" className="py-3 font-bold text-ui-text">#{entry.order_id}</RecordCell>
+                                                <RecordCell label="Order" className="py-3 font-bold text-ui-text">{entry.order_code ?? entry.order_id}</RecordCell>
                                                 <RecordCell label="Type" className="py-3">
                                                     <span className={`record-table-badge px-2 py-0.5 rounded text-xs font-semibold ${
                                         entry.entry_type === 'COMMISSION' ? 'bg-ui-info-bg text-ui-info-text' : 'bg-ui-error-bg text-ui-error-text'
@@ -1491,7 +1491,7 @@ export default function SellerDashboard() {
                             const closeTimeFormatted = formatTime12h(e.target.closing_time.value);
                             formData.set('working_hours', `${openTimeFormatted} - ${closeTimeFormatted}`);
 
-                            apiClient.patch(`/stores/${storeDetails.id}/`, formData, { headers: { 'Content-Type': 'multipart/form-data' }})
+                            apiClient.patch(`/stores/${storeDetails.public_id ?? storeDetails.id}/`, formData, { headers: { 'Content-Type': 'multipart/form-data' }})
                                 .then((res) => {
                                     toast.success('Store profile updated!', { id: toastId });
                                     if (res.data) {
@@ -1503,8 +1503,9 @@ export default function SellerDashboard() {
                                     }
                                     fetchDashboard();
                                 })
-                                .catch(() => {
+                                .catch(error => {
                                     toast.dismiss(toastId);
+                                    if (error.response?.data?.handle?.[0]) return toast.error(error.response.data.handle[0]);
                                     setStoreSaveError(true);
                                 });
                         }} className="space-y-4">
@@ -1514,7 +1515,19 @@ export default function SellerDashboard() {
                                     <input id="seller-field-name" type="text" name="name" defaultValue={storeDetails.name} required className="w-full bg-ui-panel  rounded-xl px-3 py-2 text-sm focus:border-ui-focus outline-none text-ui-text" />
                                 </div>
                                 <div>
-                                    <label htmlFor="seller-field-contact_phone" className="text-sm text-ui-muted block mb-1">Contact phone</label>
+                                    <label htmlFor="seller-field-handle" className="text-sm text-ui-muted block mb-1">Store link</label>
+                                        <div className="flex items-center rounded-xl bg-ui-panel px-3 text-sm focus-within:ring-1 focus-within:ring-ui-focus">
+                                            <span className="text-ui-muted">chapuu.com/@</span>
+                                            <input key={storeDetails.id + ':' + storeDetails.handle} id="seller-field-handle" name="handle"
+                                                autoCapitalize="none" spellCheck={false} defaultValue={storeDetails.handle}
+                                                maxLength={48} required pattern="[A-Za-z0-9]([A-Za-z0-9_\-]{0,46}[A-Za-z0-9])?"
+                                                title="Use letters, numbers, hyphens or underscores. Start and end with a letter or number."
+                                                className="min-w-0 flex-1 py-2 bg-transparent text-ui-text outline-none" />
+                                        </div>
+                                        <p className="mt-1 text-xs text-ui-muted">Previous links and printed QR codes will still work.</p>
+                                    </div>
+                                    <div>
+                                        <label htmlFor="seller-field-contact_phone" className="text-sm text-ui-muted block mb-1">Contact phone</label>
                                     <input id="seller-field-contact_phone" type="text" name="contact_phone" defaultValue={storeDetails.contact_phone || ''} className="w-full bg-ui-panel  rounded-xl px-3 py-2 text-sm focus:border-ui-focus outline-none text-ui-text" />
                                 </div>
                                 <div>
@@ -2203,7 +2216,7 @@ export default function SellerDashboard() {
             {verifyModal.open && (
                 <SellerDialog titleId="seller-dialog-verify" onDismiss={() => setVerifyModal({ open: false, order: null, fee: '' })}>
                     <div className="seller-dialog-content">
-                        <h3 id="seller-dialog-verify" className="text-xl font-bold text-ui-text mb-4">Verify Payment: #{verifyModal.order.id}</h3>
+                        <h3 id="seller-dialog-verify" className="text-xl font-bold text-ui-text mb-4">Verify Payment: {verifyModal.order.code ?? verifyModal.order.id}</h3>
                         <div className="mb-4 text-ui-muted">
                             <strong className="text-ui-text">{formatPriceStatic(verifyModal.order.total_amount)}</strong>
                             <span className="ml-2 capitalize">{verifyModal.order.fulfillment_mode?.toLowerCase().replaceAll('_', ' ')}</span>
@@ -2223,7 +2236,7 @@ export default function SellerDashboard() {
                             </div>
                         )}
                         {verifyModal.order.payment_receipt && (
-                            <PaymentReceiptPreview key={verifyModal.order.id} orderId={verifyModal.order.id} />
+                            <PaymentReceiptPreview key={verifyModal.order.id} orderId={verifyModal.order.public_id ?? verifyModal.order.id} />
                         )}
                         {/* Order items summary */}
                         <div className="mb-4">
@@ -2327,7 +2340,7 @@ export default function SellerDashboard() {
                                         </button>
 
                                         <a
-                                            href={`sms:${supportConfig.seller_support_sms || '+255 700 000 111'}?body=Chapuu%20Security%3A%20Order%20%23${handoffPinModal.orderId}%20at%20${storeDetails?.name || 'Store'}%20has%20been%20locked.%20Please%20verify%20for%20manual%20override.`}
+                                            href={`sms:${supportConfig.seller_support_sms || '+255 700 000 111'}?body=Chapuu%20Security%3A%20Order%20${currentOrder?.code ?? handoffPinModal.orderId}%20at%20${storeDetails?.name || 'Store'}%20has%20been%20locked.%20Please%20verify%20for%20manual%20override.`}
                                             className="w-full bg-ui-inset hover:bg-ui-inset text-ui-text font-bold py-3 rounded-xl transition-all text-sm uppercase tracking-wider block text-center border border-ui-border font-sans mt-2"
                                         >
                                             Report Lock via SMS
@@ -2336,7 +2349,7 @@ export default function SellerDashboard() {
                                 ) : (
                                     <>
                                         <p className="text-xs text-ui-muted text-center mb-6">
-                                            Enter the 6-digit confirmation code provided by the customer for Order #{handoffPinModal.orderId}.
+                                            Enter the 6-digit confirmation code provided by the customer for Order {currentOrder?.code ?? handoffPinModal.orderId}.
                                         </p>
 
                                         <div className="flex justify-center mb-6">
@@ -2394,7 +2407,7 @@ export default function SellerDashboard() {
                                 Edit Delivery Fee
                             </h3>
                             <p className="text-xs text-ui-muted text-center mb-6">
-                                Update the delivery fee for Order #{updateFeeModal.order.id}. This will notify the customer.
+                                Update the delivery fee for Order {updateFeeModal.order.code ?? updateFeeModal.order.id}. This will notify the customer.
                             </p>
 
                             <div className="space-y-4">
@@ -2584,12 +2597,12 @@ const OrderCard = ({ order, kitchenNow, markItemReadyFn, advanceOrderStateFn, on
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             className="seller-order"
             data-selected={isSelected}
-            aria-label={`Order #${order.id}`}
+            aria-label={`Order ${order.code ?? order.id}`}
         >
             <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-lg font-semibold tabular-nums">#{order.id}</h3>
+                        <h3 className="text-lg font-semibold tabular-nums">{order.code ?? order.id}</h3>
                         {orderStatus && <span className="seller-status" data-tone={orderStatus.tone}>{orderStatus.label}</span>}
                     </div>
                     <p className="mt-1 break-words text-xs text-ui-muted">
@@ -2598,7 +2611,7 @@ const OrderCard = ({ order, kitchenNow, markItemReadyFn, advanceOrderStateFn, on
                     </p>
                 </div>
                 {userRole !== 'ACCOUNTANT' && <label className="seller-order-select" title={isSelected ? 'Deselect order' : 'Select order'}>
-                    <input type="checkbox" checked={isSelected} onChange={onSelect} aria-label={`Select order #${order.id}`} />
+                    <input type="checkbox" checked={isSelected} onChange={onSelect} aria-label={`Select order ${order.code ?? order.id}`} />
                 </label>}
             </div>
 

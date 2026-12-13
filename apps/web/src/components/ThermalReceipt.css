@@ -49,6 +49,7 @@
 .thermal-row + .thermal-row {
     margin-top: 0.75mm;
 }
+.thermal-order-number { overflow-wrap: anywhere; }
 .thermal-order-number,
 .thermal-column-heading {
     font-weight: 700;

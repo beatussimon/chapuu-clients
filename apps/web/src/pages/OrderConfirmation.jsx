@@ -1,3 +1,4 @@
+import { useCanonicalOrder } from '../hooks/useCanonicalOrder';
 import { OrderArt } from '../components/OrderMotion';
 import { useState, useEffect } from 'react';
 import { useParams, Link, Navigate, useLocation } from 'react-router-dom';
@@ -14,6 +15,7 @@ export default function OrderConfirmation() {
     const received = String(state?.received) === id;
     const landing = received ? state.landing : null;
     const [order, setOrder] = useState(null);
+    useCanonicalOrder(id, order);
     const [loading, setLoading] = useState(true);
     const { formatPrice } = useCurrency('base');
 
@@ -41,19 +43,19 @@ export default function OrderConfirmation() {
         };
     }, [id]);
 
-    if (!order || String(order.id) !== id) {
+    if (!order || (String(order.id) !== id && order.public_id !== id)) {
         return <section role="status" className="mx-auto flex max-w-md flex-col items-center py-8 text-center text-ui-text sm:py-14">
             {received && <OrderArt kind="done" landing={landing} />}
             <h1 className="mt-5 text-2xl font-bold tracking-tight sm:text-3xl">
                 {received ? 'Order received' : loading ? 'Loading order…' : 'Order unavailable'}
             </h1>
-            {received && <p className="mt-2 text-sm">Order #{id}</p>}
+            {received && state?.code && <p className="mt-2 text-sm">Order {state.code}</p>}
             {!loading && <Link className="mt-4 underline" to="/orders">View your orders</Link>}
         </section>;
     }
 
     if (['COMPLETED', 'CANCELLED', 'EXPIRED', 'REFUNDED'].includes(order.state)) {
-        return <Navigate replace to={'/order/details/' + order.id} />;
+        return <Navigate replace to={'/order/details/' + (order.public_id ?? order.id)} />;
     }
     const pending = !order.is_instant_payment && ['CREATED', 'AWAITING_PAYMENT'].includes(order.state);
     const itemsText = (Array.isArray(order.items) ? order.items : []).map(item => {
@@ -63,7 +65,7 @@ export default function OrderConfirmation() {
     }).join(', ');
 
     const getConfirmationMessage = () => {
-        let msg = `Hello, I just placed Order #${order.id} on Chapuu for ${formatPrice(order.total_amount)}.\n\nItems: ${itemsText}\n`;
+        let msg = `Hello, I just placed Order ${order.code ?? order.id} on Chapuu for ${formatPrice(order.total_amount)}.\n\nItems: ${itemsText}\n`;
 
         if (order.fulfillment_mode === 'RESERVATION') {
             const formattedResTime = order.reservation_time
@@ -124,14 +126,14 @@ export default function OrderConfirmation() {
             <OrderArt kind="done" landing={landing} />
             <h1 className="mt-5 text-2xl font-bold tracking-tight sm:text-3xl">Order received</h1>
             <p className="mt-2 text-ui-muted">
-                Order <strong className="text-ui-text">#{order.id}</strong> · {formatPrice(order.total_amount)}
+                Order <strong className="text-ui-text">{order.code ?? order.id}</strong> · {formatPrice(order.total_amount)}
             </p>
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-ui-muted">
                 {order.is_instant_payment ? 'Paid in person.' : pending
                     ? 'Your receipt was sent to the store. Payment confirmation is pending.'
                     : 'The store has confirmed your payment.'}
             </p>
-            <Link to={'/order/track/' + order.id} className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-ui-primary font-semibold text-ui-on-primary">
+            <Link to={'/order/track/' + (order.public_id ?? order.id)} className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-ui-primary font-semibold text-ui-on-primary">
                 Track order <ArrowRight size={18} />
             </Link>
             {pending && <>

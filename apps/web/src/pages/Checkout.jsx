@@ -371,7 +371,7 @@ export default function Checkout() {
             setIsCheckingOut(false);
             return;
         }
-        apiClient.post('/orders/?confirmation=id', body, { headers: {
+        apiClient.post('/orders/?confirmation=uuid', body, { headers: {
             'Idempotency-Key': key,
             ...(body instanceof FormData ? { 'Content-Type': 'multipart/form-data' } : {})
         } })
@@ -398,7 +398,7 @@ export default function Checkout() {
                 const plane = document.querySelector('.om-plane')?.getCTM?.();
                 const landing = plane && [plane.a, plane.b, plane.c, plane.d, plane.e, plane.f];
                 navigate(`/order/confirmation/${res.data.id}`, {
-                    replace: true, state: { received: res.data.id, landing },
+                    replace: true, state: { received: res.data.id, code: res.data.code, landing },
                 });
             })
             .catch(err => {
@@ -763,7 +763,7 @@ export default function Checkout() {
                                             <button
                                                 onClick={() => {
                                                     triggerHaptic(hapticPatterns.light);
-                                                    apiClient.get(`/products/${rec.id}/`).then(res => { // fetch full product if needed
+                                                    apiClient.get(`/products/${rec.public_id ?? rec.id}/`).then(res => { // fetch full product if needed
                                                         if (res.data.options?.length) return setRecommended(res.data);
                                                         if (!useAppStore.getState().addToCart(res.data, 1, selectedStore)) return;
                                                         toast.success(`Added ${res.data.name} to cart`);

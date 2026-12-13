@@ -139,7 +139,7 @@ export default function PosSalesHistory({ storeId, formatPrice, onPrint }) {
                         return (
                             <li key={sale.id} className="pos-history-sale">
                                 <div>
-                                    <p className="font-semibold">Order #{sale.id}</p>
+                                    <p className="font-semibold">Order {sale.code ?? sale.id}</p>
                                     <p className="text-sm text-ui-muted">{customer}</p>
                                 </div>
                                 <time className="text-sm text-ui-muted" dateTime={sale.created_at}>
@@ -148,7 +148,7 @@ export default function PosSalesHistory({ storeId, formatPrice, onPrint }) {
                                 <span className="pos-sale-status" data-state={sale.state}>{statuses[sale.state] || sale.state}</span>
                                 <strong className="pos-sale-total">{sale.settlement ? (Number(sale.settlement.returned)>0?'Returned '+formatPrice(sale.settlement.returned):'Collected '+formatPrice(sale.settlement.collected)) : formatPrice(sale.total_amount)}</strong>
                                 <button type="button" className="pos-button pos-icon-button"
-                                    aria-label={`Reprint receipt for order #${sale.id}`} title="Reprint receipt"
+                                    aria-label={`Reprint receipt for order ${sale.code ?? sale.id}`} title="Reprint receipt"
                                     onClick={() => onPrint({ ...sale, customer_display_name: customer })}>
                                     <Printer size={18} />
                                 </button>

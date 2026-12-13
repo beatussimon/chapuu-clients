@@ -1,3 +1,4 @@
+import { storePath } from '../utils/publicLinks';
 import { StoreName } from './SellerBadge';
 import { createPortal } from 'react-dom';
 import { useEffect, useRef } from 'react';
@@ -42,7 +43,7 @@ export function ThermalReceipt({ order, receipt = false }) {
 
             <section className="thermal-section">
                 {receipt && <h2>Sales receipt</h2>}
-                <ReceiptRow label="Order" value={`#${order.id}`} className="thermal-order-number" />
+                <ReceiptRow label="Order" value={`${order.code ?? order.id}`} className="thermal-order-number" />
                 {!Number.isNaN(date.getTime()) && <ReceiptRow label="Date" value={date.toLocaleString([], {
                     day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
                 })} />}
@@ -53,7 +54,7 @@ export function ThermalReceipt({ order, receipt = false }) {
             </section>
 
             {settlement?.preorder && <section className="thermal-section thermal-items">
-                <h2>Pre-order #{settlement.preorder}</h2>
+                <h2>Pre-order {settlement.preorder_code ?? settlement.preorder}</h2>
                 {settlement.meals.map((item,index)=><div key={index} className="thermal-item">
                     <ReceiptRow label={item.quantity+' × '+item.name} value={formatPrice(item.amount)}/>
                     {item.options && <p>{item.options}</p>}
@@ -106,7 +107,7 @@ export function ThermalReceipt({ order, receipt = false }) {
 
             {order.store && (
                 <section className="thermal-section thermal-verification">
-                    <QRCodeSVG value={`${window.location.origin}/menu?store=${order.store.id ?? order.store}`} size={96} marginSize={4} />
+                    <QRCodeSVG value={window.location.origin + storePath({handle: order.store_handle, id: order.store.id ?? order.store})} size={96} marginSize={4} />
                     <p>Scan to visit the store</p>
                 </section>
             )}

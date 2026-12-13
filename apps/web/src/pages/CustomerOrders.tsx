@@ -1,3 +1,4 @@
+import { storePath } from '../utils/publicLinks';
 import { StoreName } from '../components/SellerBadge';
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -336,15 +337,15 @@ export default function CustomerOrders() {
                                         <p>{res.outcome?.toLowerCase().replace(/^./, (c:string) => c.toUpperCase()) || (res.status === 'PENDING' ? (res.reference ? 'Payment under review' : 'Awaiting deposit') :
                                             ['CANCELLED','NO_SHOW'].includes(res.status) ? (res.reference ? 'Awaiting deposit decision' : 'Hold released') : 'Deposit verified')}</p>
                                         {res.status === 'CONFIRMED' && res.verified_at && !res.linked_order && new Date(res.reservation_time).getTime() > Date.now() && (
-                                            <Link className="customer-order-button customer-order-button-primary" to={'/menu?store='+res.store}
+                                            <Link className="customer-order-button customer-order-button-primary" to={storePath({handle:res.store_handle, id:res.store})}
                                                 onClick={() => useAppStore.getState().setActiveReservation({id:res.id, store:res.store, arrival:res.reservation_time})}>
                                                 Pre-order food
                                             </Link>
                                         )}
-                                        {res.receipt_order && <Link className="customer-order-button" to={'/orders/'+res.receipt_order+'/receipt'}>View receipt</Link>}
+                                        {res.receipt_order && <Link className="customer-order-button" to={'/orders/'+(res.receipt_public_id ?? res.receipt_order)+'/receipt'}>View receipt</Link>}
                                         {res.outcome_note && <p>{res.outcome_note}</p>}
-                                        {res.status === 'PENDING' && !res.reference && <Link className="customer-order-button customer-order-button-primary" to={'/reserve?store='+res.store+'&booking='+res.id}>Pay deposit</Link>}
-                                        {res.can_modify && !res.linked_order && res.reference && <Link className="customer-order-button" to={'/reserve?store='+res.store+'&move='+res.id}>Reschedule</Link>}
+                                        {res.status === 'PENDING' && !res.reference && <Link className="customer-order-button customer-order-button-primary" to={'/reserve?store='+(res.store_public_id ?? res.store)+'&booking='+(res.public_id ?? res.id)}>Pay deposit</Link>}
+                                        {res.can_modify && !res.linked_order && res.reference && <Link className="customer-order-button" to={'/reserve?store='+(res.store_public_id ?? res.store)+'&move='+(res.public_id ?? res.id)}>Reschedule</Link>}
                                     </div>}
                                     {res.can_modify && (
                                         <button type="button" onClick={() => handleCancelReservation(res.id)}
@@ -375,7 +376,7 @@ export default function CustomerOrders() {
                                             <div className="min-w-0">
                                                 <h2 className="customer-order-heading"><StoreName business={order.store_is_business ?? order.store?.is_business}>{order.store_name || order.store?.name || 'Restaurant'}</StoreName></h2>
                                                 <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-ui-muted">
-                                                    <span>Order #{order.id}</span>
+                                                    <span>Order {order.code ?? order.id}</span>
                                                     {date && <span>{date}</span>}
                                                 </p>
                                             </div>
@@ -391,7 +392,7 @@ export default function CustomerOrders() {
                                     <div className="customer-order-actions flex flex-wrap items-center gap-2">
                                         {selectedTab === 'ACTIVE' ? (
                                             <>
-                                                <Link to={'/order/track/' + order.id} className="customer-order-button customer-order-button-primary">
+                                                <Link to={'/order/track/' + (order.public_id ?? order.id)} className="customer-order-button customer-order-button-primary">
                                                     Track order <ArrowRight size={16} aria-hidden="true" />
                                                 </Link>
                                                 {phone && <a href={'tel:' + phone} className="customer-order-button">
@@ -411,7 +412,7 @@ export default function CustomerOrders() {
                                                         <ReviewStar size={16} /> Rate
                                                     </button>
                                                 )}
-                                                <Link to={'/order/details/' + order.id} className="customer-order-button customer-order-button-quiet">
+                                                <Link to={'/order/details/' + (order.public_id ?? order.id)} className="customer-order-button customer-order-button-quiet">
                                                     View details <ChevronRight size={16} aria-hidden="true" />
                                                 </Link>
                                             </>

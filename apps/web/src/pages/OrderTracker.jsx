@@ -1,3 +1,4 @@
+import { useCanonicalOrder } from '../hooks/useCanonicalOrder';
 import { StoreName } from '../components/SellerBadge';
 import { OrderArt } from '../components/OrderMotion';
 import { phase } from '../utils/orderPhase';
@@ -41,6 +42,7 @@ export default function OrderTracker({ historyView = false }) {
     const { id } = useParams();
     const ordersPath = historyView ? '/orders?tab=past' : '/orders';
     const [order, setOrder] = useState(null);
+    useCanonicalOrder(id, order);
     const [loading, setLoading] = useState(true);
     const { formatPrice } = useCurrency('base');
     const [rescheduleMinimum, setRescheduleMinimum] = useState('');
@@ -191,7 +193,7 @@ export default function OrderTracker({ historyView = false }) {
                 window.ReactNativeWebView.postMessage(JSON.stringify({
                     type: 'ORDER_STATUS_NOTIFICATION',
                     payload: {
-                        orderId: order.id,
+                        orderId: order.public_id ?? order.id,
                         state: order.state,
                         storeName: order.store_name || `Store #${order.store}`,
                         fulfillmentMode: order.fulfillment_mode
@@ -252,7 +254,7 @@ export default function OrderTracker({ historyView = false }) {
                     <ArrowLeft size={19} aria-hidden="true" />
                 </Link>
                 <div className="min-w-0 flex-1">
-                    <h1 className="customer-order-title">Order #{order.id}</h1>
+                    <h1 className="customer-order-title">Order {order.code ?? order.id}</h1>
                     <p className="mt-1 text-sm text-ui-muted"><StoreName business={order.store_is_business}>{order.store_name || 'Store #' + order.store}</StoreName></p>
                 </div>
                 {historyView
@@ -477,7 +479,7 @@ export default function OrderTracker({ historyView = false }) {
                                         onClick={() => {
                                             if (confirm("Are you sure you want to renegotiate the delivery fee? This will request renegotiation with the store staff.")) {
                                                 const tid = toast.loading("Requesting renegotiation...");
-                                                apiClient.post(`/orders/${order.id}/renegotiate_delivery_fee/`)
+                                                apiClient.post(`/orders/${order.public_id ?? order.id}/renegotiate_delivery_fee/`)
                                                     .then(() => {
                                                         toast.success("Renegotiation request sent. Please call the store to finalize.", { id: tid });
                                                         fetchOrder();
@@ -657,7 +659,7 @@ export default function OrderTracker({ historyView = false }) {
                                 if (!newTime) return toast.error("Please pick a new schedule time.");
 
                                 const tid = toast.loading("Submitting reschedule request...");
-                                apiClient.post(`/orders/${order.id}/request_reschedule/`, {
+                                apiClient.post(`/orders/${order.public_id ?? order.id}/request_reschedule/`, {
                                     scheduled_time: newTime
                                 }).then(() => {
                                     toast.success("Reschedule request submitted successfully! Pending vendor approval.", { id: tid });

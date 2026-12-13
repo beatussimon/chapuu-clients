@@ -1,3 +1,4 @@
+import { storePath } from '../utils/publicLinks';
 import { StoreName } from '../components/SellerBadge';
 import { useOpenProduct } from '../hooks/useOpenProduct';
 import { createPortal } from 'react-dom';
@@ -88,7 +89,7 @@ export default function SearchPage({ onChooseLocation, searchHost }: { onChooseL
     function selectStore(store: Store) {
         picked({ ...store, kind: 'store' });
         setSelectedStore(store);
-        navigate('/menu?store=' + store.id);
+        navigate(storePath(store));
     }
     function selectProduct(product: SearchProduct) {
         picked({ ...product, kind: 'product' });

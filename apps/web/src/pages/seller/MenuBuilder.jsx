@@ -191,7 +191,7 @@ export default function MenuBuilder() {
         }
 
         const req = editingProduct.id
-            ? apiClient.patch(`/products/${editingProduct.id}/`, formData, { headers: { 'Content-Type': 'multipart/form-data' } })
+            ? apiClient.patch(`/products/${editingProduct.public_id ?? editingProduct.id}/`, formData, { headers: { 'Content-Type': 'multipart/form-data' } })
             : apiClient.post(`/products/`, formData, { headers: { 'Content-Type': 'multipart/form-data' } });
 
         req.then(() => {

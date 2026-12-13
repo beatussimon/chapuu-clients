@@ -16,3 +16,18 @@ export function productPath(product) {
     // Allow cart entries persisted before the upgrade to resolve to their current link.
     return Number.isSafeInteger(product?.id) && product.id > 0 ? '/products/' + product.id : null;
 }
+
+const handle = /^@[a-z0-9](?:[a-z0-9_-]{0,46}[a-z0-9])?$/i;
+const reference = new RegExp('^(?:[1-9][0-9]{0,17}|' + uuid + ')$', 'i');
+export function validReference(value) {
+    return reference.test(String(value));
+}
+export function storePath(store) {
+    if (store?.handle && handle.test('@' + store.handle)) return '/@' + store.handle;
+    const key = store?.public_id ?? store?.id;
+    return validReference(key) ? '/menu?store=' + key : '/';
+}
+export function storeReference(value) {
+    if (handle.test(value)) return value.toLowerCase();
+    return validReference(value) ? String(value) : null;
+}

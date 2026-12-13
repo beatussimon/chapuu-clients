@@ -1,9 +1,9 @@
 import { QRCodeSVG } from 'qrcode.react';
 
-export default function OrderQRCode({ orderId, status = "RECEIVED" }) {
+export default function OrderQRCode({ order, status = "RECEIVED" }) {
 
-    // In production, this would be a secure, verifiable token mapping to an order check endpoint
-    const verificationUrl = `${window.location.origin}/verify/order/${orderId}`;
+    if (!order?.public_id || !order.code) return null;
+    const verificationUrl = `${window.location.origin}/verify/order/${order.public_id}`;
 
     return (
         <div className="flex flex-col items-center bg-white p-6 rounded-2xl shadow-xl border-4 border-slate-100 max-w-[300px] w-full mx-auto relative overflow-hidden">
@@ -12,7 +12,7 @@ export default function OrderQRCode({ orderId, status = "RECEIVED" }) {
 
             <div className="mb-4 text-center w-full">
                 <p className="text-slate-500 font-bold text-xs uppercase tracking-widest mb-1">Receipt ID</p>
-                <h3 className="text-3xl font-black text-slate-800 tracking-tighter">#{orderId}</h3>
+                <h3 className="text-lg break-all font-black text-slate-800 tracking-tighter">{order.code}</h3>
             </div>
 
             <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 mb-6 w-full">

@@ -26,7 +26,7 @@ export function RelatedProducts(props: Props) {
 
 function ProductList({ product, store, onSelect, desktop }: Props & { desktop: boolean }) {
     const { items, hasMore, loadMore, isLoading, isLoadingMore, error, refresh } = useInfiniteScroll(
-        desktop ? '/products/' + product.id + '/related/' : '/products/',
+        desktop ? '/products/' + (product.public_id ?? product.id) + '/related/' : '/products/',
         desktop ? { page_size: 8 } : { store: store.id }
     );
     const products = desktop

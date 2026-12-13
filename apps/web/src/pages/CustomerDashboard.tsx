@@ -1,3 +1,4 @@
+import { storeReference, storePath } from '../utils/publicLinks';
 import { StoreName } from '../components/SellerBadge';
 import { storeDirections } from '../utils/storeContact';
 import { useAvailability } from '../hooks/useBillingLive';
@@ -8,7 +9,7 @@ import { ProductFavorite } from '../components/ProductActions';
 import { ProductRating, responsiveProductColumns } from '../components/DiscoveryCards';
 import { ReviewStar } from '../components/ReviewStars';
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
-import { Navigate, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useLocation, useSearchParams, useParams } from 'react-router-dom';
 import apiClient from '../api/client';
 import { useAppStore } from '../store/useStore';
 import {
@@ -119,14 +120,15 @@ export default function CustomerDashboard() {
     const [previewImageProduct, setPreviewImageProduct] = useState<Product | null>(null);
     const [galleryStart, setGalleryStart] = useState<number | null>(null);
 
-    const [searchParams, setSearchParams] = useSearchParams();
-    const infoOpen = searchParams.get('tab') === 'info';
-    const reviewsOpen = searchParams.get('tab') === 'reviews';
+    const [searchParams] = useSearchParams();
+    const { storeHandle } = useParams();
+    const location = useLocation();
+    const panel = location.state?.storePanel ?? searchParams.get('tab');
+    const infoOpen = panel === 'info';
+    const reviewsOpen = panel === 'reviews';
     const showPanel = (panel?: 'info' | 'reviews') => {
-        const next = new URLSearchParams(searchParams);
-        if (panel) next.set('tab', panel);
-        else next.delete('tab');
-        setSearchParams(next, { replace: true, preventScrollReset: true, state: location.state });
+        navigate(location.pathname, { replace: true, preventScrollReset: true,
+            state: { ...location.state, storePanel: panel ?? null } });
     };
 
     const {
@@ -136,7 +138,6 @@ export default function CustomerDashboard() {
     } = useAppStore();
 
     const navigate = useNavigate();
-    const location = useLocation();
     const { formatPrice } = useCurrency();
     const gridRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
@@ -149,17 +150,31 @@ export default function CustomerDashboard() {
     }, [token]);
 
     // Older saved selections and search results may only contain a store summary.
-    const requestedId = searchParams.get('store') || selectedStore?.id?.toString();
-    const matchesStore = requestedId === selectedStore?.id?.toString();
+    const raw = storeHandle ?? searchParams.get('store') ?? searchParams.get('store_id') ?? selectedStore?.id;
+    const requestedId = storeHandle && !storeHandle.startsWith('@') ? null : storeReference(raw);
+    const matchesStore = !!requestedId && !!selectedStore && [String(selectedStore.id), selectedStore.public_id,
+        selectedStore.handle && '@' + selectedStore.handle].includes(requestedId);
+    useEffect(() => {
+        if (!matchesStore || !selectedStore?.handle) return;
+        const path = storePath(selectedStore);
+        if (path !== location.pathname || location.search) {
+            navigate(path, { replace: true, preventScrollReset: true, state: { ...location.state, storePanel: panel } });
+        }
+    }, [selectedStore, matchesStore, location, navigate, panel]);
     const availability = useAvailability();
     const [unavailable, setUnavailable] = useState<string | null>(null);
-    const needsDetails = !matchesStore || !selectedStore?.owner_username || !selectedStore.gallery_images || selectedStore.accepts_reservations == null;
+    const needsDetails = !matchesStore || !selectedStore?.handle || !selectedStore?.owner_username || !selectedStore.gallery_images || selectedStore.accepts_reservations == null;
     useEffect(() => {
         if (!requestedId || (!availability && !needsDetails)) return;
         const controller = new AbortController();
         apiClient.get(`/stores/${requestedId}/`, { signal: controller.signal })
             .then(({ data }) => {
-                if (!controller.signal.aborted && data) { setUnavailable(null); setSelectedStore(data); }
+                if (controller.signal.aborted || !data) return;
+                setUnavailable(null);
+                setSelectedStore(data);
+                if (data.handle && requestedId.startsWith('@') && '@' + data.handle !== requestedId) {
+                    navigate(storePath(data), { replace: true, state: { ...location.state, storePanel: panel } });
+                }
             }).catch(error => {
                 if (!controller.signal.aborted && error.response?.status === 404) return setUnavailable(requestedId);
                 if (!controller.signal.aborted && !matchesStore) navigate('/');
@@ -284,7 +299,7 @@ export default function CustomerDashboard() {
                     <div className="flex min-w-0 items-start justify-between gap-2 text-sm text-ui-muted sm:items-center sm:gap-4">
                         <div className="min-w-0 flex-1">
                             <h1 className="text-[clamp(1rem,4.6vw,1.25rem)] font-bold leading-tight tracking-tight text-ui-text [overflow-wrap:anywhere] sm:text-2xl lg:text-3xl"><StoreName business={selectedStore.is_business}>{selectedStore.name}</StoreName></h1>
-                            {selectedStore.owner_username && <p className="truncate text-sm">@{selectedStore.owner_username}</p>}
+                            {selectedStore.handle && <p className="truncate text-sm">@{selectedStore.handle}</p>}
                             <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-4">
                                 <span className={`inline-flex items-center gap-1 font-semibold ${selectedStore.is_open ? 'text-ui-success-text' : 'text-ui-muted'}`}>
                                     <span className="size-1.5 rounded-full bg-current" />{selectedStore.is_open ? 'Open' : 'Closed'}
@@ -313,7 +328,7 @@ export default function CustomerDashboard() {
                                         type="button"
                                         aria-label="Reserve a table"
                                         className="min-h-11 whitespace-nowrap rounded-full bg-ui-primary px-3 text-xs font-semibold text-ui-on-primary hover:opacity-90 sm:px-5 sm:text-sm"
-                                        onClick={() => navigate('/reserve?store=' + selectedStore.id)}
+                                        onClick={() => navigate('/reserve?store=' + (selectedStore.public_id ?? selectedStore.id))}
                                     >
                                         Reserve<span className="hidden sm:inline"> a table</span>
                                     </button>

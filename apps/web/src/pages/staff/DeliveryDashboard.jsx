@@ -190,7 +190,7 @@ export default function DeliveryDashboard() {
                         >
                             <div className="flex flex-wrap gap-2 justify-between items-start mb-4">
                                 <div>
-                                    <h3 className="text-lg font-semibold">Order #{order.id}</h3>
+                                    <h3 className="text-lg font-semibold">Order {order.code ?? order.id}</h3>
                                     {!assigned?.name && <p className="text-sm text-ui-muted"><StoreName business={order.store_is_business}>{order.store_name}</StoreName></p>}
                                 </div>
                                 <span role="status" className={`shrink-0 px-2 py-1 rounded-full text-sm font-semibold ${phases.find(phase => phase.state === order.state)?.color}`}>
@@ -297,7 +297,7 @@ export default function DeliveryDashboard() {
 
                             <h3 id="handoff-title" className="text-xl font-bold text-ui-text mb-2 text-center">Confirm delivery</h3>
                             <p className="text-sm text-ui-muted text-center mb-6">
-                                Enter the 6-digit confirmation code provided by the customer for Order #{selectedOrderForPin}.
+                                Enter the 6-digit confirmation code provided by the customer for Order {orders.find(row => row.id === selectedOrderForPin)?.code ?? selectedOrderForPin}.
                             </p>
 
                             <div className="flex justify-center mb-6">

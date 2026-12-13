@@ -1,3 +1,4 @@
+import { storePath, validReference } from '../utils/publicLinks';
 import { StoreName } from '../components/SellerBadge';
 import { ReceiptField, useReceipt } from '../components/ReceiptField';
 import './StoreTools.css';
@@ -21,7 +22,7 @@ function Booking({id,resId,move}) {
     const [now,setNow]=useState(Date.now);
     useEffect(()=>{
         if(resId) api.get('/reservations/'+resId+'/').then(({data})=>{
-            if(data.store!==Number(id)) return setError('Wrong restaurant.');
+            if(data.store!==Number(id) && data.store_public_id!==id) return setError('Wrong restaurant.');
             setBooking(data);
         }).catch(e=>setError(errorText(e)));
         else api.get('/reservations/policy/?store='+id).then(({data})=>setConfig(data)).catch(e=>setError(errorText(e)));
@@ -46,8 +47,8 @@ function Booking({id,resId,move}) {
                     await api.post('/reservations/'+resId+'/reschedule/',{reservation_time});
                     navigate(orders,{replace:true});
                 }else{
-                    const {data}=await api.post('/reservations/',{store:id,reservation_time,guest_count:body.get('guests'),duration_minutes:body.get('duration'),deposit_amount:config.policy.deposit});
-                    navigate('/reserve?store='+id+'&booking='+data.id,{replace:true});
+                    const {data}=await api.post('/reservations/',{store:config.id,reservation_time,guest_count:body.get('guests'),duration_minutes:body.get('duration'),deposit_amount:config.policy.deposit});
+                    navigate('/reserve?store='+id+'&booking='+(data.public_id ?? data.id),{replace:true});
                 }
             }
         }catch(e){toast.error(errorText(e));}
@@ -56,7 +57,7 @@ function Booking({id,resId,move}) {
     const remaining=booking?.hold_until ? Math.ceil((Date.parse(booking.hold_until)-now)/1000) : 0;
     const unavailable=config && (!config.policy?.enabled || !config.tables || !config.payment_numbers?.length);
     return <div className="store-tools booking-form !max-w-xl">
-        <Link to={'/menu?store='+id} className="text-sm">← Back to restaurant</Link>
+        <Link to={storePath({handle:booking?.store_handle ?? config?.handle, id})} className="text-sm">← Back to restaurant</Link>
         <h1 className="mt-5 text-2xl font-bold tracking-tight"><StoreName business={booking?.store_is_business ?? config?.is_business}>{booking?.store_name || config?.name}</StoreName></h1>
         {error || (unavailable ? <p className="my-5">This restaurant is not accepting online reservations.</p> :
         !booking && !config ? 'Loading…' :
@@ -96,6 +97,6 @@ export default function ReservationForm(){
     const [params]=useSearchParams();
     const id=params.get('store');
     const resId=params.get('move') || params.get('booking');
-    if(!/^[1-9]\d*$/.test(id) || (resId && !/^\d+$/.test(resId))) return <Navigate replace to="/?view=restaurants"/>;
+    if(!validReference(id) || (resId && !validReference(resId))) return <Navigate replace to="/?view=restaurants"/>;
     return <Booking key={params.toString()} id={id} resId={resId} move={params.has('move')}/>;
 }

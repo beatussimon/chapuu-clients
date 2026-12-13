@@ -39,7 +39,7 @@ function Ticket({b,now}) {
             <h2>{b.customer_name} · Table {b.table_number}</h2>
             <p>{b.guest_count} guests · {b.duration_minutes} minutes</p>
         </div>
-        {b.linked_order && <p>Meal #{b.linked_order.id} · {b.linked_order.state}</p>}
+        {b.linked_order && <p>Meal {b.linked_order.code ?? b.linked_order.id} · {b.linked_order.state}</p>}
         {Number(b.deposit_amount)>0 && <p className={b.verified_at?"text-ui-success-text":"text-ui-warning-text"}>{amount(b.deposit_amount)} · {b.verified_at?'Verified':b.reference?'Check payment':'No receipt'} {b.reference}</p>}
         {b.reference && !preview && <button className="justify-self-start" onClick={()=>setPreview(true)}>View receipt</button>}
         {image && <a href={image} target="_blank" rel="noreferrer"><img className="w-full max-h-60 object-contain" src={image} alt="Open full receipt"/></a>}
@@ -51,7 +51,7 @@ function Ticket({b,now}) {
         </div>
         {b.status==='ACTIVE' && (b.verified_at ?
             <a className="action" href={'/seller/pos?store='+b.store+'&booking='+b.id}>Settle in POS</a> : <button disabled={busy} onClick={()=>act('close')}>Close walk-in</button>)}
-        {b.receipt_order && <a className="action" href={'/seller/print-receipt/'+b.receipt_order}>Print receipt</a>}
+        {b.receipt_order && <a className="action" href={'/seller/print-receipt/'+(b.receipt_public_id ?? b.receipt_order)}>Print receipt</a>}
         {b.outcome && <p>{b.outcome} · {b.bill_total ? 'Bill '+amount(b.bill_total) : b.outcome_note}</p>}
         {b.reference && !b.outcome && ['CANCELLED','NO_SHOW'].includes(b.status) &&
             <form onSubmit={e=>{e.preventDefault();if(confirm('Save this final offline decision?'))act('resolve',Object.fromEntries(new FormData(e.currentTarget)));}}>

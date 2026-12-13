@@ -1,3 +1,4 @@
+import { useCanonicalOrder } from '../hooks/useCanonicalOrder';
 import { StoreName } from '../components/SellerBadge';
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
@@ -19,6 +20,7 @@ export default function OrderVerification() {
     const [attempt, setAttempt] = useState(0);
     const currentResult = result && result.id === id && result.token === token && result.attempt === attempt ? result : null;
     const order = currentResult?.order;
+    useCanonicalOrder(id, order);
     const error = currentResult?.error;
     const loading = currentResult === null;
     
@@ -136,7 +138,7 @@ export default function OrderVerification() {
                     <div className="text-center pb-4 border-b border-ui-border">
                         <span className="text-sm font-semibold text-ui-muted">Order Verification</span>
                         <h1 className="text-2xl font-bold text-ui-text mt-1"><StoreName business={order.store_is_business}>{order.store_name || `Store #${order.store}`}</StoreName></h1>
-                        <p className="text-sm text-ui-muted mt-1">Order Ref: <span className="text-ui-text font-bold tabular-nums">#{order.id}</span></p>
+                        <p className="text-sm text-ui-muted mt-1">Order Ref: <span className="text-ui-text font-bold tabular-nums">{order.code ?? order.id}</span></p>
                     </div>
 
                     {/* Status Badge */}

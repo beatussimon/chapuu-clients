@@ -458,8 +458,8 @@ export default function PointOfSale() {
                             {seated.map(b=><option key={b.id} value={b.id}>Table {b.table_number} · {b.customer_name} · #{b.id}</option>)}
                         </select>}
                         {booking && <div className="text-sm space-y-1">
-                            {pendingMeal && <p role="alert">Meal #{meal.id} · {meal.state.replaceAll('_',' ')}. Finish the meal order before closing.</p>}
-                            {prepaid>0 && <><strong className="text-ui-success-text">Already paid · #{meal.id}</strong>
+                            {pendingMeal && <p role="alert">Meal {meal.code ?? meal.id} · {meal.state.replaceAll('_',' ')}. Finish the meal order before closing.</p>}
+                            {prepaid>0 && <><strong className="text-ui-success-text">Already paid · {meal.code ?? meal.id}</strong>
                                 {meal.items.map(item=><p key={item.id}>{item.quantity} × {item.product_name}</p>)}</>}
                             <p className="text-ui-muted">Add only new items served at the table.</p>
                         </div>}
