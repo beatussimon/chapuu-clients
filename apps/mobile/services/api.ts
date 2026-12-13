@@ -135,7 +135,7 @@ export const apiClient = {
       }
 
       const contentType = response.headers.get('content-type');
-      if (contentType && contentType.includes('application/json')) {
+      if (response.status !== 204 && response.status !== 205 && contentType?.includes('application/json')) {
         const data = await response.json();
         // Mimic axios response shape
         return { data, status: response.status, headers: response.headers };

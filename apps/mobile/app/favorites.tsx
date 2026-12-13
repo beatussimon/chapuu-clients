@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, FlatList, RefreshControl } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Heart, MapPin, Star, Clock, ArrowLeft, Store as StoreIcon } from 'lucide-react-native';
 import { BlurView } from 'expo-blur';
 
@@ -40,10 +40,13 @@ export default function FavoritesScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
+  const revision = useRef(0);
   const fetchFavorites = async () => {
+    const request = ++revision.current;
     try {
       const saved = await apiClient.get('/products/', { params: { favorites: 1 } });
-      setProducts(saved.data);
+      if (request !== revision.current) return;
+      setProducts(saved.data?.results ?? saved.data ?? []);
       const params: any = {};
       if (userLocation.granted && userLocation.lat && userLocation.lng) {
         params.lat = userLocation.lat;
@@ -52,6 +55,7 @@ export default function FavoritesScreen() {
       
       // Hit the dedicated favorites endpoint for active favorited stores
       const res = await apiClient.get('/auth/users/me/favorites/', { params });
+      if (request !== revision.current) return;
       const data = res.data?.results || res.data || [];
       setStores(data);
       
@@ -59,22 +63,22 @@ export default function FavoritesScreen() {
       const ids = data.map((s: any) => s.id);
       updateSavedStores(ids);
     } catch (err) {
-      CustomAlert.alert('Favorites', 'Could not load favorites. Please try again.');
+      if (request === revision.current) CustomAlert.alert('Favorites', 'Could not load favorites. Please try again.');
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (request === revision.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   };
 
-  useEffect(() => {
-    if (token) {
-      fetchFavorites();
-    } else {
-      setProducts([]);
-      setStores([]);
-      setLoading(false);
-    }
-  }, [token]);
+  useFocusEffect(useCallback(() => {
+    setLoading(Boolean(token));
+    setProducts([]);
+    setStores([]);
+    if (token) void fetchFavorites();
+    return () => { revision.current += 1; };
+  }, [token]));
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -208,10 +212,12 @@ export default function FavoritesScreen() {
                 onPress={() => router.push('/(tabs)/tab2?store=' + product.store_id + '&highlight=' + product.id)}>
                 <View style={styles.storeImageContainer}>
                   <OptimizedImage src={product.image_url} wrapperStyle={StyleSheet.absoluteFill} placeholderType="product" />
-                  <ScaleIconButton style={styles.favoriteButton} onPress={async () => {
+                  <ScaleIconButton style={styles.favoriteButton} accessibilityLabel="Remove product from favorites" onPress={async event => {
+                    event.stopPropagation();
+                    const request = revision.current;
                     try {
                       await apiClient.delete('/products/' + product.id + '/favorite/');
-                      setProducts(current => current.filter(item => item.id !== product.id));
+                      if (request === revision.current) setProducts(current => current.filter(item => item.id !== product.id));
                     } catch {
                       CustomAlert.alert('Favorites', 'Could not remove product.');
                     }
