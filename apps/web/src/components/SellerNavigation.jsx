@@ -83,6 +83,16 @@ export default function SellerNavigation({
 }) {
     const [collapsed, setCollapsed] = useState(false);
     const [drawerOpen, setDrawerOpen] = useState(false);
+    const [refreshing, setRefreshing] = useState(false);
+    const connection = orderSyncFailed ? 'Sync failed' : wsConnected ? 'Live' : 'Offline';
+    const refresh = async () => {
+        setRefreshing(true);
+        try {
+            await onRefresh();
+        } finally {
+            setRefreshing(false);
+        }
+    };
     const drawerRef = useRef(null);
     const triggerRef = useRef(null);
     const current = items.find(item => item.id === activeView);
@@ -138,7 +148,7 @@ export default function SellerNavigation({
             </aside>}
 
             <div className="min-w-0">
-                <header className={business?.locationsActive ? undefined : 'mb-4 lg:mb-6 lg:flex lg:items-center lg:justify-between lg:gap-4'}>
+                <header className={business?.locationsActive ? undefined : 'mb-4 flex flex-wrap items-center justify-between gap-3 lg:mb-6 lg:gap-4'}>
                     <div className="flex min-w-0 items-center gap-3">
                         {items.length > 1 && <button
                             type="button"
@@ -164,19 +174,25 @@ export default function SellerNavigation({
                             )}
                         </div>}
                     </div>
-                    {!business?.locationsActive && <div className="mt-3 flex flex-wrap items-center gap-2 lg:mt-0 lg:justify-end">
-                        <span className="seller-nav-connection mr-auto sm:mr-1" data-live={wsConnected && !orderSyncFailed} role="status">
-                            <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
-                            {orderSyncFailed ? 'Sync failed' : wsConnected ? 'Live' : 'Offline'}
-                        </span>
+                    {!business?.locationsActive && <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                         {canLaunchPos && (
                             <a href="/seller/pos" className="seller-nav-focus inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--ui-primary)] px-3 text-sm font-semibold text-[var(--ui-on-primary)] hover:opacity-85 sm:px-4">
                                 <ListOrdered size={17} aria-hidden="true" />
                                 Launch POS
                             </a>
                         )}
-                        <button type="button" aria-label="Refresh dashboard" title="Refresh dashboard" className={`${navigationButton} shrink-0`} onClick={onRefresh}>
-                            <RefreshCw size={17} aria-hidden="true" />
+                        <button
+                            type="button"
+                            title="Refresh dashboard"
+                            aria-label={`Refresh dashboard, ${connection}`}
+                            className="seller-nav-focus seller-nav-connection min-h-11 shrink-0 rounded-full px-3"
+                            data-live={wsConnected && !orderSyncFailed}
+                            disabled={refreshing}
+                            aria-busy={refreshing}
+                            onClick={refresh}
+                        >
+                            <RefreshCw size={17} aria-hidden="true" className={refreshing ? 'motion-safe:animate-spin' : undefined} />
+                            <span role="status">{connection}</span>
                         </button>
                     </div>}
                 </header>

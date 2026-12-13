@@ -32,12 +32,22 @@
     color: var(--ui-text);
 }
 
-.seller-nav-connection[data-live="true"] > span {
-    background: var(--ui-success-text);
+.seller-nav-connection {
+    color: var(--ui-error-text);
+    background: var(--ui-error-bg);
 }
 
-.seller-nav-connection[data-live="false"] > span {
-    background: var(--ui-error-text);
+.seller-nav-connection[data-live="true"] {
+    color: var(--ui-success-text);
+    background: var(--ui-success-bg);
+}
+
+.seller-nav-connection[data-live="true"] svg {
+    filter: drop-shadow(0 0 4px color-mix(in srgb, currentColor 40%, transparent));
+}
+
+.seller-nav-connection:hover:not(:disabled) {
+    box-shadow: inset 0 0 0 1px currentColor;
 }
 
 .seller-nav-tooltip {

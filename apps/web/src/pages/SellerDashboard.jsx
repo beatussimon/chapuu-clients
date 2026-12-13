@@ -448,13 +448,13 @@ export default function SellerDashboard() {
     }, [storeId]);
 
     const refreshDashboard = () => {
-        retryDashboard();
         setNoticeRefresh(refresh => refresh + 1);
+        return retryDashboard();
     };
 
     const retryDashboard = () => {
         if (storeId) {
-            fetchDashboard();
+            return fetchDashboard();
         } else {
             setLoading(true);
             setStoreLookupAttempt(attempt => attempt + 1);
@@ -1657,7 +1657,7 @@ export default function SellerDashboard() {
                                             <OptimizedImage src={storeDetails.image_url} alt="Store" className="w-full h-full object-cover" wrapperClassName="w-full h-full" eager />
                                         </div>
                                     )}
-                                    <input id="seller-profile-picture" type="file" name="image" accept="image/*" className="w-full bg-ui-panel  rounded-xl px-3 py-2 text-sm focus:border-ui-focus outline-none file:mr-4 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-ui-inset file:text-ui-text" />
+                                    <input id="seller-profile-picture" type="file" name="image" accept="image/*" className="w-full cursor-pointer rounded-xl px-3 py-2 text-sm" />
                                 </div>
                             </div>
                             <div className="flex justify-end mt-4">
@@ -1831,7 +1831,7 @@ export default function SellerDashboard() {
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
                                     <div className="md:col-span-2">
                                         <label htmlFor="seller-gallery-photo" className="text-sm text-ui-muted block mb-1">Upload Photo (Max 10MB)</label>
-                                        <input id="seller-gallery-photo" type="file" name="image" accept="image/*" required className="w-full bg-ui-panel  rounded-xl px-3 py-2 text-sm focus:border-ui-focus outline-none file:mr-4 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-ui-inset file:text-ui-text text-ui-muted" />
+                                        <input id="seller-gallery-photo" type="file" name="image" accept="image/*" required className="w-full cursor-pointer rounded-xl px-3 py-2 text-sm" />
                                     </div>
                                     <div>
                                         <label htmlFor="seller-field-caption" className="text-sm text-ui-muted block mb-1">Caption / Description (Optional)</label>
@@ -1887,36 +1887,27 @@ export default function SellerDashboard() {
                     </div>
 
                     {/* Support and safety */}
-                    <div hidden={settingsTab !== 'Support'} className="seller-panel">
-                        <div className="flex flex-wrap items-start gap-4 text-left sm:flex-nowrap">
-                            <div className="p-3 bg-ui-error-bg rounded-2xl border border-ui-error-border text-ui-error-text shrink-0">
-                                <Shield size={24} />
-                            </div>
-                            <div className="min-w-0 flex-1 space-y-4">
-                                <div>
-                                    <h3 className="text-lg font-semibold text-ui-text ">Support and safety</h3>
-                                </div>
-                                <p className="seller-alert max-w-2xl text-sm leading-relaxed" data-tone="warning">
-                                    {supportConfig.policy_warning || "Violation of the system's policy (such as consecutive delivery locking or fraud) can get your store taken down permanently."}
-                                </p>
+                    <div hidden={settingsTab !== 'Support'} className="seller-panel space-y-4 text-left">
+                        <h3 className="text-lg font-semibold text-ui-text">Support and safety</h3>
+                        <p className="seller-alert max-w-2xl text-sm leading-relaxed" data-tone="warning">
+                            {supportConfig.policy_warning || "Violation of the system's policy (such as consecutive delivery locking or fraud) can get your store taken down permanently."}
+                        </p>
 
-                                <div className=" pt-4">
-                                    <h4 className="text-sm font-semibold uppercase text-ui-muted tracking-wider mb-3 tabular-nums">Contact support</h4>
-                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                        <a href={`tel:${supportConfig.seller_support_phone || '+255 700 000 111'}`} className="flex flex-col rounded-xl bg-ui-inset p-3 transition-colors hover:bg-ui-canvas">
-                                            <span className="text-sm font-semibold uppercase text-ui-muted tracking-widest mb-1 group-hover:text-ui-text">Call Support</span>
-                                            <span className="text-sm font-bold text-ui-text tabular-nums">{supportConfig.seller_support_phone || '+255 700 000 111'}</span>
-                                        </a>
-                                        <a href={`mailto:${supportConfig.seller_support_email || 'vendor-support@chapuu.co.tz'}`} className="bg-ui-panel hover:bg-ui-panel  rounded-xl p-3 flex flex-col transition-all group">
-                                            <span className="text-sm font-semibold uppercase text-ui-muted tracking-widest mb-1 group-hover:text-ui-text">Email Support</span>
-                                            <span className="text-sm font-bold text-ui-text tabular-nums break-all">{supportConfig.seller_support_email || 'vendor-support@chapuu.co.tz'}</span>
-                                        </a>
-                                        <a href={`sms:${supportConfig.seller_support_sms || '+255 700 000 111'}`} className="bg-ui-panel hover:bg-ui-panel  rounded-xl p-3 flex flex-col transition-all group">
-                                            <span className="text-sm font-semibold uppercase text-ui-muted tracking-widest mb-1 group-hover:text-ui-text">Priority SMS</span>
-                                            <span className="text-sm font-bold text-ui-text tabular-nums">{supportConfig.seller_support_sms || '+255 700 000 111'}</span>
-                                        </a>
-                                    </div>
-                                </div>
+                        <div className="pt-4">
+                            <h4 className="text-sm font-semibold uppercase text-ui-muted tracking-wider mb-3 tabular-nums">Contact support</h4>
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <a href={`tel:${supportConfig.seller_support_phone || '+255 700 000 111'}`} className="flex flex-col rounded-xl bg-ui-inset p-3 transition-colors hover:bg-ui-canvas">
+                                    <span className="text-sm font-semibold uppercase text-ui-muted tracking-widest mb-1 group-hover:text-ui-text">Call Support</span>
+                                    <span className="text-sm font-bold text-ui-text tabular-nums">{supportConfig.seller_support_phone || '+255 700 000 111'}</span>
+                                </a>
+                                <a href={`mailto:${supportConfig.seller_support_email || 'vendor-support@chapuu.co.tz'}`} className="bg-ui-panel hover:bg-ui-panel  rounded-xl p-3 flex flex-col transition-all group">
+                                    <span className="text-sm font-semibold uppercase text-ui-muted tracking-widest mb-1 group-hover:text-ui-text">Email Support</span>
+                                    <span className="text-sm font-bold text-ui-text tabular-nums break-all">{supportConfig.seller_support_email || 'vendor-support@chapuu.co.tz'}</span>
+                                </a>
+                                <a href={`sms:${supportConfig.seller_support_sms || '+255 700 000 111'}`} className="bg-ui-panel hover:bg-ui-panel  rounded-xl p-3 flex flex-col transition-all group">
+                                    <span className="text-sm font-semibold uppercase text-ui-muted tracking-widest mb-1 group-hover:text-ui-text">Priority SMS</span>
+                                    <span className="text-sm font-bold text-ui-text tabular-nums">{supportConfig.seller_support_sms || '+255 700 000 111'}</span>
+                                </a>
                             </div>
                         </div>
                     </div>

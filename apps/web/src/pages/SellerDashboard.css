@@ -33,8 +33,15 @@
 
 .seller-section input::file-selector-button {
     max-width: 100%;
-    background: var(--ui-inset);
+    margin-inline-end: 0.875rem;
+    padding: 0.25rem 0.875rem 0.25rem 0;
+    border: 0;
+    border-inline-end: 1px solid color-mix(in srgb, var(--ui-muted) 45%, transparent);
+    border-radius: 0;
+    background: transparent;
     color: var(--ui-text);
+    font-weight: 600;
+    cursor: pointer;
 }
 
 .seller-section button:not([disabled]) {
