@@ -31,13 +31,13 @@ function useData(url, version) {
     return result?.key === key ? result : {};
 }
 
-function Metrics({ values, formatPrice }) {
+function Metrics({ values, formatPrice, summary = false }) {
     return <dl className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4">
-        {[['Completed sales', formatPrice(values.sales)], ['Orders', values.orders],
-            ['Completed', values.completed], ['Active staff', values.staff]].map(([label, value]) =>
-            <div key={label}>
+        {[['Completed sales', formatPrice(values.sales), 'green'], ['Orders', values.orders, 'cyan'],
+            ['Completed', values.completed, 'blue'], ['Active staff', values.staff, 'purple']].map(([label, value, color]) =>
+            <div key={label} data-metric={summary ? color : undefined}>
                 <dt className="text-xs text-ui-muted">{label}</dt>
-                <dd className="mt-1 break-words text-lg font-bold tabular-nums">{value}</dd>
+                <dd className={'mt-1.5 break-words font-bold tabular-nums ' + (summary ? 'seller-tool-kpi-value' : 'text-lg')}>{value}</dd>
             </div>
         )}
     </dl>;
@@ -177,7 +177,7 @@ export default function BusinessDashboard() {
         }} />
         <LocationReport data={data}>
             {data && <section aria-label="Location totals" className={panel}>
-                <Metrics values={data.totals} formatPrice={formatPrice} />
+                <Metrics summary values={data.totals} formatPrice={formatPrice} />
             </section>}
         </LocationReport>
         {error ? <p role="alert" className={panel}>{error}</p> : !data ? <p role="status">Loading locations…</p> : <>
