@@ -286,7 +286,8 @@ export default function RootLayout() {
   // Request notifications permission on login
   useEffect(() => {
     async function registerForPushNotifications() {
-      if (Platform.OS === 'web' || !Notifications) return;
+      const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
+      if (!projectId || Platform.OS === 'web' || !Notifications) return;
 
       try {
         const { status: existingStatus } = await Notifications.getPermissionsAsync();

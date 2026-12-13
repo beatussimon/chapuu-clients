@@ -125,9 +125,8 @@ export default function LoginScreen() {
         const Platform = require('react-native').Platform;
         const isExpoGo = Constants.executionEnvironment === 'storeClient' || Constants.appOwnership === 'expo';
         
-        if (Platform.OS === 'android' && isExpoGo) {
-          console.log('[Login] Skipping push token registration in Expo Go on Android');
-        } else {
+        const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
+        if (projectId && !(Platform.OS === 'android' && isExpoGo)) {
           const Notifications = require('expo-notifications');
           const { status: existingStatus } = await Notifications.getPermissionsAsync();
           let finalStatus = existingStatus;
@@ -137,7 +136,6 @@ export default function LoginScreen() {
           }
           
           if (finalStatus === 'granted') {
-            const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
             const tokenData = await Notifications.getExpoPushTokenAsync({ projectId });
             const pushToken = tokenData.data;
             
@@ -149,7 +147,6 @@ export default function LoginScreen() {
               },
               body: JSON.stringify({ push_token: pushToken, platform: Platform.OS }),
             });
-            console.log('[Login] Push token registered:', pushToken);
           }
         }
       } catch (e) {

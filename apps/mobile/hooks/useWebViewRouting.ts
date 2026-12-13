@@ -13,29 +13,21 @@ export function useWebViewRouting(
   const handleShouldStartLoadWithRequest = useCallback((request: { url: string }) => {
     const { url } = request;
 
-    // 1. Intercept custom URL schemes
-    const isCustomScheme = url.startsWith('tel:') || url.startsWith('mailto:') || url.startsWith('sms:') || url.startsWith('whatsapp:');
-    const isWhatsAppWeb = url.includes('wa.me') || url.includes('api.whatsapp.com');
-    const isWebUrl = url.startsWith('http://') || url.startsWith('https://');
-    const isExternalWebUrl = isWebUrl && !url.startsWith(BASE_URL);
-
-    if (isCustomScheme || isWhatsAppWeb || isExternalWebUrl) {
-      Linking.openURL(url).catch((err) => console.warn('Failed to open URL natively:', err));
-      return false; 
-    }
-
-    if (!url.startsWith(BASE_URL)) return true;
-
-    // 2. Parse URL safely
-    let pathname = '/';
-    let search = '';
+    let destination: URL;
     try {
-      const urlObj = new URL(url);
-      pathname = urlObj.pathname;
-      search = urlObj.search;
-    } catch (e) {
-      return true;
+      destination = new URL(url);
+    } catch {
+      return false;
     }
+    const external = destination.origin !== new URL(BASE_URL).origin;
+    if (external) {
+      if (['https:', 'http:', 'tel:', 'mailto:', 'sms:', 'whatsapp:'].includes(destination.protocol)) {
+        Linking.openURL(url).catch(() => console.warn('Could not open external link'));
+      }
+      return false;
+    }
+    if (!['https:', 'http:'].includes(destination.protocol)) return false;
+    const { pathname, search } = destination;
 
     // 3. Robust Regex Matching instead of string matching
     if (/^\/menu(\/.*)?$/.test(pathname)) {

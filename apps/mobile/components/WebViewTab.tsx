@@ -18,6 +18,15 @@ import { useWebViewRouting } from '../hooks/useWebViewRouting';
 
 const DEFAULT_URL = 'https://chapuu.com';
 const BASE_URL = process.env.EXPO_PUBLIC_WEB_URL || DEFAULT_URL;
+const APP_ORIGIN = new URL(BASE_URL).origin;
+function isAppPage(url: string) {
+  try {
+    const page = new URL(url);
+    return ['http:', 'https:'].includes(page.protocol) && page.origin === APP_ORIGIN;
+  } catch {
+    return false;
+  }
+}
 
 interface WebViewTabProps {
   path: string;
@@ -64,8 +73,8 @@ export default function WebViewTab({ path, onStateUpdate }: WebViewTabProps) {
     if (webViewRef.current && isFocused) {
       setTimeout(() => {
         webViewRef.current?.injectJavaScript(`
-          if (window.location.href !== '${targetUrl}') {
-            window.location.href = '${targetUrl}';
+          if (window.location.origin === ${JSON.stringify(APP_ORIGIN)} && window.location.href !== ${JSON.stringify(targetUrl)}) {
+            window.location.href = ${JSON.stringify(targetUrl)};
           }
           true;
         `);
@@ -156,7 +165,7 @@ export default function WebViewTab({ path, onStateUpdate }: WebViewTabProps) {
     const handleTabPress = () => {
       if (navigation.isFocused() && webViewRef.current) {
         Vibration.vibrate(10);
-        webViewRef.current.injectJavaScript(`window.location.href = '${targetUrl}';`);
+        webViewRef.current.injectJavaScript(`if (window.location.origin === ${JSON.stringify(APP_ORIGIN)}) window.location.href = ${JSON.stringify(targetUrl)};`);
       }
     };
     const unsubscribe1 = navigation.addListener('tabPress' as any, handleTabPress);
@@ -205,8 +214,8 @@ export default function WebViewTab({ path, onStateUpdate }: WebViewTabProps) {
   const customUserAgent = 'ChapuuMobile/1.0.0';
 
   const beforeContentLoadedJS = useMemo(() => {
-    const nativeToken = token ? `'${token}'` : 'null';
-    const nativeRole = userRole ? `'${userRole}'` : 'null';
+    const nativeToken = JSON.stringify(token ?? null);
+    const nativeRole = JSON.stringify(userRole ?? null);
     const nativeCart = cart ? JSON.stringify(cart) : '[]';
     const nativeLocation = userLocation ? JSON.stringify(userLocation) : '{"lat":null,"lng":null,"name":null,"granted":false}';
     const nativeSaved = savedStores ? JSON.stringify(savedStores) : '[]';
@@ -214,7 +223,8 @@ export default function WebViewTab({ path, onStateUpdate }: WebViewTabProps) {
     return `
       (function() {
         try {
-          const activeTheme = '${theme}';
+          if (window.location.origin !== ${JSON.stringify(APP_ORIGIN)} || window.top !== window) return;
+          const activeTheme = ${JSON.stringify(theme)};
           localStorage.setItem('theme', activeTheme);
           document.documentElement.setAttribute('data-theme', activeTheme);
           
@@ -361,7 +371,7 @@ export default function WebViewTab({ path, onStateUpdate }: WebViewTabProps) {
             bounces={false}
             injectedJavaScriptBeforeContentLoaded={beforeContentLoadedJS}
             onShouldStartLoadWithRequest={handleShouldStartLoadWithRequest}
-            onMessage={(e) => handleMessage(e, setIsAtTop)}
+            onMessage={(e) => { if (isAppPage(e.nativeEvent.url)) handleMessage(e, setIsAtTop); }}
             onLoadStart={() => {
               setIsLoading(true);
               setIsOffline(false);
