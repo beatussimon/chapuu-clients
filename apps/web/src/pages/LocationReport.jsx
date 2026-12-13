@@ -33,14 +33,14 @@ export function PeriodFilter({ period, from, to, onChange }) {
             }}>
             {Object.entries(periods).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </Motion.select>
-        {draft && <form className="grid w-full grid-cols-2 items-end gap-3 sm:flex sm:justify-end lg:w-auto lg:motion-safe:transition-opacity lg:motion-safe:delay-100 lg:motion-safe:starting:opacity-0"
+        {draft && <form className="grid w-full grid-cols-2 items-end gap-3 sm:flex sm:justify-end @[52rem]:w-auto @[52rem]:motion-safe:transition-opacity @[52rem]:motion-safe:delay-100 @[52rem]:motion-safe:starting:opacity-0"
             onSubmit={event => {
                 event.preventDefault();
                 onChange('custom', draft);
                 setDraft(null);
             }}>
             {['from', 'to'].map(key => <label className="relative grid min-w-0 gap-1 text-xs text-ui-muted" key={key}>
-                <span className="lg:absolute lg:-top-2 lg:left-3 lg:rounded lg:bg-ui-canvas lg:px-1">
+                <span className="@[52rem]:absolute @[52rem]:-top-2 @[52rem]:left-3 @[52rem]:rounded @[52rem]:bg-ui-canvas @[52rem]:px-1">
                     {key === 'from' ? 'From' : 'To'}
                 </span>
                 <input className={field + ' text-ui-text'} type="date" required
@@ -265,7 +265,7 @@ export function LocationReport({ data, children }) {
     if (!data?.stores.length) return null;
     return <div className="seller-tool-analytics space-y-5">
         {children}
-        <div className="grid gap-4 lg:grid-cols-[1.8fr_1fr]">
+        <div className="grid gap-4 @[48rem]:grid-cols-[1.8fr_1fr]">
             <Trend metric={trendMetric} setMetric={setTrendMetric}
                 report={data} hidden={hidden} setHidden={setHidden} />
             <StatusMix statuses={data.statuses} total={data.totals.orders} />

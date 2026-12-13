@@ -1,7 +1,7 @@
 import AuthField from '../components/AuthField';
 import { useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { useAppStore } from '../store/useStore';
 
 export function SignedOut() {
@@ -61,7 +61,6 @@ export default function Login() {
             </AuthField>
             {error && <p role="alert" className="text-sm font-medium text-ui-error-text">{error}</p>}
             <button type="submit" className="auth-primary" disabled={loading}>
-                {loading && <Loader2 aria-hidden="true" size={18} className="animate-spin" />}
                 {loading ? 'Signing in…' : 'Sign in'}
             </button>
         </form>

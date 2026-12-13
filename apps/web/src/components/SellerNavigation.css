@@ -85,6 +85,7 @@
     font-weight: 600;
 }
 .seller-business-toggle:hover,
+.seller-business-links > [aria-current="page"],
 .seller-business-links > :hover {
     background: var(--ui-inset);
     color: var(--ui-text);

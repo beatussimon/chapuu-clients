@@ -1,3 +1,4 @@
+import { ProductSkeleton } from '../../components/LoadingSkeleton';
 import { StoreName } from '../../components/SellerBadge';
 import loadDashboardList from '../../api/loadDashboardList';
 import { CategoryScroller } from '../../components/CategoryScroller';
@@ -9,7 +10,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
     ShoppingBag, ShoppingCart, Plus, Minus, X, Trash2,
     ArrowLeft, Search, Tag, Printer, CheckCircle2,
-    Clock, Coffee, UtensilsCrossed, CreditCard, Loader2, History
+    Clock, Coffee, UtensilsCrossed, CreditCard, History
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
@@ -310,9 +311,7 @@ export default function PointOfSale() {
 
     if (isLoading) {
         return (
-            <div className="seller-tool seller-tool-pos flex items-center justify-center">
-                <div className="w-12 h-12 border-4 border-ui-primary border-t-transparent rounded-full animate-spin"></div>
-            </div>
+            <ProductSkeleton />
         );
     }
 
@@ -570,7 +569,7 @@ export default function PointOfSale() {
                                 className={`pos-button pos-checkout-button ${canSettle && !isProcessing ? 'seller-tool-primary' : ''}`}
                                 data-sale-complete={showSaleSuccess || undefined}
                             >
-                                {isProcessing ? <Loader2 size={20} className="animate-spin" aria-hidden="true" /> : (
+                                {!isProcessing && (
                                     showSaleSuccess ? <CheckCircle2 size={20} aria-hidden="true" /> : <CreditCard size={20} aria-hidden="true" />
                                 )}
                                 <span aria-live="polite">

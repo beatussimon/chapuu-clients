@@ -1,12 +1,12 @@
 import { disposeSocket } from '../utils/liveSocket';
 import { StoreName } from '../components/SellerBadge';
 import PrivateReceipt from '../components/PrivateReceipt';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import ProviderMark from '../components/ProviderMark';
 import SellerBilling, { BillingReminder, PaymentProof } from '../components/SellerBilling';
 import CurrencySetting from '../components/CurrencySetting';
 import loadDashboardList from '../api/loadDashboardList';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect, useCallback, useRef } from 'react';
 import apiClient, { getWebSocketURL } from '../api/client';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -31,7 +31,11 @@ import { orderItemName, orderItemPrice } from '../utils/orderItems';
 import SellerKitchen, { CountdownTimer, KitchenOrderCard, OrderPrintCustomer } from './SellerKitchen';
 import BusinessAgreement from '../components/BusinessAgreement';
 import SellerNavigation from '../components/SellerNavigation';
+import { ReportSkeleton } from '../components/LoadingSkeleton';
 import './SellerDashboard.css';
+
+const loadLocations = () => import('./BusinessDashboard');
+const BusinessDashboard = lazy(loadLocations);
 
 const calculateExactDueDate = (storeCreatedAt, invYear, invMonth) => {
     if (!storeCreatedAt) return null;
@@ -87,6 +91,7 @@ export default function SellerDashboard() {
     const [storeLookupAttempt, setStoreLookupAttempt] = useState(0);
     const [storeLookupFailure, setStoreLookupFailure] = useState(null);
     const { userRole, currentUser } = useAppStore();
+    const [reportPreview, setReportPreview] = useState(null);
     const [agreementOpen, setAgreementOpen] = useState(false);
     const [agreementStatus, setAgreementStatus] = useState(null);
     const refreshAgreement = useCallback(() => {
@@ -112,7 +117,9 @@ export default function SellerDashboard() {
     }[userRole];
     const location = useLocation();
     const section = new URLSearchParams(location.search).get('section');
-    const initialView = userRole === 'SELLER' && ['ACCOUNTING', 'KITCHEN', 'DELIVERY'].includes(section) ? section : 'KITCHEN';
+    const navigate = useNavigate();
+    const locationsActive = userRole === 'SELLER' && location.pathname === '/seller/locations';
+    const initialView = userRole === 'SELLER' && ['ACCOUNTING', 'KITCHEN', 'DELIVERY', 'TEAM', 'BILLING', 'NOTICES', 'SETTINGS'].includes(section) ? section : 'KITCHEN';
     const [activeView, setActiveView] = useState(restrictedView ?? initialView);
     const [viewKey, setViewKey] = useState(location.key);
     if (location.key !== viewKey) {
@@ -904,7 +911,7 @@ export default function SellerDashboard() {
     const agreementLabel = agreementStatus === 'SIGN' ? 'Review and sign'
         : agreementStatus === 'REVIEW' ? 'Awaiting approval' : 'Business agreement';
 
-    if (storeLookupFailure) {
+    if (storeLookupFailure && !locationsActive) {
         const unassigned = storeLookupFailure === 'unassigned';
         return (
             <section className="seller-section seller-panel mx-auto w-full max-w-2xl" aria-labelledby="seller-store-status">
@@ -922,9 +929,9 @@ export default function SellerDashboard() {
                 {agreementDialog}
                 {userRole === 'SELLER' && <button type="button" className="seller-action" aria-haspopup="dialog"
                     onClick={() => setAgreementOpen(true)}>{agreementLabel}</button>}
-                {currentUser?.is_business && <a className="seller-action" href="/seller/locations">Choose location</a>}
+                {currentUser?.is_business && <Link className="seller-action" to="/seller/locations">Choose location</Link>}
                 <button type="button" onClick={retryDashboard} disabled={loading} className="seller-action disabled:opacity-65">
-                    <RefreshCw size={16} aria-hidden="true" className={loading ? 'motion-safe:animate-spin' : ''} />
+                    <RefreshCw size={16} aria-hidden="true" />
                     {loading ? 'Checking…' : 'Check again'}
                 </button>
             </section>
@@ -948,12 +955,17 @@ export default function SellerDashboard() {
         <>
             <SellerNavigation
                 items={viewOptions}
-                activeView={activeView}
-                onSelect={setActiveView}
+                activeView={locationsActive ? 'LOCATIONS' : activeView}
+                onSelect={id => {
+                    if (locationsActive) navigate(id === 'KITCHEN' ? '/seller' : '/seller?section=' + id);
+                    else setActiveView(id);
+                }}
                 storeDetails={storeDetails}
                 userProfile={userProfile}
                 business={userRole === 'SELLER' ? {
                     owner: currentUser?.is_business,
+                    locationsActive,
+                    preloadLocations: () => loadLocations().catch(() => {}),
                     label: agreementLabel,
                     needsSignature: agreementStatus === 'SIGN',
                     openAgreement: () => setAgreementOpen(true),
@@ -962,6 +974,13 @@ export default function SellerDashboard() {
                 canLaunchPos={canSeeAdminStuff}
                 onRefresh={refreshDashboard}
             >
+            {locationsActive ? (
+                <Suspense fallback={<ReportSkeleton />}>
+                    <BusinessDashboard embedded key={currentUser?.id}
+                        preview={reportPreview?.account === currentUser?.id ? reportPreview : null}
+                        remember={setReportPreview} />
+                </Suspense>
+            ) : <>
             {userRole === 'SELLER' && activeView === 'KITCHEN' && <BillingReminder onOpen={() => setActiveView('BILLING')} />}
             <AnimatePresence>
                 {activeView !== 'KITCHEN' && selectedOrders.length > 0 && (
@@ -2457,6 +2476,7 @@ export default function SellerDashboard() {
             </AnimatePresence>
 
             </div>
+            </>}
             </SellerNavigation>
             {agreementDialog}
             {printingOrder && <PrintOrderSlip order={printingOrder} onDone={clearPrintingOrder} />}

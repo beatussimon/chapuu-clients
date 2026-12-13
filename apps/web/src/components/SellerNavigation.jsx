@@ -1,3 +1,4 @@
+import { NavLink } from 'react-router-dom';
 import { StoreName } from './SellerBadge';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Building2, ChevronDown, FileSignature, LayoutDashboard, ListOrdered, MapPin, Menu, PanelLeftClose, PanelLeftOpen, RefreshCw, Store, X } from 'lucide-react';
@@ -6,7 +7,7 @@ import './SellerNavigation.css';
 const navigationButton = 'seller-nav-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-[var(--ui-text)] hover:bg-[var(--ui-inset)]';
 
 function BusinessMenu({ business, collapsed, expandSidebar, closeDrawer }) {
-    const [expanded, setExpanded] = useState(false);
+    const [expanded, setExpanded] = useState(business.locationsActive);
     const menuId = useId();
     const open = expanded && !collapsed;
     const { owner, label, needsSignature, openAgreement } = business;
@@ -23,6 +24,7 @@ function BusinessMenu({ business, collapsed, expandSidebar, closeDrawer }) {
             aria-haspopup={owner ? undefined : 'dialog'}
             onClick={() => {
                 if (!owner) return showAgreement();
+                if (!open) business.preloadLocations();
                 if (collapsed) expandSidebar();
                 setExpanded(!open);
             }}>
@@ -33,9 +35,9 @@ function BusinessMenu({ business, collapsed, expandSidebar, closeDrawer }) {
             {owner && !collapsed && <ChevronDown size={16} aria-hidden="true" className={open ? 'rotate-180' : ''} />}
         </button>
         {owner && <div id={menuId} hidden={!open} className="seller-business-links">
-            <a className="seller-nav-focus" href="/seller/locations">
+            <NavLink className="seller-nav-focus" to="/seller/locations" onClick={closeDrawer}>
                 <MapPin size={16} aria-hidden="true" /> All locations
-            </a>
+            </NavLink>
             <button type="button" className="seller-nav-focus" aria-haspopup="dialog" onClick={showAgreement}>
                 <FileSignature size={16} aria-hidden="true" /> {label}
             </button>
@@ -136,7 +138,7 @@ export default function SellerNavigation({
             </aside>}
 
             <div className="min-w-0">
-                <header className="mb-4 lg:mb-6 lg:flex lg:items-center lg:justify-between lg:gap-4">
+                <header className={business?.locationsActive ? undefined : 'mb-4 lg:mb-6 lg:flex lg:items-center lg:justify-between lg:gap-4'}>
                     <div className="flex min-w-0 items-center gap-3">
                         {items.length > 1 && <button
                             type="button"
@@ -151,7 +153,7 @@ export default function SellerNavigation({
                             <Menu size={20} aria-hidden="true" />
                             {business?.needsSignature && <span className="seller-signature-dot" aria-hidden="true" />}
                         </button>}
-                        <div className="min-w-0 flex-1">
+                        {!business?.locationsActive && <div className="min-w-0 flex-1">
                             <h1 className="break-words text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{current?.label ?? 'Seller dashboard'}</h1>
                             {!business && storeDetails?.name && (
                                 <p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-[var(--ui-muted)]">
@@ -160,9 +162,9 @@ export default function SellerNavigation({
                                     {storeDetails.store_type && <span className="hidden shrink-0 sm:inline">· {storeType}</span>}
                                 </p>
                             )}
-                        </div>
+                        </div>}
                     </div>
-                    <div className="mt-3 flex flex-wrap items-center gap-2 lg:mt-0 lg:justify-end">
+                    {!business?.locationsActive && <div className="mt-3 flex flex-wrap items-center gap-2 lg:mt-0 lg:justify-end">
                         <span className="seller-nav-connection mr-auto sm:mr-1" data-live={wsConnected && !orderSyncFailed} role="status">
                             <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
                             {orderSyncFailed ? 'Sync failed' : wsConnected ? 'Live' : 'Offline'}
@@ -176,7 +178,7 @@ export default function SellerNavigation({
                         <button type="button" aria-label="Refresh dashboard" title="Refresh dashboard" className={`${navigationButton} shrink-0`} onClick={onRefresh}>
                             <RefreshCw size={17} aria-hidden="true" />
                         </button>
-                    </div>
+                    </div>}
                 </header>
 
                 {children}

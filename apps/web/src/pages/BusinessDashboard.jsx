@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ReportSkeleton, ListSkeleton } from '../components/LoadingSkeleton';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowUpRight, MapPin, Plus, RefreshCw, Users } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -16,19 +17,26 @@ const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-f
 const primary = button + ' !bg-ui-text !text-ui-canvas';
 const field = 'min-h-11 min-w-0 rounded-xl border border-ui-border bg-ui-inset px-3 text-base';
 
-function useData(url, version) {
+function useData(url, version, preview, remember, account) {
     const key = url + '#' + version;
-    const [result, setResult] = useState(null);
+    const [result, setResult] = useState(preview);
     useEffect(() => {
         const controller = new AbortController();
         apiClient.get(url, { signal: controller.signal }).then(({ data }) => {
-            if (!controller.signal.aborted) setResult({ key, data });
+            if (controller.signal.aborted) return;
+            setResult({ key, url, data });
+            // Keep only the last snapshot in this signed-in workspace. Always revalidate on entry.
+            remember?.({ account, url, data });
         }).catch(error => {
-            if (!controller.signal.aborted) setResult({ key, error: error.response?.data?.detail || 'Could not load this location. Please refresh.' });
+            if (controller.signal.aborted) return;
+            remember?.(null);
+            setResult({ key, error: error.response?.data?.detail || 'Could not load this location. Please refresh.' });
         });
         return () => controller.abort();
-    }, [key, url]);
-    return result?.key === key ? result : {};
+    }, [key, url, account, remember]);
+    if (result?.key === key) return result;
+    // Refresh in place only for the same resource and reporting window.
+    return { pending: true, data: result?.url === url ? result.data : undefined };
 }
 
 function Metrics({ values, formatPrice, summary = false }) {
@@ -46,7 +54,7 @@ function Metrics({ values, formatPrice, summary = false }) {
 function Team({ location, owner, version, busy, save, ask }) {
     const { data, error } = useData('/business/' + location.id + '/', version);
     if (error) return <p role="alert" className="text-ui-error-text">{error}</p>;
-    if (!data) return <p role="status">Loading team…</p>;
+    if (!data) return <ListSkeleton label="Loading team" rows={2} />;
     return <section className="mt-5 border-t border-ui-border pt-5">
         <h3 className="font-bold">Team at <StoreName business={location.is_business}>{location.name}</StoreName></h3>
         <p className="my-2 text-sm text-ui-muted">
@@ -92,7 +100,7 @@ function Team({ location, owner, version, busy, save, ask }) {
     </section>;
 }
 
-export default function BusinessDashboard() {
+export default function BusinessDashboard({ embedded = false, preview, remember }) {
     const user = useAppStore(state => state.currentUser);
     const { formatPrice } = useCurrency('base');
     const [period, setPeriod] = useState('last30');
@@ -104,11 +112,11 @@ export default function BusinessDashboard() {
     const [creating, setCreating] = useState(false);
     const [branchName, setBranchName] = useState('');
     const [busy, setBusy] = useState(false);
-    const { data, error } = useData('/business/?from=' + from + '&to=' + to, version);
+    const { data, error, pending } = useData('/business/?from=' + from + '&to=' + to, version, preview, remember, user?.id);
     const refresh = () => setVersion(value => value + 1);
 
     const save = async (id, payload) => {
-        if (busy) return;
+        if (busy || pending) return;
         setBusy(true);
         try {
             await apiClient.post(id ? '/business/' + id + '/' : '/business/', payload);
@@ -129,7 +137,7 @@ export default function BusinessDashboard() {
         window.location.assign('/seller');
     };
 
-    return <div className="mx-auto max-w-5xl space-y-5 px-3 py-6 pb-32 text-ui-text">
+    return <div className={'@container space-y-5 pb-32 text-ui-text ' + (embedded ? '' : 'mx-auto max-w-5xl px-3 pt-6')}>
         {decision && <ActionDialog title={decision.title} close={() => ask(null)}>
             <div className="ba-body">
                 <p>{decision.text}</p>
@@ -139,17 +147,17 @@ export default function BusinessDashboard() {
                 </div>
             </div>
         </ActionDialog>}
-        <div className="flex items-center justify-between gap-3">
-            <Link className="inline-flex items-center gap-2 text-sm font-bold" to={user?.role === 'DELIVERY' ? '/delivery' : '/seller'}>
-                <ArrowLeft size={16} /> Workspace
-            </Link>
-            <button className={button} onClick={refresh} disabled={busy}><RefreshCw size={15} /> Refresh</button>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-2xl font-black tracking-tight sm:text-3xl">{user?.role === 'SELLER' ? 'All locations' : 'My branch'}</h1>
+        {!embedded && <Link className="inline-flex min-h-11 items-center gap-2 text-sm font-bold" to={user?.role === 'DELIVERY' ? '/delivery' : '/seller'}>
+            <ArrowLeft size={16} /> Workspace
+        </Link>}
+        <div className="flex flex-wrap items-center gap-2">
+            <h1 className="mr-auto text-2xl font-semibold tracking-tight sm:text-3xl">{user?.role === 'SELLER' ? 'All locations' : 'My branch'}</h1>
             {data?.owner && <button className={primary} aria-expanded={creating} onClick={() => setCreating(!creating)}>
                 {!creating && <Plus size={17} />}{creating ? 'Cancel' : 'Add location'}
             </button>}
+            {pending && data && <span role="status" className="text-xs text-ui-muted">Updating…</span>}
+            <button className={button + ' size-11 !px-0'} aria-label="Refresh locations" title="Refresh locations"
+                onClick={refresh} disabled={busy || pending} aria-busy={!!pending}><RefreshCw size={16} /></button>
         </div>
         {data?.owner && creating && <form className={panel} onSubmit={event => {
             event.preventDefault();
@@ -169,7 +177,7 @@ export default function BusinessDashboard() {
             </div>
             {data.brand && <p className="mt-4 font-semibold">{data.brand} - {branchName.trim() || 'Masaki'} branch</p>}
             <p className="my-4 text-sm text-ui-muted">Each location has its own menu, payment details and team. Set these up before opening.</p>
-            <button className={primary} disabled={busy}>Create closed location</button>
+            <button className={primary} disabled={busy || pending}>Create closed location</button>
         </form>}
         <PeriodFilter period={period} from={from} to={to} onChange={(preset, range) => {
             setPeriod(preset);
@@ -180,7 +188,7 @@ export default function BusinessDashboard() {
                 <Metrics summary values={data.totals} formatPrice={formatPrice} />
             </section>}
         </LocationReport>
-        {error ? <p role="alert" className={panel}>{error}</p> : !data ? <p role="status">Loading locations…</p> : <>
+        {error ? <p role="alert" className={panel}>{error}</p> : !data ? <ReportSkeleton /> : <>
             {!data.stores.length && <p className="text-ui-muted">No locations are available.</p>}
             {data.stores.map(store => {
                 const available = store.is_active && !store.billing_paused;
@@ -200,14 +208,14 @@ export default function BusinessDashboard() {
                         {data.owner && <button className={primary} onClick={() => manage(store.id)}>Manage location <ArrowUpRight size={16} /></button>}
                         <button className={button} onClick={() => setExpanded(expanded === store.id ? null : store.id)}
                             aria-expanded={expanded === store.id}><Users size={16} /> Team</button>
-                        <button className={button} disabled={busy} onClick={() => {
+                        <button className={button} disabled={busy || pending} onClick={() => {
                             const action = store.is_open ? 'close' : 'open';
                             ask({ title: store.is_open ? 'Close location?' : 'Open location?',
                                 text: store.name + (store.is_open ? ' will stop accepting orders.' : ' will start accepting orders.'),
                                 run: () => edit({ action }) });
                         }}>{store.is_open ? 'Close location' : 'Open location'}</button>
                     </div>}
-                    {available && expanded === store.id && <Team ask={ask} location={store} owner={data.owner} version={version} busy={busy} save={edit} />}
+                    {available && expanded === store.id && <Team ask={ask} location={store} owner={data.owner} version={version} busy={busy || !!pending} save={edit} />}
                 </article>;
             })}
         </>}

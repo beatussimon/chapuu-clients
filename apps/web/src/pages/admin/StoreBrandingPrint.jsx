@@ -1,3 +1,4 @@
+import { ListSkeleton } from '../../components/LoadingSkeleton';
 import { storePath } from '../../utils/publicLinks';
 import { StoreName } from '../../components/SellerBadge';
 import BrandMark from '../../components/BrandMark';
@@ -67,10 +68,7 @@ export default function StoreBrandingPrint() {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-dark-950 text-white flex items-center justify-center flex-col gap-4">
-                <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-primary-500"></div>
-                <p className="text-slate-400 font-medium">Resolving store branding assets...</p>
-            </div>
+            <ListSkeleton label="Loading store branding" />
         );
     }
 

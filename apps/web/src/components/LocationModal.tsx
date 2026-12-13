@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from '../hooks/useLocation';
-import { Search, X, Check, Navigation, Clock, Loader2 } from 'lucide-react';
+import { Search, X, Check, Navigation, Clock } from 'lucide-react';
 
 interface LocationItem {
     name: string;
@@ -185,9 +185,7 @@ export const LocationModal: React.FC<LocationModalProps> = ({ isOpen, onClose, d
                             className="w-full pl-10 pr-10 py-2.5 bg-neutral-100 dark:bg-neutral-800 rounded-full text-sm text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none transition-all"
                         />
                         <div className="absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center">
-                            {isSearchingLoading ? (
-                                <Loader2 className="w-4 h-4 text-neutral-400 animate-spin" />
-                            ) : searchQuery ? (
+                            {searchQuery ? (
                                 <button
                                     onClick={() => setSearchQuery('')}
                                     className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 cursor-pointer"
@@ -208,7 +206,7 @@ export const LocationModal: React.FC<LocationModalProps> = ({ isOpen, onClose, d
                         disabled={isLocating}
                         className="w-full flex items-center gap-3 px-6 py-3 text-left hover:bg-neutral-50 dark:hover:bg-neutral-800/60 transition-colors cursor-pointer"
                     >
-                        <Navigation className={`w-4 h-4 text-neutral-400 shrink-0 ${isLocating ? 'animate-spin' : ''}`} />
+                        <Navigation className="w-4 h-4 text-neutral-400 shrink-0" />
                         <span className="text-sm font-medium text-neutral-900 dark:text-white">
                             {isLocating ? 'Detecting...' : 'Use current location'}
                         </span>

@@ -595,10 +595,7 @@ export default function Checkout() {
                                                     disabled={isLocatingCustomer}
                                                 >
                                                     {isLocatingCustomer ? (
-                                                        <>
-                                                            <span className="w-3 h-3 border-2 border-ui-text border-t-transparent rounded-full animate-spin shrink-0"></span>
-                                                            <span>Locating...</span>
-                                                        </>
+                                                        <span>Locating...</span>
                                                     ) : (
                                                         <>
                                                             <MapPin size={12} className="text-ui-text shrink-0" />

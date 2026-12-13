@@ -1,3 +1,4 @@
+import { ListSkeleton } from './components/LoadingSkeleton';
 import { productReference } from './utils/publicLinks';
 import { StoreName } from './components/SellerBadge';
 import { workspaceLinks } from './components/workspaceLinks';
@@ -801,9 +802,9 @@ function AppLayout() {
             <LogOut size={17} aria-hidden="true" /><span className="hidden sm:inline">Sign out</span>
           </button>
         </header>}
-        <Toaster position="bottom-right" />
+        <Toaster position="bottom-right" toastOptions={{ loading: { icon: null } }} />
         <main className={printing ? undefined : "mx-auto max-w-[1600px] p-4 sm:p-6 lg:p-8"}>
-          <Suspense fallback={<p role="status">Loading workspace…</p>}>
+          <Suspense fallback={<ListSkeleton label="Loading workspace" />}>
             <Routes>
               {branchAdmin && <Route path="/seller/locations" element={<BusinessDashboard />} />}
               <Route path={workspace} element={platform ? <AdminDashboard /> : onboarding ? <StaffPortal /> : driver ? <DeliveryDashboard /> : <SellerDashboard />} />
@@ -836,6 +837,7 @@ function AppLayout() {
         containerStyle={{ bottom: 'calc(16px + var(--app-bottom-nav-height, 0px) + max(var(--mobile-cart-space, 0px), var(--inbox-space, 0px)))' }}
         toastOptions={{
           className: 'toast',
+          loading: { icon: null },
           style: { background: 'var(--ui-panel)', color: 'var(--ui-text)', border: '1px solid var(--ui-border)' },
           success: { iconTheme: { primary: 'var(--ui-success-text)', secondary: 'var(--ui-success-bg)' } },
           error: { iconTheme: { primary: 'var(--ui-error-text)', secondary: 'var(--ui-error-bg)' } },
@@ -849,12 +851,7 @@ function AppLayout() {
             ? "flex-1 w-full bg-dark-950 overflow-hidden" 
             : "flex-1 w-full max-w-[1600px] mx-auto p-4 sm:p-6 lg:p-8"
       }>
-        <Suspense fallback={
-          <div role="status" className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-ui-muted">
-            <div aria-hidden="true" className="size-10 rounded-full border-3 border-ui-border border-t-ui-primary motion-safe:animate-spin" />
-            <p className="text-sm">Loading…</p>
-          </div>
-        }>
+        <Suspense fallback={<ListSkeleton />}>
           <Routes location={background || location}>
             {/* Public App Routes */}
             <Route path="/" element={<DiscoverPage />} />
@@ -887,7 +884,7 @@ function AppLayout() {
             <Route path="/renew" element={<ProtectedRoute>{paused || userRole === 'SELLER' ? <SellerBilling renewal /> : <Navigate to="/" replace />}</ProtectedRoute>} />
             <Route path="/seller" element={<ProtectedRoute role={paused ? 'CUSTOMER' : 'SELLER'}>{paused ? <SellerBilling renewal /> : <SellerDashboard />}</ProtectedRoute>} />
             <Route path="/seller/tv" element={<ProtectedRoute role="SELLER"><TVSettings storeId={storeId} /></ProtectedRoute>} />
-            <Route path="/seller/locations" element={<ProtectedRoute role="SELLER">{businessOwner === false ? <Navigate to="/seller" replace /> : <BusinessDashboard />}</ProtectedRoute>} />
+            <Route path="/seller/locations" element={<ProtectedRoute role="SELLER">{businessOwner === false ? <Navigate to="/seller" replace /> : <SellerDashboard />}</ProtectedRoute>} />
             <Route path="/seller/menu" element={<ProtectedRoute role="SELLER"><MenuBuilder /></ProtectedRoute>} />
             <Route path="/seller/reservations" element={<ProtectedRoute role="SELLER"><ReservationManager storeId={storeId} /></ProtectedRoute>} />
             <Route path="/seller/inventory" element={<ProtectedRoute role="SELLER"><InventoryDashboard /></ProtectedRoute>} />

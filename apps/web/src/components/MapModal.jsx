@@ -169,10 +169,7 @@ export default function MapModal({
                 {/* Map Wrapper */}
                 <div className="flex-1 w-full h-full relative bg-dark-950">
                     {!leafletLoaded && (
-                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-dark-950 text-slate-500 text-xs">
-                            <div className="h-6 w-6 border-2 border-primary-500 border-t-transparent rounded-full animate-spin"></div>
-                            Loading Interactive Maps...
-                        </div>
+                        <div role="status" aria-label="Loading map" className="absolute inset-0 bg-ui-inset motion-safe:animate-pulse" />
                     )}
                     
                     {/* The Leaflet Container */}

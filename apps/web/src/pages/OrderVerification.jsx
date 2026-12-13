@@ -1,8 +1,9 @@
+import { ListSkeleton } from '../components/LoadingSkeleton';
 import { useCanonicalOrder } from '../hooks/useCanonicalOrder';
 import { StoreName } from '../components/SellerBadge';
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { Shield, CheckCircle2, Clock, XCircle, AlertTriangle, ShieldCheck, User, ArrowLeft, Loader2, Key } from 'lucide-react';
+import { Shield, CheckCircle2, Clock, XCircle, AlertTriangle, ShieldCheck, User, ArrowLeft, Key } from 'lucide-react';
 import toast from 'react-hot-toast';
 import apiClient from '../api/client';
 import { useAppStore } from '../store/useStore';
@@ -85,10 +86,7 @@ export default function OrderVerification() {
 
     if (loading) {
         return (
-            <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 px-4 text-center [overflow-wrap:anywhere]">
-                <Loader2 className="w-10 h-10 animate-spin text-ui-info-text" />
-                <p className="text-sm text-ui-muted">Loading order verification…</p>
-            </div>
+            <ListSkeleton label="Loading order verification" rows={3} />
         );
     }
 
@@ -243,7 +241,7 @@ export default function OrderVerification() {
                                         disabled={verifying || pin.length !== 6}
                                         className="bg-ui-primary text-ui-on-primary hover:bg-ui-primary/85 disabled:bg-ui-inset disabled:text-ui-muted disabled:cursor-not-allowed font-semibold py-3 px-4 rounded-xl cursor-pointer text-base flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus"
                                     >
-                                        {verifying ? <Loader2 className="w-5 h-5 animate-spin" /> : "Verify"}
+                                        {verifying ? "Verifying..." : "Verify"}
                                     </button>
                                 </form>
 

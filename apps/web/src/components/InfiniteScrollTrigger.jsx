@@ -1,5 +1,5 @@
+import { ListSkeleton } from '../components/LoadingSkeleton';
 import React, { useEffect, useRef } from 'react';
-import { Loader2 } from 'lucide-react';
 
 export default function InfiniteScrollTrigger({ loadMore, hasMore, isLoading, isLoadingMore }) {
     const triggerRef = useRef(null);
@@ -27,10 +27,7 @@ export default function InfiniteScrollTrigger({ loadMore, hasMore, isLoading, is
     return (
         <div ref={triggerRef} className="w-full py-8 flex flex-col items-center justify-center text-slate-500 text-xs gap-2">
             {(isLoading || isLoadingMore) ? (
-                <div className="flex items-center gap-2 text-primary-400 font-bold">
-                    <Loader2 size={16} className="animate-spin text-primary-500" />
-                    <span>Loading more...</span>
-                </div>
+                <ListSkeleton label="Loading more" rows={2} />
             ) : !hasMore ? (
                 <span className="font-mono text-slate-600 uppercase tracking-widest text-[10px]">You've reached the end</span>
             ) : (

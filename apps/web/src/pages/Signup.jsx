@@ -2,7 +2,7 @@ import AuthField from '../components/AuthField';
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAppStore } from '../store/useStore';
-import { Lock, User, Loader2, Utensils, Phone, Mail, Scale, ShieldAlert, FileText, CheckCircle, X, ChevronRight, ChevronLeft } from 'lucide-react';
+import { Lock, User, Utensils, Phone, Mail, Scale, ShieldAlert, FileText, CheckCircle, X, ChevronRight, ChevronLeft } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import apiClient from '../api/client';
@@ -310,7 +310,7 @@ export default function Signup() {
                                     disabled={loading || !acceptedPolicy}
                                     className="px-4 py-3 bg-ui-primary text-ui-on-primary hover:bg-ui-primary/85 font-bold rounded-full transition-colors disabled:bg-ui-inset disabled:text-ui-muted disabled:cursor-not-allowed flex-1 basis-40 flex items-center justify-center gap-2 cursor-pointer text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus"
                                 >
-                                    {loading ? <Loader2 className="animate-spin" size={18} /> : "Create Account"}
+                                    {loading ? "Creating account..." : "Create Account"}
                                 </button>
                             </div>
                         </div>

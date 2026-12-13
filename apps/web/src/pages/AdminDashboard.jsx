@@ -1,3 +1,4 @@
+import { ListSkeleton } from '../components/LoadingSkeleton';
 import SellerBadge, { StoreName, storeOption } from '../components/SellerBadge';
 import Appearance from './admin/Appearance';
 import PrivateReceipt from '../components/PrivateReceipt';
@@ -1523,14 +1524,12 @@ export default function AdminDashboard() {
                                                         : 'admin-accent-bg admin-accent-text border admin-accent-border hover:bg-[var(--admin-accent-solid)] hover:text-ui-on-primary shadow-md'
                                                 }`}
                                             >
-                                                {storeLockLoading === s.id ? (
-                                                    <RefreshCw size={10} className="animate-spin" />
-                                                ) : s.is_active ? (
+                                                {s.is_active ? (
                                                     <Ban size={10} />
                                                 ) : (
                                                     <Power size={10} />
                                                 )}
-                                                {s.business_paused ? 'Paused until Business returns' : s.is_active ? 'Suspend' : 'Activate'}
+                                                {storeLockLoading === s.id ? 'Updating...' : s.business_paused ? 'Paused until Business returns' : s.is_active ? 'Suspend' : 'Activate'}
                                             </button>
 
                                             <button disabled={s.business_paused}
@@ -1857,10 +1856,7 @@ export default function AdminDashboard() {
 
                     <div className="bg-ui-panel rounded-2xl overflow-hidden">
                         {appsLoading ? (
-                            <div className="p-8 text-center text-ui-muted flex flex-col items-center gap-4">
-                                <div className="w-8 h-8 border-2 admin-accent-border border-t-primary-500 rounded-full animate-spin" />
-                                Loading applications...
-                            </div>
+                            <ListSkeleton label="Loading applications" />
                         ) : appsError ? (
                             <p role="alert" className="p-8 text-center admin-error-text">Unable to load seller applications. Use Sync to retry.</p>
                         ) : applications.length === 0 ? (
@@ -2246,10 +2242,7 @@ export default function AdminDashboard() {
                         </div>
 
                         {loadingBilling ? (
-                            <div className="py-16 text-center text-ui-muted text-xs flex flex-col items-center justify-center gap-2.5">
-                                <RefreshCw className="animate-spin admin-accent-text" size={24} />
-                                Synchronizing platform invoices ledger records...
-                            </div>
+                            <ListSkeleton label="Loading invoices" />
                         ) : billingError ? (
                             <p role="alert" className="py-8 text-center text-sm admin-error-text">Unable to load billing records. Use Sync to retry.</p>
                         ) : (
@@ -2400,7 +2393,7 @@ export default function AdminDashboard() {
                                         disabled={submittingReview || !rejectionReason.trim()}
                                         className="px-6 py-2 admin-fill-error hover:bg-[var(--ui-error-text)] disabled:bg-ui-error-bg disabled:text-ui-error-text disabled:cursor-not-allowed text-ui-text rounded-xl text-xs font-bold cursor-pointer transition-all flex items-center gap-1.5"
                                     >
-                                        {submittingReview ? <RefreshCw className="animate-spin" size={12} /> : <Ban size={12} />} Reject Confirmation
+                                        <Ban size={12} /> {submittingReview ? "Rejecting..." : "Reject Confirmation"}
                                     </button>
                                 </div>
                             </div>
