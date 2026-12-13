@@ -326,12 +326,10 @@ export default function PointOfSale() {
                         <ArrowLeft size={20} />
                     </button>
                     <BrandMark className="hidden size-7 sm:block" />
-                    <div className="min-w-0">
-                        <h1 className="text-ui-text">Point of sale</h1>
-                        {storeDetails?.name && <p className="pos-store-name">{storeDetails.name}</p>}
-                    </div>
+                    <h1 className="text-ui-text">Point of sale</h1>
                 </div>
-                <div className="flex items-center gap-2 sm:gap-4">
+                <p className="pos-store-name truncate" title={storeDetails?.name}>{storeDetails?.name}</p>
+                <div className="flex items-center justify-self-end gap-2 sm:gap-4">
                     <div className="hidden md:flex items-center gap-1.5 text-ui-muted text-sm tabular-nums">
                         <Clock size={16} aria-hidden="true" />
                         <time>{new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
