@@ -1,3 +1,5 @@
+import '../pages/seller/PosLayout.css';
+
 export function ListSkeleton({ label = 'Loading content', rows = 4 }) {
     return <div role="status" aria-label={label} className="w-full space-y-4 p-4 motion-safe:animate-pulse">
         {Array.from({ length: rows }, (_, index) => (
@@ -42,12 +44,12 @@ function Block({ className = 'h-3 w-2/3' }) {
     return <div aria-hidden="true" className={'rounded-xl bg-ui-inset ' + className} />;
 }
 
-export function ProductSkeleton({ className = 'grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6', pos = false }) {
+export function ProductSkeleton({ className = 'grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6' }) {
     return <div role="status" aria-label="Loading products" className={className + ' motion-safe:animate-pulse'}>
         {Array.from({ length: 8 }, (_, i) => <div key={i} aria-hidden="true" className="min-w-0 space-y-2">
-            <Block className={pos ? 'pos-product-image aspect-square w-full' : 'aspect-square w-full'} />
+            <Block className="aspect-square w-full" />
             <Block className="h-4 w-4/5" />
-            {!pos && <Block className="h-4 w-3/5" />}
+            <Block className="h-4 w-3/5" />
             <Block className="h-3 w-1/2" />
             <div className="flex items-center justify-between"><Block className="h-4 w-2/5" /><Block className="h-9 w-1/3 rounded-full" /></div>
         </div>)}
@@ -55,19 +57,44 @@ export function ProductSkeleton({ className = 'grid grid-cols-2 gap-x-3 gap-y-5 
 }
 
 export function PosSkeleton() {
-    return <div className="seller-tool seller-tool-pos flex w-full flex-col gap-3 overflow-hidden">
-        <div className="pos-header flex h-14 items-center justify-between"><Block className="h-8 w-40" /><Block className="h-11 w-24 rounded-full" /></div>
-        <Block className="h-[3.25rem] shrink-0 rounded-full md:hidden" />
-        <div className="pos-workspace flex min-h-0 gap-3">
-            <div className="pos-catalog flex min-w-0 flex-1 flex-col">
-                <div className="pos-catalog-tools grid gap-2.5">
-                    <Block className="h-11 rounded-full" />
-                    <div className="flex gap-2"><Block className="h-11 w-28 rounded-full" /><Block className="h-11 w-24 rounded-full" /></div>
-                </div>
-                <div className="pos-products"><ProductSkeleton pos className="pos-product-grid grid grid-cols-2 gap-4 md:grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))]" /></div>
+    return <div className="seller-tool seller-tool-pos flex w-full flex-col overflow-hidden" role="status" aria-label="Loading point of sale">
+        <div className="pos-header">
+            <div className="flex min-w-0 items-center gap-3">
+                <div aria-hidden="true" className="bg-ui-inset size-11 shrink-0 rounded-full" />
+                <Block className="hidden size-7 sm:block" />
+                <Block className="h-6 w-32 sm:h-8 sm:w-44" />
             </div>
-            <div className="pos-cart hidden w-80 shrink-0 flex-col gap-5 rounded-2xl bg-ui-panel p-4 md:flex" aria-hidden="true">
-                <Block className="h-6 w-36" /><Block className="mx-auto my-auto size-14 rounded-full" />
+            <Block className="pos-store-name mx-auto h-5 w-4/5" />
+            <div className="flex shrink-0 items-center justify-self-end gap-4">
+                <Block className="hidden h-4 w-20 md:block" />
+                <div aria-hidden="true" className="bg-ui-inset hidden h-11 w-[8.75rem] rounded-full md:block" />
+                <div aria-hidden="true" className="bg-ui-inset pos-clear h-11 rounded-full" />
+            </div>
+        </div>
+        <div aria-hidden="true" className="bg-ui-inset h-[3.25rem] shrink-0 rounded-full md:hidden" />
+        <div className="pos-workspace">
+            <div className="pos-catalog flex">
+                <div className="pos-catalog-tools">
+                    <div aria-hidden="true" className="bg-ui-inset h-11 rounded-full" />
+                    <div className="flex gap-2" aria-hidden="true">
+                        <div className="h-11 w-28 rounded-full bg-ui-inset" />
+                        <div className="h-11 w-24 rounded-full bg-ui-inset" />
+                    </div>
+                </div>
+                <div className="pos-products custom-scrollbar" inert>
+                    <div className="pos-product-grid motion-safe:animate-pulse">
+                        {Array.from({ length: 8 }, (_, i) => <div key={i} className="pos-product">
+                            <Block className="pos-product-image" />
+                            <div className="pos-product-details">
+                                <div className="space-y-2"><Block className="h-4 w-4/5" /><Block className="h-4 w-1/2" /></div>
+                                <div className="pos-product-meta"><Block className="h-4 w-2/5" /><div aria-hidden="true" className="bg-ui-inset h-8 w-16 rounded-full" /></div>
+                            </div>
+                        </div>)}
+                    </div>
+                </div>
+            </div>
+            <div className="pos-cart hidden gap-5 p-4 md:flex" aria-hidden="true">
+                <Block className="h-6 w-36" /><div aria-hidden="true" className="bg-ui-inset mx-auto my-auto size-14 rounded-full" />
                 <Block className="h-11" /><Block className="h-11" /><Block className="h-24" />
             </div>
         </div>

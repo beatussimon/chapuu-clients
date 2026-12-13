@@ -1,35 +1,4 @@
-.seller-tool-pos {
-    --pos-gap: clamp(0.75rem, 2vw, 1.5rem);
-    padding: max(clamp(0.875rem, 1.8vw, 1.625rem), env(safe-area-inset-top, 0px)) max(var(--pos-gap), env(safe-area-inset-right, 0px)) max(var(--pos-gap), env(safe-area-inset-bottom, 0px)) max(var(--pos-gap), env(safe-area-inset-left, 0px));
-    gap: var(--pos-gap);
-}
-
-.pos-header {
-    display: flex;
-    flex: 0 0 auto;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    min-height: 3.5rem;
-}
-
 .seller-tool-pos .pos-header h1 { font-size: clamp(1.375rem, 2.8vw, 2rem); }
-
-.pos-store-name {
-    display: none;
-    color: var(--ui-muted);
-    font-weight: 600;
-    text-align: center;
-}
-
-@media (min-width: 64rem) {
-    .pos-header {
-        display: grid;
-        grid-template-columns: 1fr minmax(0, 22%) 1fr;
-    }
-
-    .pos-store-name { display: block; }
-}
 
 .pos-button {
     display: inline-flex;
@@ -107,30 +76,6 @@
     min-width: 1.5rem;
 }
 
-.pos-workspace {
-    display: flex;
-    flex: 1;
-    min-height: 0;
-    gap: var(--pos-gap);
-}
-
-.pos-catalog,
-.pos-cart {
-    min-width: 0;
-    min-height: 0;
-    flex-direction: column;
-}
-
-.pos-catalog { flex: 1; }
-
-.pos-catalog-tools {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.625rem;
-    flex-shrink: 0;
-    padding-inline: 0.125rem;
-}
-
 .pos-search,
 .pos-field {
     background: var(--ui-inset);
@@ -146,50 +91,8 @@
     min-height: 3rem;
 }
 
-.pos-products {
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    flex: 1;
-    min-height: 0;
-    padding: 0.875rem 0.375rem;
-    margin-inline: -0.125rem;
-}
-
-.pos-product-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.125rem 0.875rem;
-}
-
-.pos-product {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    width: 100%;
-    min-width: 0;
-    border-radius: 0.75rem;
-    text-align: left;
-}
-
-.pos-product-image {
-    display: grid;
-    place-items: center;
-    width: 100%;
-    aspect-ratio: 1;
-    overflow: hidden;
-    border-radius: 0.75rem;
-    background: var(--ui-inset);
-    color: var(--ui-muted);
-}
-
 .pos-product-image img { transition: transform 200ms ease-out; }
 .pos-product:not(:disabled):hover img { transform: scale(1.035); }
-
-.pos-product-details {
-    display: grid;
-    width: 100%;
-    gap: 0.375rem;
-}
 
 .pos-product-name {
     min-height: 2.5rem;
@@ -197,14 +100,6 @@
     font-weight: 650;
     line-height: 1.25rem;
     overflow-wrap: anywhere;
-}
-
-.pos-product-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.25rem;
 }
 
 .pos-product-price {
@@ -238,12 +133,6 @@
 .seller-tool-pos :is(.pos-products, .pos-history, .pos-cart-scroll)::-webkit-scrollbar {
     width: 3px;
     height: 3px;
-}
-
-.pos-cart {
-    flex: 1;
-    border-radius: 1.25rem;
-    background: var(--ui-panel);
 }
 
 .pos-cart-header,
@@ -509,8 +398,6 @@
 }
 
 @media (width < 24rem) {
-    .seller-tool-pos { padding-inline: max(.25rem, env(safe-area-inset-left), env(safe-area-inset-right)); }
-    .pos-header { gap: .5rem; }
     .seller-tool-pos .pos-header h1 { font-size: 1.125rem; }
     .pos-button.pos-clear { padding-inline: .625rem; }
     .pos-tabs .pos-button { gap: .25rem; white-space: nowrap; }
@@ -521,8 +408,6 @@
     .pos-tabs { display: none; }
     .pos-button.pos-history-toggle { display: inline-flex; }
     .pos-button.pos-history-toggle[aria-pressed="true"] { background: var(--ui-primary); color: var(--ui-on-primary); }
-    .pos-cart { flex: 0 0 clamp(19rem, 33vw, 26rem); }
-    .pos-product-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr)); }
     .pos-history-filters { grid-template-columns: minmax(11rem, 1.5fr) repeat(3, minmax(0, 1fr)); }
     .pos-history-search, .pos-history-sale > div, .pos-history-sale time { grid-column: auto; }
     .pos-history-sale { grid-template-columns: 1.2fr 1fr 0.8fr 0.9fr auto; padding-inline: 1rem; }

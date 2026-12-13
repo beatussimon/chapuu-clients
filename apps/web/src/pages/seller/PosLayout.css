@@ -1,0 +1,140 @@
+/* The route fallback and the loaded register must use the same geometry. */
+.seller-tool-pos {
+    background: var(--ui-canvas);
+    height: 100dvh;
+    --pos-gap: clamp(0.75rem, 2vw, 1.5rem);
+    padding: max(clamp(0.875rem, 1.8vw, 1.625rem), env(safe-area-inset-top, 0px)) max(var(--pos-gap), env(safe-area-inset-right, 0px)) max(var(--pos-gap), env(safe-area-inset-bottom, 0px)) max(var(--pos-gap), env(safe-area-inset-left, 0px));
+    gap: var(--pos-gap);
+}
+
+.pos-header {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 3.5rem;
+}
+
+.pos-clear { min-width: 6.5rem; }
+
+.pos-store-name {
+    display: none;
+    color: var(--ui-muted);
+    font-weight: 600;
+    text-align: center;
+}
+
+@media (min-width: 64rem) {
+    .pos-header {
+        display: grid;
+        grid-template-columns: 1fr minmax(0, 22%) 1fr;
+    }
+
+    .pos-store-name { display: block; }
+}
+
+.pos-workspace {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    gap: var(--pos-gap);
+}
+
+.pos-catalog,
+.pos-cart {
+    min-width: 0;
+    min-height: 0;
+    flex-direction: column;
+}
+
+.pos-catalog { flex: 1; }
+
+.pos-catalog-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.625rem;
+    flex-shrink: 0;
+    padding-inline: 0.125rem;
+}
+
+.pos-products {
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+    flex: 1;
+    min-height: 0;
+    padding: 0.875rem 0.375rem;
+    margin-inline: -0.125rem;
+}
+
+.pos-product-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.125rem 0.875rem;
+}
+
+.pos-product {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: 100%;
+    min-width: 0;
+    border-radius: 0.75rem;
+    text-align: left;
+}
+
+.pos-product-image {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: 0.75rem;
+    background: var(--ui-inset);
+    color: var(--ui-muted);
+}
+
+.pos-product-details {
+    display: grid;
+    container-type: inline-size;
+    width: 100%;
+    gap: 0.375rem;
+}
+
+.pos-product-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem;
+    min-height: 2rem;
+}
+
+@container (width < 9rem) {
+    .pos-product-meta {
+        flex-direction: column;
+        align-items: flex-start;
+        min-height: 3.5625rem;
+    }
+    .pos-product-meta > :last-child { width: 100%; justify-content: center; }
+}
+
+.pos-cart {
+    flex: 1;
+    border-radius: 1.25rem;
+    background: var(--ui-panel);
+}
+
+@media (width < 24rem) {
+    .seller-tool-pos { padding-inline: max(.25rem, env(safe-area-inset-left), env(safe-area-inset-right)); }
+    .pos-header { gap: .5rem; }
+    .pos-clear { min-width: 6rem; }
+}
+
+@media (min-width: 48rem) {
+    .pos-button.pos-clear { min-width: auto; }
+    .pos-cart { flex: 0 0 clamp(19rem, 33vw, 26rem); }
+    .pos-product-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr)); }
+}

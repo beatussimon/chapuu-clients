@@ -64,12 +64,6 @@
     overflow-y: auto;
 }
 
-.seller-tool-pos {
-    background: var(--ui-canvas);
-    height: 100dvh;
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-}
-
 .seller-tool-pos header button[aria-label="Back to dashboard"] { flex: 0 0 2.75rem; }
 .seller-tool-pos header button:last-child { flex-shrink: 0; }
 
