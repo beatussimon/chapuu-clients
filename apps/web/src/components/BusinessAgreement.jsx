@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, FileSignature, Plus, X } from 'lucide-react';
+import { Download, Plus, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import apiClient from '../api/client';
 import './BusinessAgreement.css';
@@ -239,26 +239,4 @@ export default function BusinessAgreement({ user, close, refresh }) {
             </>}
         </div>
     </ActionDialog>;
-}
-
-export function SellerAgreementButton() {
-    const [open, setOpen] = useState(false);
-    const [status, setStatus] = useState(null);
-    const refresh = () => apiClient.get(pathFor()).then(({ data }) => setStatus(data.request?.status)).catch(() => {});
-    useEffect(() => {
-        refresh();
-        window.addEventListener('focus', refresh);
-        window.addEventListener('chapuu:agreement', refresh);
-        return () => {
-            window.removeEventListener('focus', refresh);
-            window.removeEventListener('chapuu:agreement', refresh);
-        };
-    }, []);
-    return <>
-        <button type="button" className={status === 'SIGN' ? primary : secondary} onClick={() => setOpen(true)}>
-            <FileSignature size={16} />
-            {status === 'SIGN' ? 'Review and sign' : status === 'REVIEW' ? 'Awaiting approval' : 'Business agreement'}
-        </button>
-        {open && <BusinessAgreement close={() => setOpen(false)} refresh={refresh} />}
-    </>;
 }

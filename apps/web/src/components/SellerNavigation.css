@@ -62,6 +62,57 @@
     visibility: visible;
 }
 
+.seller-business-toggle,
+.seller-business-links > * {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding-inline: .75rem;
+    color: var(--ui-muted);
+    text-align: left;
+    border-radius: 999px;
+    cursor: pointer;
+}
+.seller-business-toggle {
+    position: relative;
+    justify-content: center;
+    font-size: .9375rem;
+}
+.seller-business-toggle[aria-expanded="true"] {
+    color: var(--ui-text);
+    font-weight: 600;
+}
+.seller-business-toggle:hover,
+.seller-business-links > :hover {
+    background: var(--ui-inset);
+    color: var(--ui-text);
+}
+.seller-business-links {
+    margin-inline-start: 1.3125rem;
+    border-inline-start: 1px solid var(--ui-border);
+    padding-inline-start: .375rem;
+}
+.seller-business-links > * {
+    gap: .5rem;
+    padding-inline: .625rem;
+    font-size: .875rem;
+}
+.seller-business-links svg { flex-shrink: 0; }
+.seller-signature-dot {
+    width: .5rem;
+    height: .5rem;
+    border-radius: 50%;
+    background: #f59e0b;
+}
+.seller-floating-menu .seller-signature-dot,
+.seller-business-toggle:has(.seller-nav-tooltip) .seller-signature-dot {
+    position: absolute;
+    top: .5rem;
+    right: .625rem;
+}
+
 .seller-nav-drawer {
     position: fixed;
     inset: 0 auto 0 0;

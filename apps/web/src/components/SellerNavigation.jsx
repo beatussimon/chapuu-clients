@@ -1,11 +1,49 @@
 import { StoreName } from './SellerBadge';
-import { useEffect, useRef, useState } from 'react';
-import { LayoutDashboard, ListOrdered, Menu, PanelLeftClose, PanelLeftOpen, RefreshCw, Store, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Building2, ChevronDown, FileSignature, LayoutDashboard, ListOrdered, MapPin, Menu, PanelLeftClose, PanelLeftOpen, RefreshCw, Store, X } from 'lucide-react';
 import './SellerNavigation.css';
 
 const navigationButton = 'seller-nav-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-[var(--ui-text)] hover:bg-[var(--ui-inset)]';
 
-function SellerNavigationList({ activeView, collapsed = false, items, onSelect }) {
+function BusinessMenu({ business, collapsed, expandSidebar, closeDrawer }) {
+    const [expanded, setExpanded] = useState(false);
+    const menuId = useId();
+    const open = expanded && !collapsed;
+    const { owner, label, needsSignature, openAgreement } = business;
+    const title = owner ? 'Business' : label;
+    const Icon = owner ? Building2 : FileSignature;
+    const showAgreement = () => {
+        closeDrawer?.();
+        openAgreement();
+    };
+
+    return <div>
+        <button type="button" className="seller-nav-focus seller-nav-item seller-business-toggle"
+            aria-label={title} aria-expanded={owner ? open : undefined} aria-controls={owner ? menuId : undefined}
+            aria-haspopup={owner ? undefined : 'dialog'}
+            onClick={() => {
+                if (!owner) return showAgreement();
+                if (collapsed) expandSidebar();
+                setExpanded(!open);
+            }}>
+            <Icon size={19} aria-hidden="true" />
+            {collapsed ? <span className="seller-nav-tooltip" aria-hidden="true">{title}</span> :
+                <span className="flex-1">{title}</span>}
+            {needsSignature && <span className="seller-signature-dot" aria-hidden="true" />}
+            {owner && !collapsed && <ChevronDown size={16} aria-hidden="true" className={open ? 'rotate-180' : ''} />}
+        </button>
+        {owner && <div id={menuId} hidden={!open} className="seller-business-links">
+            <a className="seller-nav-focus" href="/seller/locations">
+                <MapPin size={16} aria-hidden="true" /> All locations
+            </a>
+            <button type="button" className="seller-nav-focus" aria-haspopup="dialog" onClick={showAgreement}>
+                <FileSignature size={16} aria-hidden="true" /> {label}
+            </button>
+        </div>}
+    </div>;
+}
+
+function SellerNavigationList({ activeView, collapsed = false, items, onSelect, business, expandSidebar, closeDrawer }) {
     return (
         <nav aria-label="Seller sections" className="grid gap-1">
             {items.map(({ id, label, icon, badge, badgeLabel }) => {
@@ -32,12 +70,14 @@ function SellerNavigationList({ activeView, collapsed = false, items, onSelect }
                     </button>
                 );
             })}
+            {business && <BusinessMenu business={business} collapsed={collapsed}
+                expandSidebar={expandSidebar} closeDrawer={closeDrawer} />}
         </nav>
     );
 }
 
 export default function SellerNavigation({
-    children, items, activeView, onSelect, storeDetails, userProfile, wsConnected, orderSyncFailed, canLaunchPos, onRefresh,
+    children, items, activeView, onSelect, business, storeDetails, userProfile, wsConnected, orderSyncFailed, canLaunchPos, onRefresh,
 }) {
     const [collapsed, setCollapsed] = useState(false);
     const [drawerOpen, setDrawerOpen] = useState(false);
@@ -90,7 +130,8 @@ export default function SellerNavigation({
                     </button>
                 </div>
                 <div id="seller-desktop-sections">
-                    <SellerNavigationList items={items} activeView={activeView} collapsed={collapsed} onSelect={onSelect} />
+                    <SellerNavigationList items={items} activeView={activeView} collapsed={collapsed} onSelect={onSelect}
+                        business={business} expandSidebar={() => setCollapsed(false)} />
                 </div>
             </aside>}
 
@@ -108,10 +149,11 @@ export default function SellerNavigation({
                             ref={triggerRef}
                         >
                             <Menu size={20} aria-hidden="true" />
+                            {business?.needsSignature && <span className="seller-signature-dot" aria-hidden="true" />}
                         </button>}
                         <div className="min-w-0 flex-1">
                             <h1 className="break-words text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{current?.label ?? 'Seller dashboard'}</h1>
-                            {storeDetails?.name && (
+                            {!business && storeDetails?.name && (
                                 <p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-[var(--ui-muted)]">
                                     <Store size={14} aria-hidden="true" className="shrink-0" />
                                     <StoreName truncate business={storeDetails.is_business}>{storeDetails.name}</StoreName>
@@ -168,10 +210,12 @@ export default function SellerNavigation({
                             <X size={19} aria-hidden="true" />
                         </button>
                     </div>
-                    <SellerNavigationList items={items} activeView={activeView} onSelect={(id) => {
-                        onSelect(id);
-                        drawerRef.current?.close();
-                    }} />
+                    <SellerNavigationList items={items} activeView={activeView} business={business}
+                        closeDrawer={() => drawerRef.current?.close()}
+                        onSelect={id => {
+                            onSelect(id);
+                            drawerRef.current?.close();
+                        }} />
                     {(storeDetails?.name || userProfile?.username) && (
                         <div className="mt-auto pt-4">
                             <div className="break-words border-t border-[var(--ui-border)] p-3 text-sm text-[var(--ui-muted)]">
