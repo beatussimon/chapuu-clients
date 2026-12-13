@@ -379,12 +379,12 @@ export default function DiscoverPage() {
                         </button>
                     </div>
 
+                    {favorites && !!favoritesKey && <BrowseTools places />}
                     {favorites && token && products.length > 0 && <section className="mb-6 space-y-3">
                         <h2 className="text-lg font-bold">Saved products</h2>
                         <DiscoveryProducts items={products} onSelect={openProduct} />
                     </section>}
                     {favoritesError && <p role="alert">Could not load saved products.</p>}
-                    {favorites && !!favoritesKey && <BrowseTools places />}
                     {/* Stores Grid */}
                     {favoritesRequireSignIn ? (
                         <div className="px-4 py-12 text-center">

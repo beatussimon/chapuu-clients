@@ -1,3 +1,4 @@
+import CustomerSelect from './CustomerSelect';
 import { useState } from 'react';
 import { CategoryScroller } from './CategoryScroller';
 import { MapPin, SlidersHorizontal, Shapes, Store as Shop, Utensils } from 'lucide-react';
@@ -30,7 +31,7 @@ export function BrowseTools({ collection = false, places = false, refresh }: { c
         next.delete('page');
         setParams(next, { state: route.state, replace: true, preventScrollReset: true });
     };
-    const button = 'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-ui-inset px-3 text-sm font-medium text-ui-text hover:opacity-80 aria-pressed:bg-ui-primary aria-pressed:text-ui-on-primary';
+    const button = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-ui-inset px-4 text-sm font-medium text-ui-text hover:opacity-80 aria-pressed:bg-ui-primary aria-pressed:text-ui-on-primary';
     const choice = (key: string, value: string, label: string) => (
         <button type="button" className={button} aria-pressed={params.get(key) === value}
             onClick={() => change(key, params.get(key) === value ? '' : value)}>{label}</button>
@@ -40,14 +41,14 @@ export function BrowseTools({ collection = false, places = false, refresh }: { c
             <button type="button" className={button} aria-expanded={open} aria-controls="results-filters" onClick={() => setOpen(!open)}>
                 <SlidersHorizontal size={16} />Filters{active > 0 && ' (' + active + ')'}
             </button>
-            <select aria-label="Sort results" className="min-h-10 max-w-full rounded-full bg-ui-inset px-3 text-sm font-medium text-ui-text"
+            <CustomerSelect aria-label="Sort results" className="min-h-11 rounded-full bg-ui-inset text-sm font-medium text-ui-text"
                 value={params.get('sort') || ''} onChange={event => change('sort', event.target.value)}>
                 <option value="">{collection ? 'Recommended' : places ? (hasLocation ? 'Nearest first' : 'Default order') : 'Most relevant'}</option>
                 {hasLocation && !places && <option value="distance">Nearest first</option>}
                 <option value="rating">Top rated</option>
                 <option value="popular">{collection ? 'Most ordered' : 'Most reviewed'}</option>
                 <option value="name">Name (A–Z)</option>
-            </select>
+            </CustomerSelect>
             {active > 0 && <button aria-label="Clear filters" className="min-h-10 px-1 text-sm font-semibold" onClick={() => {
                 const next = new URLSearchParams(params);
                 filterKeys.forEach(key => next.delete(key));
@@ -69,11 +70,11 @@ export function BrowseTools({ collection = false, places = false, refresh }: { c
                 {choice('store_type', 'SHOP', 'Shops')}
                 {!places && params.get('type') !== 'stores' && <>
                     {choice('max_prep', '30', 'Prep ≤ 30 min')}
-                    <select aria-label="Maximum price" className="min-h-10 rounded-full bg-ui-inset px-3 text-sm text-ui-text"
+                    <CustomerSelect aria-label="Maximum price" className="min-h-11 rounded-full bg-ui-inset text-sm text-ui-text"
                         value={params.get('max_price') || ''} onChange={e => change('max_price', e.target.value)}>
                         <option value="">Any price</option>
                         {[5000, 10000, 20000].map(price => <option key={price} value={price}>≤ {formatPrice(price)}</option>)}
-                    </select>
+                    </CustomerSelect>
                 </>}
                 {!places && <button type="button" className="inline-flex min-h-10 items-center gap-1 px-2 text-sm" onClick={() => setLocationOpen(true)}>
                     <MapPin size={15} />{hasLocation ? location.name + (radius ? ' · ' + radius + ' km' : '') : 'Set location'}
