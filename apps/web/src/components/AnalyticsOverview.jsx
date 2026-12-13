@@ -23,9 +23,7 @@ function RevenueChart({ points, interval, formatPrice, currency }) {
     const dates = new Intl.DateTimeFormat('en-GB', { ...options, timeZone: reportZone });
     const label = value => dates.format(new Date(value));
     return <section className={chartPanel + ' @[54rem]:col-span-2'}>
-        <h3 className="flex items-center gap-2 text-lg font-bold text-ui-text">
-            <TrendingUp size={20} className="shrink-0 text-ui-muted" aria-hidden="true" /> Revenue over time ({currency.code})
-        </h3>
+        <h3 className="text-lg font-bold text-ui-text">Revenue over time ({currency.code})</h3>
         <p className="mb-6 mt-1 text-sm text-ui-muted">{frequency} gross and net revenue for the selected period</p>
         {!points.some(p => Number(p.revenue) || Number(p.net_revenue)) ?
             <p className="grid h-56 place-items-center text-sm text-ui-muted">No revenue in this period.</p> :
@@ -66,9 +64,7 @@ function FulfillmentMix({ modes }) {
         fill: 'var(--seller-chart-' + colors[i % colors.length] + ')',
     }));
     return <section className={chartPanel}>
-        <h3 className="flex items-center gap-2 text-lg font-bold text-ui-text">
-            <Percent size={20} className="shrink-0 text-ui-muted" aria-hidden="true" /> Fulfillment Mix
-        </h3>
+        <h3 className="text-lg font-bold text-ui-text">Fulfillment Mix</h3>
         <p className="mb-4 mt-1 text-sm text-ui-muted">Completed orders by type</p>
         {items.length ? <>
             <ResponsiveContainer width="100%" height={220} minWidth={0} initialDimension={{ width: 300, height: 220 }}>

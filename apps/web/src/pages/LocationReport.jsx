@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion as Motion, useReducedMotion } from 'framer-motion';
-import { CalendarDays, ChartNoAxesColumn, ChartPie, TrendingUp } from 'lucide-react';
+import { CalendarDays } from 'lucide-react';
 import './SellerTools.css';
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { dateRange, periods, reportZone } from '../utils/locationDates';
@@ -120,9 +120,7 @@ function Trend({ report, metric, setMetric, hidden, setHidden }) {
 
     return <section className={panel}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-lg font-bold">
-                <TrendingUp size={20} className="shrink-0 text-ui-muted" aria-hidden="true" /> {period} trend
-            </h2>
+            <h2 className="text-lg font-bold">{period} trend</h2>
             <MetricSwitch metric={metric} onChange={setMetric} label="Trend metric" />
         </div>
         {!totals[metric] ? <p className="grid min-h-52 place-items-center text-center text-sm text-ui-muted">
@@ -196,9 +194,7 @@ function StatusMix({ statuses, total }) {
     const [highlight, setHighlight] = useState(null);
     const active = statuses.find(item => item.state === highlight);
     return <section className={panel}>
-        <h2 className="flex min-h-11 items-center gap-2 text-lg font-bold">
-            <ChartPie size={19} className="shrink-0 text-ui-muted" aria-hidden="true" /> Order status
-        </h2>
+        <h2 className="flex min-h-11 items-center text-lg font-bold">Order status</h2>
         {total ? <>
             <div className="relative mx-auto my-3 size-52">
                 <PieChart width={208} height={208}>
@@ -236,9 +232,7 @@ function Comparison({ stores, metric, setMetric }) {
     const total = stores.reduce((sum, store) => sum + Number(store[metric]), 0);
     return <section className={panel}>
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-lg font-bold">
-                <ChartNoAxesColumn size={20} className="shrink-0 text-ui-muted" aria-hidden="true" /> Compare locations
-            </h2>
+            <h2 className="text-lg font-bold">Compare locations</h2>
             <MetricSwitch metric={metric} onChange={setMetric} label="Comparison metric" />
         </div>
         <ol className="space-y-4 text-sm">

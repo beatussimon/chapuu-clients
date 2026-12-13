@@ -3,10 +3,7 @@ import '../SellerTools.css';
 import { useState, useEffect } from 'react';
 import apiClient from '../../api/client';
 import { motion as Motion } from 'framer-motion';
-import {
-    BarChart3, ShoppingBag, Clock, AlertTriangle,
-    Download, RefreshCw, Lightbulb, ArrowUpRight, ArrowDownRight,
-} from 'lucide-react';
+import { BarChart3, Download, RefreshCw, Lightbulb } from 'lucide-react';
 import {
     XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
     BarChart, Bar
@@ -165,9 +162,7 @@ export default function SellerAnalytics() {
                         <Motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }}
                             className="min-w-0 seller-tool-panel rounded-2xl p-4 md:p-6"
                         >
-                            <h3 className="text-lg font-bold text-ui-text mb-1 flex items-center gap-2">
-                                <Clock size={20} className="text-ui-muted" /> Orders by Hour
-                            </h3>
+                            <h3 className="text-lg font-bold text-ui-text mb-1">Orders by Hour</h3>
                             <p className="text-sm text-ui-muted mb-6">Identify your peak business hours</p>
                             <ResponsiveContainer width="100%" height={250} initialDimension={{ width: 400, height: 250 }}>
                                 <BarChart data={Array.isArray(data?.orders_by_hour) ? data.orders_by_hour : []}>
@@ -190,9 +185,7 @@ export default function SellerAnalytics() {
                         <Motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.7 }}
                             className="min-w-0 seller-tool-panel rounded-2xl p-4 md:p-6"
                         >
-                            <h3 className="text-lg font-bold text-ui-text mb-1 flex items-center gap-2">
-                                <BarChart3 size={20} className="text-ui-muted" /> Top Products
-                            </h3>
+                            <h3 className="text-lg font-bold text-ui-text mb-1">Top Products</h3>
                             <p className="text-sm text-ui-muted mb-4">Best sellers by revenue</p>
                             <div className="space-y-3 max-h-[280px] overflow-y-auto pr-2">
                                 {(Array.isArray(data?.top_products) ? data.top_products : []).map((p, idx) => {
@@ -236,9 +229,7 @@ export default function SellerAnalytics() {
                         <Motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.8 }}
                             className="min-w-0 seller-tool-panel rounded-2xl p-4 md:p-6"
                         >
-                            <h3 className="text-lg font-bold text-ui-text mb-4 flex items-center gap-2">
-                                <Lightbulb size={20} className="text-ui-muted" /> Business Insights
-                            </h3>
+                            <h3 className="text-lg font-bold text-ui-text mb-4">Business Insights</h3>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                 {data.insights.map((insight, idx) => (
                                     <div key={idx} className="bg-ui-inset rounded-xl p-4 flex items-start gap-3">
@@ -256,9 +247,7 @@ export default function SellerAnalytics() {
                     <Motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.9 }}
                         className="min-w-0 seller-tool-panel rounded-2xl p-4 md:p-6"
                     >
-                        <h3 className="text-lg font-bold text-ui-text mb-4 flex items-center gap-2">
-                            <ShoppingBag size={20} className="text-ui-muted" /> Order Status Breakdown
-                        </h3>
+                        <h3 className="text-lg font-bold text-ui-text mb-4">Order Status Breakdown</h3>
                         <div className="flex flex-wrap gap-3">
                             {(Array.isArray(data?.state_breakdown) ? data.state_breakdown : []).map((s) => {
                                 const stateColors = {
