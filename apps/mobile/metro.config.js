@@ -8,7 +8,7 @@ const workspaceRoot = path.resolve(projectRoot, '../..');
 
 const config = getDefaultConfig(projectRoot);
 
-// 1. Watch only mobile and shared packages (do not watch root node_modules)
+// 1. Watch mobile, shared packages and only the shared receipt directory (do not watch root node_modules)
 config.watchFolders = [
   path.resolve(workspaceRoot, 'packages/shared'),
   path.resolve(workspaceRoot, 'apps/web/src/utils/receipt')
@@ -23,7 +23,6 @@ config.resolver.nodeModulesPaths = [
 // 4. Ignore non-JS/TS backend files, other monorepo apps, and build outputs
 config.resolver.blockList = [
   /[/\\]chapuu-backend[/\\]/,
-  /[/\\]apps[/\\]web[/\\](?!src[/\\]utils[/\\]receipt(?:[/\\]|$))/,
   /\.git[/\\]/,
   /[/\\]apps[/\\]mobile[/\\]dist[/\\]/,
 ].concat(config.resolver.blockList || []);

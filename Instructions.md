@@ -77,3 +77,6 @@ The mobile app is an Expo native app with a comprehensive bidirectional WebView 
 - Test at least 100 simultaneous order submissions (three bursts, p95 within six seconds and p99 below ten seconds, plus a 30-minute sustained trial) through an isolated TLS proxy in isolated staging with PostgreSQL, Redis, realistic receipts and stock reconciliation. Unit tests and synthetic queue timings cannot establish capacity. Never generate load on production.
 
 - Revalidate menu data on each read, including bulk writes. Keep checkout prices, stock, payment destinations and order decisions authoritative in the database. Test sellout, restock and price changes with a warm cache.
+
+## Receipt quality and deployment
+Use the shared receipt policy in apps/web/src/utils/receipt. Never upload the original as a fallback. Run Node tests and the Chromium check in scripts/test-receipts.cjs using synthetic data. Use the backend deploy/README.md procedure to verify and publish both commits. Deploying the site does not distribute an Expo native binary.
