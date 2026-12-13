@@ -1,3 +1,4 @@
+import { StoreName } from '../components/SellerBadge';
 import { useState } from 'react';
 import OfferSummary from '../components/OfferSummary';
 import { lineKey, quoteCart, optionText } from '../utils/productOptions';
@@ -86,7 +87,7 @@ export default function GlobalCart() {
                                             </div>
                                         )}
                                         <div>
-                                            <h3 className="text-lg font-bold text-ui-text">{hasStore ? store.name : 'Unknown Store'}</h3>
+                                            <h3 className="text-lg font-bold text-ui-text">{hasStore ? <StoreName business={store.is_business}>{store.name}</StoreName> : 'Unknown Store'}</h3>
                                             <p className="text-sm text-ui-muted">{count} item{count > 1 ? 's' : ''}</p>
                                         </div>
                                     </div>

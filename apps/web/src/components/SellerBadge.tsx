@@ -1,6 +1,12 @@
 import type { ReactNode } from 'react';
 import { BadgeCheck } from 'lucide-react';
 
+// Native option menus accept plain text only.
+export function storeOption(store: { name: string; is_business?: boolean }) {
+    if (typeof store.is_business !== 'boolean') return store.name;
+    return store.name + (store.is_business ? ' \u2713 Business' : ' \u2713 Seller');
+}
+
 export default function SellerBadge({ business, compact = false }: { business?: boolean; compact?: boolean }) {
     const label = business ? 'Business' : 'Seller';
     return (

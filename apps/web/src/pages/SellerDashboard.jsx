@@ -1,4 +1,4 @@
-import SellerBadge from '../components/SellerBadge';
+import SellerBadge, { StoreName } from '../components/SellerBadge';
 import PrivateReceipt from '../components/PrivateReceipt';
 import { useLocation } from 'react-router-dom';
 import ProviderMark from '../components/ProviderMark';
@@ -934,9 +934,9 @@ export default function SellerDashboard() {
                 onRefresh={refreshDashboard}
             >
             {userRole === 'SELLER' && <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
-                <SellerBadge business={currentUser?.is_business} />
+                {currentUser?.is_business ? <span className="text-xs font-bold">Business</span> : <SellerBadge />}
                 {currentUser?.is_business && <>
-                    <span className="min-w-0 flex-1 truncate text-ui-muted">{storeDetails?.name} · {storeDetails?.location}</span>
+                    <span className="min-w-0 flex-1 truncate text-ui-muted"><StoreName truncate business={storeDetails?.is_business}>{storeDetails?.name}</StoreName> · {storeDetails?.location}</span>
                     <a className="seller-action" href="/seller/locations">All locations</a>
                 </>}
             </div>}
@@ -1888,7 +1888,7 @@ export default function SellerDashboard() {
                                     </span>
                                     <div className="min-w-0 wrap-anywhere">
                                         <h3 className="font-semibold">{[staff.first_name,staff.last_name].filter(Boolean).join(' ') || staff.username}</h3>
-                                        <p className="text-ui-muted">@{staff.username}{staff.store_name && ' · ' + staff.store_name}</p>
+                                        <p className="text-ui-muted">@{staff.username}{staff.store_name && <> · <StoreName business={staff.store_is_business}>{staff.store_name}</StoreName></>}</p>
                                     </div>
                                 </div>
                                 <div className="flex flex-1 basis-52 flex-wrap items-center gap-x-4 gap-y-1">
@@ -1918,7 +1918,7 @@ export default function SellerDashboard() {
                         <h2 id="team-action" className="text-xl font-semibold">
                             {teamAction.action === 'reset_password' ? 'Reset password' : teamAction.action === 'deactivate' ? 'Deactivate staff' : 'Reactivate staff'}
                         </h2>
-                        <p className="wrap-anywhere text-ui-muted">@{teamAction.staff.username} · {teamAction.staff.store_name}</p>
+                        <p className="wrap-anywhere text-ui-muted">@{teamAction.staff.username} · <StoreName business={teamAction.staff.store_is_business}>{teamAction.staff.store_name}</StoreName></p>
                         {teamAction.action === 'reset_password' ?
                             <label className="block text-sm">New password
                                 <input required autoComplete="new-password" minLength={8} type="password" name="password" placeholder="At least 8 characters" className="mt-2 block w-full rounded-xl bg-ui-inset p-3"/>
@@ -1937,7 +1937,7 @@ export default function SellerDashboard() {
                     <SellerDialog titleId="seller-dialog-hire" onDismiss={() => setShowHireModal(false)} dismissOnBackdrop>
                         <Motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }} className="seller-dialog-content">
                             <h2 id="seller-dialog-hire" className="text-2xl font-semibold text-ui-text mb-2">Add staff</h2>
-                            <p className="text-sm text-ui-muted mb-6">New team members will work at {storeDetails?.name}.</p>
+                            <p className="text-sm text-ui-muted mb-6">New team members will work at <StoreName business={storeDetails?.is_business}>{storeDetails?.name}</StoreName>.</p>
 
                             <form onSubmit={handleHire} className="space-y-4">
                                 <div className="grid grid-cols-1 gap-4 min-[400px]:grid-cols-2">
@@ -2567,7 +2567,7 @@ const OrderCard = ({ order, kitchenNow, markItemReadyFn, advanceOrderStateFn, on
                         {orderStatus && <span className="seller-status" data-tone={orderStatus.tone}>{orderStatus.label}</span>}
                     </div>
                     <p className="mt-1 break-words text-xs text-ui-muted">
-                        {order.store_name && `${order.store_name} · `}
+                        {order.store_name && <><StoreName business={order.store_is_business}>{order.store_name}</StoreName> · </>}
                         <time dateTime={order.created_at}>{new Date(order.created_at).toLocaleTimeString()}</time>
                     </p>
                 </div>

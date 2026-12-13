@@ -1,3 +1,4 @@
+import { StoreName } from './SellerBadge';
 import { ProductRating, responsiveProductColumns } from './DiscoveryCards';
 import { distanceLabel } from '../utils/discovery';
 import { useState } from 'react';
@@ -66,7 +67,7 @@ export default function SearchResults({ results, onSelectStore, onSelectProduct,
                                 </span>
                                 <span className="grid w-full min-w-0 gap-1">
                                     <strong className="line-clamp-2 break-words text-sm leading-snug">{product.name}</strong>
-                                    <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-ui-muted"><span className="min-w-0 truncate">{product.store_name}</span>
+                                    <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-ui-muted"><StoreName truncate business={product.store_is_business}>{product.store_name}</StoreName>
                                         <ProductRating product={product} />
                                     </span>
                                     <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold">
@@ -95,7 +96,7 @@ export default function SearchResults({ results, onSelectStore, onSelectProduct,
                             <CatalogImage src={store.image_url || store.image} thumbnailUrl={null} alt="" />
                         </span>
                         <span className="grid min-w-0 gap-1">
-                            <strong>{store.name}</strong>
+                            <strong><StoreName business={store.is_business}>{store.name}</StoreName></strong>
                             {store.location && <span className="flex items-center gap-1 text-sm text-ui-muted"><MapPin className="shrink-0" size={14} />{store.location}</span>}
                             <span className="flex flex-wrap gap-3 text-sm text-ui-muted">
                                 <span className={store.is_open ? 'text-ui-success-text' : 'text-ui-muted'}>{store.is_open ? 'Open now' : 'Closed'}</span>

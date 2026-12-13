@@ -1,3 +1,4 @@
+import { StoreName } from '../components/SellerBadge';
 import { OrderArt } from '../components/OrderMotion';
 import { phase } from '../utils/orderPhase';
 import { useState, useEffect, useRef, useCallback } from 'react';
@@ -252,7 +253,7 @@ export default function OrderTracker({ historyView = false }) {
                 </Link>
                 <div className="min-w-0 flex-1">
                     <h1 className="customer-order-title">Order #{order.id}</h1>
-                    <p className="mt-1 text-sm text-ui-muted">{order.store_name || 'Store #' + order.store}</p>
+                    <p className="mt-1 text-sm text-ui-muted"><StoreName business={order.store_is_business}>{order.store_name || 'Store #' + order.store}</StoreName></p>
                 </div>
                 {historyView
                     ? <TrackingStatus state={order.state} />
@@ -407,7 +408,7 @@ export default function OrderTracker({ historyView = false }) {
             {!historyView && ['TAKEAWAY', 'DINE_IN', 'PICKUP', 'RESERVATION'].includes(order.fulfillment_mode) && order.state === 'READY' && (
                 <div className="customer-order-panel flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0 flex-1 basis-40">
-                        <h2 className="customer-order-heading">{order.store_name || 'Store location'}</h2>
+                        <h2 className="customer-order-heading"><StoreName business={order.store_is_business}>{order.store_name || 'Store location'}</StoreName></h2>
                         {order.store_location && <p className="mt-1 text-sm text-ui-muted">{order.store_location}</p>}
                     </div>
                     <a

@@ -1,3 +1,4 @@
+import StoreName from '../components/StoreName';
 import { useProductFavorites } from '../components/ProductFavorites';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TextInput, FlatList, RefreshControl, ScrollView } from 'react-native';
@@ -16,6 +17,7 @@ import { triggerLightHaptic, triggerSelectionHaptic } from '../hooks/useHaptics'
 import { SkeletonSearchList } from '../components/SkeletonCards';
 
 interface SearchResultStore {
+  is_business?: boolean;
   id: number;
   name: string;
   store_type: 'RESTAURANT' | 'SHOP';
@@ -33,6 +35,7 @@ interface SearchResultProduct {
   image_url: string | null;
   store_id: number;
   store_name: string;
+  store_is_business?: boolean;
   description: string;
 }
 
@@ -211,7 +214,7 @@ export default function SearchScreen() {
                 <ScalePressable key={`store-${store.id}`} style={[styles.resultCard, { backgroundColor: activeColors.card, borderColor: activeColors.border }]} onPress={() => handleStorePress(store.id)}>
                   <OptimizedImage src={store.image_url || undefined} wrapperStyle={styles.resultImage} placeholderType="store" storeType={store.store_type} />
                   <View style={styles.resultInfo}>
-                    <Text style={styles.resultName}>{store.name}</Text>
+                    <StoreName business={store.is_business} style={styles.resultName}>{store.name}</StoreName>
                     <View style={styles.resultMeta}>
                       <Text style={[styles.resultType, { color: store.store_type === 'SHOP' ? '#c084fc' : colors.primary[400] }]}>{store.store_type}</Text>
                       <Text style={styles.metaDivider}>·</Text>
@@ -245,7 +248,7 @@ export default function SearchScreen() {
                     <Text style={styles.resultName}>{product.name}</Text>
                     <View style={styles.resultMeta}>
                       <StoreIcon size={12} color={colors.primary[500]} />
-                      <Text style={styles.resultStoreName}>{product.store_name}</Text>
+                      <StoreName business={product.store_is_business} style={styles.resultStoreName}>{product.store_name}</StoreName>
                     </View>
                     <PriceDisplay amount={product.price} style={styles.resultPrice} />
                   </View>

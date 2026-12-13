@@ -1,3 +1,4 @@
+import { StoreName } from '../components/SellerBadge';
 import { ReceiptField, useReceipt } from '../components/ReceiptField';
 import './StoreTools.css';
 import PaymentNumbers from './PaymentNumbers';
@@ -56,7 +57,7 @@ function Booking({id,resId,move}) {
     const unavailable=config && (!config.policy?.enabled || !config.tables || !config.payment_numbers?.length);
     return <div className="store-tools booking-form !max-w-xl">
         <Link to={'/menu?store='+id} className="text-sm">← Back to restaurant</Link>
-        <h1 className="mt-5 text-2xl font-bold tracking-tight">{booking?.store_name || config?.name}</h1>
+        <h1 className="mt-5 text-2xl font-bold tracking-tight"><StoreName business={booking?.store_is_business ?? config?.is_business}>{booking?.store_name || config?.name}</StoreName></h1>
         {error || (unavailable ? <p className="my-5">This restaurant is not accepting online reservations.</p> :
         !booking && !config ? 'Loading…' :
         booking && !move ? <section>

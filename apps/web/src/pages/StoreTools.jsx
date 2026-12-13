@@ -2,6 +2,7 @@ import {useState,useEffect} from 'react';
 import api from '../api/client';
 import './StoreTools.css';
 
+import { storeOption } from '../components/SellerBadge';
 import {errorText} from './storeToolsUtils';
 export default function StoreTools({title,restaurant=false,storeId,children}) {
     const [stores,setStores]=useState(null);
@@ -16,7 +17,7 @@ export default function StoreTools({title,restaurant=false,storeId,children}) {
         <header className="flex flex-wrap justify-between items-center gap-3">
             <h1 className="text-2xl font-bold">{title}</h1>
             {store && <select aria-label="Store" value={store.id} onChange={e=>choose(e.target.value)}>
-                {stores.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
+                {stores.map(s=><option key={s.id} value={s.id}>{storeOption(s)}</option>)}
             </select>}
         </header>
         {store ? <div key={store.id}>{children(store.id)}</div> : <p>{error || (stores ? 'No eligible stores.' : 'Loading stores…')}</p>}

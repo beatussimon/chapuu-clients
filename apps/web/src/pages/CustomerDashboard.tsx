@@ -1,3 +1,4 @@
+import { StoreName } from '../components/SellerBadge';
 import { storeDirections } from '../utils/storeContact';
 import { useAvailability } from '../hooks/useBillingLive';
 import { CategoryScroller } from '../components/CategoryScroller';
@@ -282,7 +283,7 @@ export default function CustomerDashboard() {
                     </div>
                     <div className="flex min-w-0 items-start justify-between gap-2 text-sm text-ui-muted sm:items-center sm:gap-4">
                         <div className="min-w-0 flex-1">
-                            <h1 className="text-[clamp(1rem,4.6vw,1.25rem)] font-bold leading-tight tracking-tight text-ui-text [overflow-wrap:anywhere] sm:text-2xl lg:text-3xl">{selectedStore.name}</h1>
+                            <h1 className="text-[clamp(1rem,4.6vw,1.25rem)] font-bold leading-tight tracking-tight text-ui-text [overflow-wrap:anywhere] sm:text-2xl lg:text-3xl"><StoreName business={selectedStore.is_business}>{selectedStore.name}</StoreName></h1>
                             {selectedStore.owner_username && <p className="truncate text-sm">@{selectedStore.owner_username}</p>}
                             <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-4">
                                 <span className={`inline-flex items-center gap-1 font-semibold ${selectedStore.is_open ? 'text-ui-success-text' : 'text-ui-muted'}`}>
@@ -368,9 +369,9 @@ export default function CustomerDashboard() {
                                 }
                                 toggleSaveStore(selectedStore.id);
                                 if (isSaved) {
-                                    toast.success(`Removed ${selectedStore.name} from favorites`);
+                                    toast.success(<span>Removed <StoreName business={selectedStore.is_business}>{selectedStore.name}</StoreName> from favorites</span>);
                                 } else {
-                                    toast.success(`Saved ${selectedStore.name} to favorites`);
+                                    toast.success(<span>Saved <StoreName business={selectedStore.is_business}>{selectedStore.name}</StoreName> to favorites</span>);
                                 }
                             }}
                             className="grid size-11 place-items-center rounded-full text-ui-text hover:bg-ui-inset"

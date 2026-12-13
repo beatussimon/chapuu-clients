@@ -1,3 +1,4 @@
+import { StoreName } from '../components/SellerBadge';
 import { SendingOrder } from '../components/OrderMotion';
 import { ReceiptField, useReceipt } from '../components/ReceiptField';
 import { useAvailability } from '../hooks/useBillingLive';
@@ -232,7 +233,7 @@ export default function Checkout() {
         return (
             <div className="w-full max-w-4xl mx-auto py-2 text-ui-text min-h-[60vh] flex flex-col items-center justify-center">
                 <ShoppingCart size={64} className="text-ui-muted mb-6" />
-                <h2 className="text-2xl font-bold mb-2">Your Cart for {selectedStore.name} is Empty</h2>
+                <h2 className="text-2xl font-bold mb-2">Your Cart for <StoreName business={selectedStore.is_business}>{selectedStore.name}</StoreName> is Empty</h2>
                 <p className="text-ui-muted mb-6">Looks like you haven't added anything from this store yet.</p>
                 {cart.length > 0 ? (
                     <button onClick={() => navigate('/cart')} className="bg-ui-primary text-ui-on-primary font-bold px-6 py-3 rounded-full transition-transform hover:-translate-y-1">

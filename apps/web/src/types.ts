@@ -69,6 +69,7 @@ export interface TrendingItem {
     name: string;
     store_id: number;
     store_name?: string;
+    store_is_business?: boolean;
     price: string | number;
     times_ordered: number;
     distance_km?: number | null;
@@ -82,6 +83,7 @@ export interface FoodItemStat {
     name: string;
     store_id: number;
     store_name?: string;
+    store_is_business?: boolean;
     price: string | number;
     times_ordered?: number;
     estimated_prep_time_minutes?: number;
@@ -183,6 +185,7 @@ export interface Product {
     computed_is_available?: boolean;
     store?: number;
     store_name?: string;
+    store_is_business?: boolean;
     prep_time_minutes?: number;
     estimated_prep_time_minutes?: number;
     options?: ProductOptionGroup[];
@@ -223,6 +226,7 @@ export interface Order {
     id: number;
     store_id?: number;
     store_name?: string;
+    store_is_business?: boolean;
     store_image?: string | null;
     order_type?: string;
     status?: string;
@@ -239,6 +243,7 @@ export interface Reservation {
     id: number;
     store_id?: number;
     store_name?: string;
+    store_is_business?: boolean;
     status: string;
     reservation_time: string;
     guest_count: number;

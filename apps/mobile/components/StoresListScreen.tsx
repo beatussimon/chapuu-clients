@@ -1,3 +1,4 @@
+import StoreName from './StoreName';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, FlatList, TextInput, RefreshControl, ScrollView } from 'react-native';
 import Animated, { FadeInDown, useAnimatedStyle, withSpring } from 'react-native-reanimated';
@@ -17,6 +18,7 @@ import { triggerLightHaptic, triggerSelectionHaptic } from '../hooks/useHaptics'
 import { CustomAlert } from './CustomAlert';
 
 interface Store {
+  is_business?: boolean;
   id: number;
   name: string;
   store_type: 'RESTAURANT' | 'SHOP';
@@ -189,7 +191,7 @@ export default function StoresListScreen() {
         )}
       </View>
       <View style={styles.storeCardContent}>
-        <Text style={styles.storeTitle} numberOfLines={1}>{store.name}</Text>
+        <StoreName business={store.is_business} style={styles.storeTitle}>{store.name}</StoreName>
         <View style={styles.storeSubtitleContainer}>
           <MapPin size={12} color={colors.text.tertiary} />
           <Text style={styles.storeSubtitle} numberOfLines={1}>{store.location || 'Online'}</Text>

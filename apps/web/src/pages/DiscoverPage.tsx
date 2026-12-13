@@ -1,3 +1,4 @@
+import { StoreName } from '../components/SellerBadge';
 import { SeasonalAccent } from '../components/SeasonalMark';
 import { useAvailability } from '../hooks/useBillingLive';
 import { useOpenProduct } from '../hooks/useOpenProduct';
@@ -246,7 +247,7 @@ export default function DiscoverPage() {
         if (!isAuthenticated) { navigate('/login', { state: { from: route } }); return; }
         triggerHaptic(hapticPatterns.light);
         toggleSaveStore(store.id);
-        toast.success(current ? 'Removed ' + store.name : 'Saved ' + store.name);
+        toast.success(<span>{current ? 'Removed ' : 'Saved '}<StoreName business={store.is_business}>{store.name}</StoreName></span>);
     };
 
     const handleSelectStore = (store: Store) => {

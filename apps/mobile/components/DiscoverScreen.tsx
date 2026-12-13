@@ -1,3 +1,4 @@
+import StoreName from './StoreName';
 import { useProductFavorites } from '../components/ProductFavorites';
 import SeasonalAccent from './SeasonalAccent';
 import React, { useState, useEffect } from 'react';
@@ -26,6 +27,7 @@ interface StatMetrics {
 }
 
 interface Store {
+  is_business?: boolean;
   id: number;
   name: string;
   store_type: 'RESTAURANT' | 'SHOP';
@@ -44,6 +46,7 @@ interface TrendingItem {
   image_url: string | null;
   store_id: number;
   store_name: string;
+  store_is_business?: boolean;
   times_ordered: number;
   distance_km?: number;
 }
@@ -392,7 +395,7 @@ export default function DiscoverScreen() {
                     <Text style={styles.cardTitle} numberOfLines={1}>{item.name}</Text>
                     <View style={styles.cardSubtitleContainer}>
                       <StoreIcon size={11} color={colors.primary[500]} />
-                      <Text style={styles.cardSubtitle} numberOfLines={1}>{item.store_name}</Text>
+                      <StoreName business={item.store_is_business} style={styles.cardSubtitle}>{item.store_name}</StoreName>
                     </View>
                     <View style={styles.cardFooter}>
                       <PriceDisplay amount={item.price} style={styles.price} />
@@ -451,7 +454,7 @@ export default function DiscoverScreen() {
                   )}
                 </View>
                 <View style={styles.cardContent}>
-                  <Text style={styles.cardTitle} numberOfLines={1}>{store.name}</Text>
+                  <StoreName business={store.is_business} style={styles.cardTitle}>{store.name}</StoreName>
                   <View style={styles.cardSubtitleContainer}>
                     <MapPin size={11} color={colors.text.tertiary} />
                     <Text style={styles.cardSubtitle} numberOfLines={1}>{store.location || 'Online'}</Text>

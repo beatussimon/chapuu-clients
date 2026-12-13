@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowUpRight, MapPin, Plus, RefreshCw, Users } from 'lucide-react';
 import toast from 'react-hot-toast';
 import apiClient from '../api/client';
-import SellerBadge from '../components/SellerBadge';
+import SellerBadge, { StoreName } from '../components/SellerBadge';
 import { useAppStore } from '../store/useStore';
 import { locationKey } from '../utils/branchSelection';
 import { useCurrency } from '../utils/useCurrency';
@@ -45,7 +45,7 @@ function Team({ location, owner, version, busy, save }) {
     if (error) return <p role="alert" className="text-ui-error-text">{error}</p>;
     if (!data) return <p role="status">Loading team…</p>;
     return <section className="mt-5 border-t border-ui-border pt-5">
-        <h3 className="font-bold">Team at {location.name}</h3>
+        <h3 className="font-bold">Team at <StoreName business={location.is_business}>{location.name}</StoreName></h3>
         <p className="my-2 text-sm text-ui-muted">
             Branch admins can see sales for this location, change opening status, hire staff and suspend regular team members.
             Only the owner can appoint admins or restore access.
@@ -175,7 +175,7 @@ export default function BusinessDashboard() {
                 return <article key={store.id} className={panel}>
                     <div className="mb-5 flex items-start justify-between gap-4">
                         <div className="min-w-0">
-                            <h2 className="break-words text-xl font-bold">{store.name}</h2>
+                            <h2 className="break-words text-xl font-bold"><StoreName business={store.is_business}>{store.name}</StoreName></h2>
                             <p className="mt-1 flex gap-1 text-sm text-ui-muted"><MapPin size={16} className="shrink-0" />{store.location}</p>
                         </div>
                         <span className={status === 'Open' ? 'text-ui-success-text' : 'text-ui-muted'}>{status}</span>

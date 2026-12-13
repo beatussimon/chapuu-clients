@@ -1,4 +1,4 @@
-import SellerBadge from './SellerBadge';
+import { StoreName } from './SellerBadge';
 import { ProductFavorite, QuickAdd } from './ProductActions';
 import { Clock, Heart, TrendingUp } from 'lucide-react';
 import { ReviewStar } from './ReviewStars';
@@ -62,7 +62,7 @@ export function DiscoveryProducts({ items, onSelect, shelf, preview = false, two
                         </button>
                     </h3>
                     <p className="flex items-center gap-1 text-xs text-ui-muted">
-                        <span className="truncate">{item.store_name}</span>
+                        <StoreName truncate business={item.store_is_business}>{item.store_name}</StoreName>
                         {distance && <span className="shrink-0" title="Approximate straight-line distance">· {distance}</span>}
                     </p>
                     <div className="flex flex-wrap items-center justify-between gap-1 pt-1">
@@ -100,7 +100,7 @@ export function DiscoveryPlaces({ stores, saved, onSelect, onFavorite }: {
                     <div className="min-w-0">
                         <h3 className="text-base font-bold text-ui-text">
                             <button type="button" className="cursor-pointer text-left [overflow-wrap:anywhere] after:absolute after:inset-0"
-                                onClick={() => onSelect(store)}>{store.name} {store.is_business != null && <SellerBadge compact business={store.is_business} />}</button>
+                                onClick={() => onSelect(store)}><StoreName business={store.is_business}>{store.name}</StoreName></button>
                         </h3>
                         <p className="line-clamp-2 text-sm text-ui-muted [overflow-wrap:anywhere]">
                             {store.store_type === 'SHOP' ? 'Shop' : 'Restaurant'}{store.location && ' · ' + store.location}

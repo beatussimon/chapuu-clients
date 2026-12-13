@@ -1,4 +1,4 @@
-import SellerBadge from '../components/SellerBadge';
+import SellerBadge, { StoreName, storeOption } from '../components/SellerBadge';
 import Appearance from './admin/Appearance';
 import PrivateReceipt from '../components/PrivateReceipt';
 import ProviderMark from '../components/ProviderMark';
@@ -727,6 +727,7 @@ export default function AdminDashboard() {
         }
         return platformAnalytics.store_leaderboard.map(s => ({
             name: s.store_name,
+            business: s.store_is_business,
             Sales: s.total_sales
         }));
     };
@@ -794,7 +795,7 @@ export default function AdminDashboard() {
         apiClient.post('/stores/', formData, {
             headers: { 'Content-Type': 'multipart/form-data' }
         }).then(() => {
-            toast.success(`Store ${newStoreName} created!`, { id: toastId });
+            toast.success(<span>Store <StoreName business={selectedOwner.is_business}>{newStoreName}</StoreName> created!</span>, { id: toastId });
             setNewStoreName(''); setNewStoreAddress(''); setNewContactPhone(''); setNewContactEmail(''); setNewStoreImage(null); setSelectedOwner(null);
             setNewLatitude(''); setNewLongitude('');
             fetchData();
@@ -1109,9 +1110,20 @@ export default function AdminDashboard() {
                                 <ResponsiveContainer width="99%" height={300} initialDimension={{ width: 300, height: 300 }}>
                                     <BarChart accessibilityLayer data={getStorePerformanceData()} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                                         <CartesianGrid strokeDasharray="3 3" stroke="var(--ui-border)" />
-                                        <XAxis dataKey="name" tickFormatter={name => name?.length > 12 ? `${name.slice(0, 11)}…` : name} stroke="var(--ui-muted)" fontSize=".8125rem" tickLine={false} minTickGap={20} />
+                                        <XAxis dataKey="name" stroke="var(--ui-muted)" tickLine={false} interval={0}
+                                            tick={({ x, y, index, width }) => {
+                                                const rows = getStorePerformanceData();
+                                                const cell = width / rows.length;
+                                                const row = rows[index];
+                                                return <foreignObject x={x - cell / 2} y={y} width={cell} height={24}>
+                                                    <div className="px-1 text-center text-xs text-ui-muted">
+                                                        <StoreName truncate business={row?.business}>{row?.name}</StoreName>
+                                                    </div>
+                                                </foreignObject>;
+                                            }} />
                                         <YAxis width="auto" tickFormatter={v => compactAxis(v, defaultCurrency)} stroke="var(--ui-muted)" fontSize=".8125rem" tickLine={false} tickCount={4} minTickGap={18} />
-                                        <Tooltip trigger={chartTrigger} formatter={v => formatPrice(v)} contentStyle={chartTooltipStyle} />
+                                        <Tooltip trigger={chartTrigger} formatter={v => formatPrice(v)} contentStyle={chartTooltipStyle}
+                                            labelFormatter={(name, rows) => <StoreName business={rows[0]?.payload?.business}>{name}</StoreName>} />
                                         <Bar isAnimationActive={false} dataKey="Sales" fill="var(--admin-chart-teal)" radius={[8, 8, 0, 0]} name="Completed Sales">
                                             {getStorePerformanceData().map((entry, index) => (
                                                 <Cell key={`cell-${index}`} fill={index === 0 ? 'var(--admin-chart-gold)' : 'var(--admin-chart-teal)'} />
@@ -1436,7 +1448,7 @@ export default function AdminDashboard() {
                                 return (
                                     <div key={s.id} className={`p-3 sm:p-4 rounded-xl transition-colors flex flex-col group ${s.is_active ? 'bg-ui-inset' : 'admin-error-bg'}`}>
                                         <div className="flex flex-wrap justify-between items-start gap-2 mb-2">
-                                            <h3 className="font-bold text-base text-ui-text group-hover:text-[var(--admin-accent-text)] transition-colors leading-snug break-words">{s.name}</h3>
+                                            <h3 className="font-bold text-base text-ui-text group-hover:text-[var(--admin-accent-text)] transition-colors leading-snug break-words"><StoreName business={s.is_business}>{s.name}</StoreName></h3>
                                             <span className={`text-xs font-semibold px-2 py-0.5 rounded max-w-full ${s.store_type === 'SHOP' ? 'admin-accent-bg admin-accent-text' : 'admin-warning-bg admin-warning-text'}`}>
                                                 {s.store_type}
                                             </span>
@@ -1731,7 +1743,7 @@ export default function AdminDashboard() {
                                                     <option value="">Unassigned</option>
                                                     {u.employed_store && !stores.some(s => s.id === u.employed_store) &&
                                                         <option value={u.employed_store}>Store #{u.employed_store}</option>}
-                                                    {stores.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                                                    {stores.map(s => <option key={s.id} value={s.id}>{storeOption(s)}</option>)}
                                                 </select> : <span className="text-ui-muted">—</span>}
                                         </RecordCell>
                                         <RecordCell label="Status" className="p-4">
@@ -1921,7 +1933,7 @@ export default function AdminDashboard() {
                                                     {o.is_locked ? 'Locked' : 'Review'} · {o.delivery_code_attempts || 0}/5 attempts
                                                 </span>
                                             </h3>
-                                            <p>{o.store_name || 'Store #' + o.store} · {getStoreOwnerName(o.store)}</p>
+                                            <p><StoreName business={o.store_is_business}>{o.store_name || 'Store #' + o.store}</StoreName> · {getStoreOwnerName(o.store)}</p>
                                             <p>{o.customer_name || 'Walk-in'} · {o.fulfillment_mode?.replaceAll('_', ' ').toLowerCase()}</p>
                                         </div>
                                         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
@@ -2111,7 +2123,7 @@ export default function AdminDashboard() {
                                     <div key={p.id} className="min-w-0 p-4 bg-ui-panel rounded-2xl flex flex-col justify-between gap-4">
                                         <div className="space-y-2">
                                             <div className="flex justify-between items-start">
-                                                <h4 className="font-bold text-sm text-ui-text line-clamp-1">{p.store_name}</h4>
+                                                <h4 className="font-bold text-sm text-ui-text line-clamp-1"><StoreName truncate business={p.store_is_business}>{p.store_name}</StoreName></h4>
                                                 <span className="text-xs font-mono font-semibold text-ui-muted bg-ui-inset px-2 py-0.5 rounded">
                                                     Due {p.due_date}
                                                 </span>
@@ -2192,7 +2204,7 @@ export default function AdminDashboard() {
                                             <Motion.div key={item.store_id} hover={{ y: -2, scale: 1.01 }} className="flex items-center justify-between p-2 bg-ui-inset rounded-xl">
                                                 <div className="flex items-center gap-2 min-w-0">
                                                     <span className="text-xs font-semibold w-4 admin-warning-text">#{idx+1}</span>
-                                                    <span className="text-xs font-bold text-ui-muted truncate">{item.store_name}</span>
+                                                    <span className="text-xs font-bold text-ui-muted truncate"><StoreName truncate business={item.store_is_business}>{item.store_name}</StoreName></span>
                                                 </div>
                                                 <span className="text-xs font-bold font-mono text-ui-text shrink-0">{formatPrice(item.value)}</span>
                                             </Motion.div>
@@ -2214,7 +2226,7 @@ export default function AdminDashboard() {
                                             <Motion.div key={item.store_id} hover={{ y: -2, scale: 1.01 }} className="flex items-center justify-between p-2 bg-ui-inset rounded-xl">
                                                 <div className="flex items-center gap-2 min-w-0">
                                                     <span className="text-xs font-semibold w-4 admin-warning-text">#{idx+1}</span>
-                                                    <span className="text-xs font-bold text-ui-muted truncate">{item.store_name}</span>
+                                                    <span className="text-xs font-bold text-ui-muted truncate"><StoreName truncate business={item.store_is_business}>{item.store_name}</StoreName></span>
                                                 </div>
                                                 <span className="text-xs font-bold admin-warning-text shrink-0 font-mono flex items-center gap-0.5">
                                                     {item.rating.toFixed(1)} <ReviewStar size={12} />
@@ -2240,7 +2252,7 @@ export default function AdminDashboard() {
                                                 <div className="flex items-center gap-2 min-w-0">
                                                     <span className="text-xs font-semibold w-4 admin-error-text">#{idx+1}</span>
                                                     <div className="truncate">
-                                                        <p className="text-xs font-bold text-ui-muted truncate">{item.store_name}</p>
+                                                        <p className="text-xs font-bold text-ui-muted truncate"><StoreName truncate business={item.store_is_business}>{item.store_name}</StoreName></p>
                                                         <p className="text-xs text-ui-muted">Since {item.created_at}</p>
                                                     </div>
                                                 </div>
@@ -2266,7 +2278,7 @@ export default function AdminDashboard() {
                                             <Motion.div key={item.store_id} hover={{ y: -2, scale: 1.01 }} className="flex items-center justify-between p-2 bg-ui-inset rounded-xl">
                                                 <div className="flex items-center gap-2 min-w-0">
                                                     <span className="text-xs font-semibold w-4 admin-info-text">#{idx+1}</span>
-                                                    <span className="text-xs font-bold text-ui-muted truncate">{item.store_name}</span>
+                                                    <span className="text-xs font-bold text-ui-muted truncate"><StoreName truncate business={item.store_is_business}>{item.store_name}</StoreName></span>
                                                 </div>
                                                 <span className="text-xs font-bold font-mono text-ui-text shrink-0 admin-info-bg admin-info-text px-2 py-0.5 rounded border admin-info-border">
                                                     {item.value} orders
@@ -2344,7 +2356,7 @@ export default function AdminDashboard() {
                                                         <RecordCell label="Store" className="p-4 font-semibold text-ui-text">
                                                             <div className="flex flex-wrap items-center gap-2">
                                                                 <Store size={14} className="text-ui-muted shrink-0" aria-hidden="true" />
-                                                                <span>{s.store_name}</span>
+                                                                <span><StoreName business={s.store_is_business}>{s.store_name}</StoreName></span>
                                                                 <span className="text-xs font-semibold bg-ui-inset px-1.5 py-0.5 rounded text-ui-muted">
                                                                     {s.store_type}
                                                                 </span>
@@ -2445,7 +2457,7 @@ export default function AdminDashboard() {
                             </button>
                             <h3 className="text-lg font-bold mb-2 flex items-center gap-2 admin-error-text"><AlertTriangle size={18} /> Reject Payout Verification</h3>
                             <p className="text-xs text-ui-muted mb-4 leading-relaxed">
-                                Why are you rejecting the payment from <span className="font-bold text-ui-text">{reviewingPayment.store_name}</span>? This message will be displayed directly to the store operator.
+                                Why are you rejecting the payment from <span className="font-bold text-ui-text"><StoreName business={reviewingPayment.store_is_business}>{reviewingPayment.store_name}</StoreName></span>? This message will be displayed directly to the store operator.
                             </p>
 
                             <div className="space-y-4">

@@ -4,7 +4,7 @@ import apiClient from '../api/client';
 import type { Category, Product, Store } from '../types';
 
 export type SearchProduct = Product & { store_id: number; store_is_open?: boolean };
-export type SearchChoice = { id: number | string; name: string; kind: 'store' | 'product' | 'category' };
+export type SearchChoice = { is_business?: boolean; store_name?: string; store_is_business?: boolean; id: number | string; name: string; kind: 'store' | 'product' | 'category' };
 export type Matches = { products: SearchProduct[]; stores: Store[]; categories: Category[] };
 
 const empty: Matches = { products: [], stores: [], categories: [] };

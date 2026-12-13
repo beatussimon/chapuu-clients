@@ -1,3 +1,4 @@
+import { StoreName } from './SellerBadge';
 import { useEffect, useRef, useState } from 'react';
 import { LayoutDashboard, ListOrdered, Menu, PanelLeftClose, PanelLeftOpen, RefreshCw, Store, X } from 'lucide-react';
 import './SellerNavigation.css';
@@ -113,7 +114,7 @@ export default function SellerNavigation({
                             {storeDetails?.name && (
                                 <p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-[var(--ui-muted)]">
                                     <Store size={14} aria-hidden="true" className="shrink-0" />
-                                    <span className="truncate">{storeDetails.name}</span>
+                                    <StoreName truncate business={storeDetails.is_business}>{storeDetails.name}</StoreName>
                                     {storeDetails.store_type && <span className="hidden shrink-0 sm:inline">· {storeType}</span>}
                                 </p>
                             )}
@@ -174,7 +175,7 @@ export default function SellerNavigation({
                     {(storeDetails?.name || userProfile?.username) && (
                         <div className="mt-auto pt-4">
                             <div className="break-words border-t border-[var(--ui-border)] p-3 text-sm text-[var(--ui-muted)]">
-                                {storeDetails?.name && <p className="mb-1 font-semibold text-[var(--ui-text)]">{storeDetails.name}</p>}
+                                {storeDetails?.name && <p className="mb-1 font-semibold text-[var(--ui-text)]"><StoreName business={storeDetails.is_business}>{storeDetails.name}</StoreName></p>}
                                 {userProfile?.username && <p>{userProfile.role} · @{userProfile.username}</p>}
                             </div>
                         </div>

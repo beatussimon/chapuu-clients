@@ -1,3 +1,4 @@
+import { StoreName } from '../components/SellerBadge';
 import { useOpenProduct } from '../hooks/useOpenProduct';
 import { createPortal } from 'react-dom';
 import { useRef, useState } from 'react';
@@ -235,7 +236,7 @@ export default function SearchPage({ onChooseLocation, searchHost }: { onChooseL
             {popular.length > 0 && <section>
                 <h2 className="flex items-center gap-2 mb-3"><TrendingUp size={20} />{suggestions?.trends.length ? 'Trending searches' : 'Popular dishes'}</h2>
                 <div className="search-chips">{popular.map(choice => <button key={choice.kind + choice.id} className="search-chip"
-                    onClick={() => search(choice.name)}>{choice.name}</button>)}</div>
+                    onClick={() => search(choice.name)}>{choice.kind === 'store' ? <StoreName business={choice.is_business}>{choice.name}</StoreName> : choice.name}</button>)}</div>
             </section>}
             {Boolean(suggestions?.categories.length) && <section>
                 <h2 className="mb-3">Browse categories</h2>
@@ -248,8 +249,8 @@ export default function SearchPage({ onChooseLocation, searchHost }: { onChooseL
                 {choices.map((choice, index) => <button role="option" aria-selected={active === index}
                     key={choice.kind + choice.id} id={'suggestion-' + index} className="search-row"
                     onClick={() => complete(choice)}>
-                    <Search size={16} /><span className="flex-1 font-medium">{choice.name}</span>
-                    <span className="text-sm text-ui-muted">{choice.kind === 'product' ? products.find(p => p.id === choice.id)?.store_name : kinds[choice.kind]}</span>
+                    <Search size={16} /><span className="flex-1 font-medium">{choice.kind === 'store' ? <StoreName business={choice.is_business}>{choice.name}</StoreName> : choice.name}</span>
+                    <span className="text-sm text-ui-muted">{choice.kind === 'product' ? <StoreName truncate business={choice.store_is_business}>{choice.store_name}</StoreName> : kinds[choice.kind]}</span>
                     <ArrowUpLeft size={17} />
                 </button>)}
             </div>}

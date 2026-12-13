@@ -1,3 +1,4 @@
+import { StoreName } from './SellerBadge';
 import { createPortal } from 'react-dom';
 import { useEffect, useRef } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -34,7 +35,7 @@ export function ThermalReceipt({ order, receipt = false }) {
     return (
         <article className="thermal-receipt">
             <header className="thermal-header">
-                <h1>{order.store_name || `Store #${order.store}`}</h1>
+                <h1><StoreName business={order.store_is_business}>{order.store_name || `Store #${order.store}`}</StoreName></h1>
                 {order.store_location && <p>{order.store_location}</p>}
                 {order.store_phone && <p>{order.store_phone}</p>}
             </header>

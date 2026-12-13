@@ -1,3 +1,4 @@
+import StoreName from '../../components/StoreName';
 import { OrderStageArt } from '../../components/orders/OrderMotion';
 import React, { useEffect, useState, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, Linking, Platform, Share, Animated as RNAnimated } from 'react-native';
@@ -363,7 +364,7 @@ export default function OrderTrackerScreen() {
         </ScalePressable>
         <View style={styles.headerTitles}>
           <Text style={styles.headerTitle}>Order #{order.id}</Text>
-          <Text style={styles.headerSubtitle}>{order.store_name || `Store #${order.store}`}</Text>
+          <StoreName business={order.store_is_business} style={styles.headerSubtitle}>{order.store_name || `Store #${order.store}`}</StoreName>
         </View>
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
           <ScalePressable style={[styles.headerIconBtn, { backgroundColor: activeColors.border }]} onPress={handleShareOrder}>
@@ -432,7 +433,7 @@ export default function OrderTrackerScreen() {
         <View style={[styles.storeMiniCard, { borderColor: activeColors.border }]}>
           <OptimizedImage src={order.store_image || ''} wrapperStyle={styles.storeMiniLogo} placeholderType="store" />
           <View style={styles.storeMiniInfo}>
-            <Text style={styles.storeMiniName}>{order.store_name}</Text>
+            <StoreName business={order.store_is_business} style={styles.storeMiniName}>{order.store_name}</StoreName>
             <View style={styles.storeMiniLocation}>
               <MapPin size={10} color={colors.text.tertiary} />
               <Text style={styles.storeMiniLocText} numberOfLines={1}>{order.store_location}</Text>
@@ -666,7 +667,7 @@ const styles = StyleSheet.create({
   centerBox: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.sm },
   headerIconBtn: { padding: spacing.sm, backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: borderRadius.xl },
-  headerTitles: { alignItems: 'center' },
+  headerTitles: { alignItems: 'center', flexShrink: 1 },
   headerTitle: { fontSize: 16, fontWeight: '900', color: colors.text.primary, textTransform: 'uppercase', letterSpacing: 1 },
   headerSubtitle: { fontSize: 12, color: colors.text.secondary, marginTop: 2 },
   scrollArea: { flex: 1 },

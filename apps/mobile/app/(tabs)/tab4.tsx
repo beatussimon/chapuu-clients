@@ -1,3 +1,4 @@
+import StoreName from '../../components/StoreName';
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, FlatList, RefreshControl } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring, FadeInDown } from 'react-native-reanimated';
@@ -130,7 +131,7 @@ export default function Tab4Screen() {
           </View>
         </View>
         
-        <Text style={styles.storeName}>{item.store_name || `Store #${item.store}`}</Text>
+        <StoreName business={item.store_is_business} style={styles.storeName}>{item.store_name || `Store #${item.store}`}</StoreName>
         <Text style={styles.dateText}>
           {new Date(item.created_at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
         </Text>
@@ -186,7 +187,7 @@ export default function Tab4Screen() {
           </View>
         </View>
 
-        <Text style={styles.storeName}>{item.store_name || `Store #${item.store || 'Unknown'}`}</Text>
+        <StoreName business={item.store_is_business} style={styles.storeName}>{item.store_name || `Store #${item.store || 'Unknown'}`}</StoreName>
         <Text style={styles.dateText}>
           {new Date(item.reservation_time).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
         </Text>

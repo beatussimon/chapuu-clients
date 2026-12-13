@@ -94,6 +94,7 @@ export interface Order {
   store: string | number;
   store_id?: string | number;
   store_name?: string;
+  store_is_business?: boolean;
   store_image?: string;
   store_phone?: string;
   store_location?: string;
@@ -132,6 +133,7 @@ export interface Reservation {
   store?: string | number;
   store_id?: string | number;
   store_name?: string;
+  store_is_business?: boolean;
   status: string;
   reservation_time: string;
   guest_count: number;

@@ -1,3 +1,4 @@
+import { StoreName } from './SellerBadge';
 import { FloatingOrder } from './OrderMotion';
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
@@ -194,7 +195,7 @@ export default function NotificationCenter({ accountId, bellHost, workspace, mer
                             onClick={() => dialog.current.close()} className="block py-2.5 text-sm hover:underline">
                             <div className="flex flex-wrap items-center justify-between gap-1"><strong>Order #{row.order_id}</strong>
                                 <span className={'text-xs font-semibold ' + (['READY','COMPLETED','PAID'].includes(row.new_state) ? 'text-ui-success-text' : ['CANCELLED','EXPIRED'].includes(row.new_state) ? 'text-ui-error-text' : 'text-ui-muted')}>{labels[row.new_state] || row.new_state}</span></div>
-                            <p className="text-ui-muted">{row.order__store__name}</p>{date}
+                            <p className="text-ui-muted"><StoreName business={row.store_is_business}>{row.order__store__name}</StoreName></p>{date}
                         </Link> :
                         <article key={row.id} className="py-3 text-sm">
                             <strong>{row.title}</strong>

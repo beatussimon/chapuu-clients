@@ -1,3 +1,4 @@
+import StoreName from '../components/StoreName';
 import React, { useState, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, FlatList, RefreshControl } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -16,6 +17,7 @@ import { CustomAlert } from '../components/CustomAlert';
 import { SkeletonFavoriteList } from '../components/SkeletonCards';
 
 interface Store {
+  is_business?: boolean;
   id: number;
   name: string;
   store_type: 'RESTAURANT' | 'SHOP';
@@ -35,7 +37,7 @@ export default function FavoritesScreen() {
     card: theme === 'legacy' ? colors.surfaceHighlight : '#121212',
     border: theme === 'legacy' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.16)',
   };
-  const [products, setProducts] = useState<{ id: number; name: string; store_id: number; store_name: string; image_url: string }[]>([]);
+  const [products, setProducts] = useState<{ id: number; name: string; store_id: number; store_name: string; store_is_business?: boolean; image_url: string }[]>([]);
   const [stores, setStores] = useState<Store[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -146,7 +148,7 @@ export default function FavoritesScreen() {
         )}
       </View>
       <View style={styles.storeCardContent}>
-        <Text style={styles.storeTitle} numberOfLines={1}>{store.name}</Text>
+        <StoreName business={store.is_business} style={styles.storeTitle}>{store.name}</StoreName>
         <View style={styles.storeSubtitleContainer}>
           <MapPin size={12} color={colors.text.tertiary} />
           <Text style={styles.storeSubtitle} numberOfLines={1}>{store.location || 'Online'}</Text>
@@ -227,7 +229,7 @@ export default function FavoritesScreen() {
                 </View>
                 <View style={styles.storeCardContent}>
                   <Text style={styles.storeTitle}>{product.name}</Text>
-                  <Text style={styles.storeSubtitle}>{product.store_name}</Text>
+                  <StoreName business={product.store_is_business} style={styles.storeSubtitle}>{product.store_name}</StoreName>
                 </View>
               </ScalePressable>
             ))}

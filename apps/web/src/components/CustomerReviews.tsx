@@ -1,3 +1,4 @@
+import { StoreName } from './SellerBadge';
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Star, X } from 'lucide-react';
@@ -95,7 +96,7 @@ export function StoreReviewDialog({ store, close }: { store: Store; close: () =>
         className="m-auto max-h-[88dvh] w-[min(94vw,34rem)] overflow-y-auto rounded-2xl bg-ui-panel p-0 text-ui-text backdrop:bg-black/55">
         <div className="px-5 pb-5 sm:px-7">
             <div className="sticky top-0 flex items-center justify-between gap-3 bg-ui-panel py-3">
-                <h2 id="store-review-heading" className="break-words text-xl font-semibold">{store.name}</h2>
+                <h2 id="store-review-heading" className="break-words text-xl font-semibold"><StoreName business={store.is_business}>{store.name}</StoreName></h2>
                 <button type="button" className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-ui-inset"
                     onClick={close} aria-label="Close store reviews"><X size={20} /></button>
             </div>

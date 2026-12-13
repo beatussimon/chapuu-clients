@@ -1,3 +1,4 @@
+import { StoreName } from '../../components/SellerBadge';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import apiClient from '../../api/client';
@@ -15,7 +16,7 @@ const phases = [
 export default function DeliveryDashboard() {
     const { userRole, currentUser } = useAppStore();
     const missingBranch = userRole === 'DELIVERY' && currentUser?.employed_store === null;
-    const [storeName, setStoreName] = useState('');
+    const [assigned, setAssigned] = useState(null);
     const navigate = useNavigate();
     const [stage, setStage] = useState('');
     const [failed, setFailed] = useState(false);
@@ -44,7 +45,7 @@ export default function DeliveryDashboard() {
             if (checkingStore) {
                 const { data: store } = await apiClient.get('/stores/my_store/', { signal });
                 if (!store?.id) throw new Error('Missing store');
-                if (!signal.aborted) setStoreName(store.name);
+                if (!signal.aborted) setAssigned(store);
                 params.store = store.id;
                 checkingStore = false;
             }
@@ -157,7 +158,7 @@ export default function DeliveryDashboard() {
                     <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">
                         Delivery queue
                     </h1>
-                    <p className="text-ui-muted mt-1">{storeName && <span>{storeName} · </span>}{orders.length} active {orders.length === 1 ? 'delivery' : 'deliveries'}</p>
+                    <p className="text-ui-muted mt-1">{assigned?.name && <span><StoreName business={assigned.is_business}>{assigned.name}</StoreName> · </span>}{orders.length} active {orders.length === 1 ? 'delivery' : 'deliveries'}</p>
                 </div>
             </div>
 
@@ -190,7 +191,7 @@ export default function DeliveryDashboard() {
                             <div className="flex flex-wrap gap-2 justify-between items-start mb-4">
                                 <div>
                                     <h3 className="text-lg font-semibold">Order #{order.id}</h3>
-                                    {!storeName && <p className="text-sm text-ui-muted">{order.store_name}</p>}
+                                    {!assigned?.name && <p className="text-sm text-ui-muted"><StoreName business={order.store_is_business}>{order.store_name}</StoreName></p>}
                                 </div>
                                 <span role="status" className={`shrink-0 px-2 py-1 rounded-full text-sm font-semibold ${phases.find(phase => phase.state === order.state)?.color}`}>
                                     {phases.find(phase => phase.state === order.state)?.label}

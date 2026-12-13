@@ -1,3 +1,4 @@
+import StoreName from '../components/StoreName';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, Alert } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
@@ -159,7 +160,7 @@ export default function ReservationScreen() {
                       onPress={() => { triggerLightHaptic(); setSelectedStore(store.id); }}
                     >
                       <MapPin size={14} color={selectedStore === store.id ? colors.dark[950] : colors.text.secondary} />
-                      <Text style={[styles.storeChipText, selectedStore === store.id && styles.storeChipTextActive]}>{store.name}</Text>
+                      <StoreName business={store.is_business} style={[styles.storeChipText, selectedStore === store.id && styles.storeChipTextActive]}>{store.name}</StoreName>
                     </ScalePressable>
                   ))}
                 </ScrollView>

@@ -1,3 +1,4 @@
+import { StoreName } from '../components/SellerBadge';
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Shield, CheckCircle2, Clock, XCircle, AlertTriangle, ShieldCheck, User, ArrowLeft, Loader2, Key } from 'lucide-react';
@@ -134,7 +135,7 @@ export default function OrderVerification() {
                     {/* Store Title */}
                     <div className="text-center pb-4 border-b border-ui-border">
                         <span className="text-sm font-semibold text-ui-muted">Order Verification</span>
-                        <h1 className="text-2xl font-bold text-ui-text mt-1">{order.store_name || `Store #${order.store}`}</h1>
+                        <h1 className="text-2xl font-bold text-ui-text mt-1"><StoreName business={order.store_is_business}>{order.store_name || `Store #${order.store}`}</StoreName></h1>
                         <p className="text-sm text-ui-muted mt-1">Order Ref: <span className="text-ui-text font-bold tabular-nums">#{order.id}</span></p>
                     </div>
 

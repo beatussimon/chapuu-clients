@@ -1,3 +1,4 @@
+import { StoreName } from '../components/SellerBadge';
 import './SellerTools.css';
 import { useState, useEffect } from 'react';
 import apiClient from '../api/client';
@@ -11,7 +12,8 @@ export default function TableQRCodes() {
     const storeAppUrl = window.location.origin;
 
     const [storeId, setStoreId] = useState(null);
-    const [storeName, setStoreName] = useState('');
+    const [storeInfo, setStoreInfo] = useState(null);
+    const storeName = storeInfo?.name || '';
 
     const [newTableNum, setNewTableNum] = useState('');
     const [newTableCap, setNewTableCap] = useState(2);
@@ -24,7 +26,7 @@ export default function TableQRCodes() {
                 if (store && store.id) {
                     const sid = store.id;
                     setStoreId(sid);
-                    setStoreName(store.name);
+                    setStoreInfo(store);
                     return apiClient.get(`/stores/${sid}/tables/`);
                 } else {
                     setLoading(false);
@@ -144,7 +146,7 @@ export default function TableQRCodes() {
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6 print:gap-12 print:grid-cols-3">
                         {storeQRTypes.map(qr => (
                             <div key={qr.key} className="rounded-2xl p-4 md:p-6 flex flex-col items-center text-center seller-tool-panel print:border-slate-300 print:text-black seller-tool-qr-ticket break-inside-avoid">
-                                <h3 className="text-xl font-black text-ui-text print:text-black mb-1">{storeName.toUpperCase()}</h3>
+                                <h3 className="text-xl font-black text-ui-text print:text-black mb-1"><StoreName business={storeInfo?.is_business}>{storeName.toUpperCase()}</StoreName></h3>
                                 <div className="bg-ui-inset text-ui-text px-3 py-1 rounded-lg text-xs font-bold mb-4 flex items-center gap-1 print:bg-slate-100 print:text-black">
                                     {qr.icon} {qr.label}
                                 </div>
@@ -215,7 +217,7 @@ export default function TableQRCodes() {
                     const scanUrl = `${storeAppUrl}/scan?store=${storeId}&table=${t.id}`;
                     return (
                         <div key={t.id} className="seller-tool-panel rounded-2xl p-4 md:p-6 flex flex-col items-center text-center print:border-slate-300 print:shadow-none seller-tool-qr-ticket break-inside-avoid">
-                            <span className="text-xs font-black uppercase text-ui-muted print:text-slate-600 tracking-wider mb-1">{storeName}</span>
+                            <span className="text-xs font-black uppercase text-ui-muted print:text-slate-600 tracking-wider mb-1"><StoreName business={storeInfo?.is_business}>{storeName}</StoreName></span>
                             <h3 className="text-2xl font-black text-ui-text print:text-black mb-1">TABLE {t.number}</h3>
                             <p className="text-xs text-ui-muted print:text-slate-600 mb-4">{t.capacity} Seats</p>
 

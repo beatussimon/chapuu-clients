@@ -1,3 +1,4 @@
+import { StoreName } from '../components/SellerBadge';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AlertTriangle, Calendar, Check, CheckCircle2, ChefHat, Clock, ListOrdered, MapPin, Power, Printer, X } from 'lucide-react';
 import { formatPriceStatic } from '../utils/useCurrency';
@@ -145,7 +146,7 @@ export function KitchenOrderCard({ order, action, now, isSelected, onSelect, onI
             <div className="kitchen-ticket-summary">
                 {order.fulfillment_mode && <span>{fulfillmentLabels[order.fulfillment_mode] ?? order.fulfillment_mode}</span>}
                 <strong>{formatPriceStatic(order.total_amount)}</strong>
-                {order.store_name && <span className="kitchen-store-name">{order.store_name}</span>}
+                {order.store_name && <span className="kitchen-store-name"><StoreName business={order.store_is_business}>{order.store_name}</StoreName></span>}
                 {order.delivery_fee > 0 && <span className="kitchen-fee">Delivery fee {formatPriceStatic(order.delivery_fee)}</span>}
             </div>
             {order.reservation_time && (

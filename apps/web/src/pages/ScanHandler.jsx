@@ -1,3 +1,4 @@
+import { StoreName } from '../components/SellerBadge';
 import { useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import apiClient from '../api/client';
@@ -42,15 +43,15 @@ export default function ScanHandler() {
                 // Route based on action
                 switch (action) {
                     case 'review':
-                        toast.success(`Leave a review for ${res.data.name}!`);
+                        toast.success(<span>Leave a review for <StoreName business={res.data.is_business}>{res.data.name}</StoreName>!</span>);
                         navigate('/menu?tab=reviews');
                         break;
                     case 'reserve':
-                        toast.success(`Make a reservation at ${res.data.name}!`);
+                        toast.success(<span>Make a reservation at <StoreName business={res.data.is_business}>{res.data.name}</StoreName>!</span>);
                         navigate('/menu?store=' + res.data.id);
                         break;
                     default:
-                        toast.success(`Welcome to ${res.data.name}!`);
+                        toast.success(<span>Welcome to <StoreName business={res.data.is_business}>{res.data.name}</StoreName>!</span>);
                         navigate('/menu');
                         break;
                 }

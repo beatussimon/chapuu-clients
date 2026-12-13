@@ -1,3 +1,4 @@
+import { StoreName } from '../components/SellerBadge';
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import apiClient from '../api/client';
@@ -310,7 +311,7 @@ export default function CustomerOrders() {
                                         <div className="flex min-w-0 gap-3">
                                             <span className="customer-order-icon size-11" aria-hidden="true"><Calendar size={19} /></span>
                                             <div className="min-w-0">
-                                                <h2 className="customer-order-heading">{res.store_name || res.store?.name || 'Restaurant table'}</h2>
+                                                <h2 className="customer-order-heading"><StoreName business={res.store_is_business ?? res.store?.is_business}>{res.store_name || res.store?.name || 'Restaurant table'}</StoreName></h2>
                                                 <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-ui-muted">
                                                     <span>{res.reservation_date || new Date(res.reservation_time).toLocaleDateString()}</span>
                                                     <span>{res.reservation_date ? res.reservation_time : new Date(res.reservation_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
@@ -372,7 +373,7 @@ export default function CustomerOrders() {
                                         <div className="flex min-w-0 gap-3">
                                             <StoreAvatar order={order} />
                                             <div className="min-w-0">
-                                                <h2 className="customer-order-heading">{order.store_name || order.store?.name || 'Restaurant'}</h2>
+                                                <h2 className="customer-order-heading"><StoreName business={order.store_is_business ?? order.store?.is_business}>{order.store_name || order.store?.name || 'Restaurant'}</StoreName></h2>
                                                 <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-ui-muted">
                                                     <span>Order #{order.id}</span>
                                                     {date && <span>{date}</span>}

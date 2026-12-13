@@ -1,3 +1,4 @@
+import { StoreName } from '../../components/SellerBadge';
 import BrandMark from '../../components/BrandMark';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -184,7 +185,7 @@ export default function StoreBrandingPrint() {
                     {/* Store Title Badge */}
                     <div className="bg-white/5 rounded-2xl p-4 border border-white/5">
                         <span className="text-[9px] font-black uppercase text-slate-500 tracking-wider">Target Store</span>
-                        <h3 className="font-black text-white mt-1 line-clamp-1">{store.name}</h3>
+                        <h3 className="font-black text-white mt-1 line-clamp-1"><StoreName truncate business={store.is_business}>{store.name}</StoreName></h3>
                         <p className="text-[10px] text-slate-400 truncate mt-0.5">{store.location}</p>
                     </div>
 
@@ -443,7 +444,7 @@ export default function StoreBrandingPrint() {
                                         {/* Store Name */}
                                         {showStoreName && (
                                             <h4 className="font-black text-center text-slate-900 tracking-tight line-clamp-1 max-w-[95%] mb-0.5" style={{ fontSize: storeNameFontSize }}>
-                                                {store.name}
+                                                <StoreName truncate business={store.is_business}>{store.name}</StoreName>
                                             </h4>
                                         )}
 
@@ -542,7 +543,7 @@ export default function StoreBrandingPrint() {
                                 ))}
 
                                 {showStoreName && (
-                                    <h2 className="text-4xl font-black tracking-tight text-slate-900 mb-2">{store.name}</h2>
+                                    <h2 className="text-4xl font-black tracking-tight text-slate-900 mb-2"><StoreName business={store.is_business}>{store.name}</StoreName></h2>
                                 )}
 
                                 {showTagline && customTagline && (
@@ -586,7 +587,7 @@ export default function StoreBrandingPrint() {
                                 
                                 {showBranding && (
                                     <div className="pt-4 flex justify-between items-center text-[8.5px] font-bold text-slate-300 uppercase tracking-widest w-full border-t border-dashed border-slate-100">
-                                        <span>CHAPUU | {store.name}</span>
+                                        <span>CHAPUU | <StoreName business={store.is_business}>{store.name}</StoreName></span>
                                         <span>Branded & Powered by Chapuu</span>
                                     </div>
                                 )}
@@ -630,13 +631,13 @@ export default function StoreBrandingPrint() {
                                         {/* Center: Store Details */}
                                         <div className="text-center flex flex-col items-center flex-1 px-4">
                                             {showStoreName && (
-                                                <h3 className="font-black text-xs tracking-tight text-slate-900">{store.name}</h3>
+                                                <h3 className="font-black text-xs tracking-tight text-slate-900"><StoreName truncate business={store.is_business}>{store.name}</StoreName></h3>
                                             )}
                                             {showTagline && customTagline && (
                                                 <span className="text-[8px] font-bold text-slate-400 mt-0.5 italic line-clamp-1">"{customTagline}"</span>
                                             )}
                                             {showBranding && (
-                                                <span className="text-[6.5px] font-black tracking-widest text-slate-300 uppercase mt-1">CHAPUU | {store.name}</span>
+                                                <span className="text-[6.5px] font-black tracking-widest text-slate-300 uppercase mt-1">CHAPUU | <StoreName business={store.is_business}>{store.name}</StoreName></span>
                                             )}
                                         </div>
 

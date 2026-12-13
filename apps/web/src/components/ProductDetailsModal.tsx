@@ -1,3 +1,4 @@
+import { StoreName } from './SellerBadge';
 import { useAvailability } from '../hooks/useBillingLive';
 import { ProductFavorite } from './ProductActions';
 import BrandMark from './BrandMark';
@@ -169,7 +170,7 @@ function ProductForm({ product, store, onRelated, onClose, initialItem, onConfir
                 </div>}
                 <div ref={content} className="product-sheet-content">
                     <header className="product-sheet-intro">
-                        {sellerName && <p className="product-sheet-seller">{sellerName}</p>}
+                        {sellerName && <p className="product-sheet-seller"><StoreName business={store?.is_business ?? product.store_is_business}>{sellerName}</StoreName></p>}
                         <h2 id={headingId} className="product-sheet-title">{product.name}</h2>
                         <div className="product-sheet-meta">
                             <strong>{formatPrice(price)} each</strong>

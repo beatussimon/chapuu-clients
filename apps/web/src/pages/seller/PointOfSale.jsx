@@ -1,3 +1,4 @@
+import { StoreName } from '../../components/SellerBadge';
 import loadDashboardList from '../../api/loadDashboardList';
 import { CategoryScroller } from '../../components/CategoryScroller';
 import BrandMark from '../../components/BrandMark';
@@ -329,7 +330,7 @@ export default function PointOfSale() {
                     <BrandMark className="hidden size-7 sm:block" />
                     <h1 className="text-ui-text">Point of sale</h1>
                 </div>
-                <p className="pos-store-name truncate" title={storeDetails?.name}>{storeDetails?.name}</p>
+                <p className="pos-store-name truncate" title={storeDetails?.name}><StoreName truncate business={storeDetails?.is_business}>{storeDetails?.name}</StoreName></p>
                 <div className="flex items-center justify-self-end gap-2 sm:gap-4">
                     <div className="hidden md:flex items-center gap-1.5 text-ui-muted text-sm tabular-nums">
                         <Clock size={16} aria-hidden="true" />

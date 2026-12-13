@@ -1,3 +1,4 @@
+import { StoreName } from './components/SellerBadge';
 import { workspaceLinks } from './components/workspaceLinks';
 import { useBillingLive } from './hooks/useBillingLive';
 import SellerBilling from './components/SellerBilling';
@@ -156,7 +157,7 @@ function StoreBack() {
   </button>;
 }
 
-function TopNavigation({ storeId, storeName, setBellHost, themeSettings, onChooseLocation, setSearchHost }) {
+function TopNavigation({ storeId, storeName, storeBusiness, setBellHost, themeSettings, onChooseLocation, setSearchHost }) {
   const { location: geoLoc, radius: geoRadius, hasLocation } = useGeoLocation();
   const { cart = [], token, userRole } = useAppStore();
   const location = useLocation();
@@ -197,8 +198,8 @@ function TopNavigation({ storeId, storeName, setBellHost, themeSettings, onChoos
       <Link to="/seller" className="inline-flex min-h-11 items-center gap-2 font-black tracking-wider"><SeasonalMark alt="" /><SeasonalWordmark /></Link>
       <div className="flex items-center gap-4">
         <div ref={setBellHost} className="hidden lg:flex" />
-        <div className="hidden lg:block"><ProfileDropdown storeId={storeId} storeName={storeName} themeControl={<ThemeToggle {...themeSettings} />} /></div>
-        <span className="max-w-[42vw] truncate text-sm font-semibold lg:hidden">{storeName}</span>
+        <div className="hidden lg:block"><ProfileDropdown storeId={storeId} storeName={storeName} storeBusiness={storeBusiness} themeControl={<ThemeToggle {...themeSettings} />} /></div>
+        <span className="max-w-[42vw] truncate text-sm font-semibold lg:hidden"><StoreName truncate business={storeBusiness}>{storeName}</StoreName></span>
       </div>
     </nav>
   );
@@ -284,7 +285,7 @@ function TopNavigation({ storeId, storeName, setBellHost, themeSettings, onChoos
           {token && <div ref={setBellHost} className="flex items-center" />}
           {token ? (
             <div className={userRole === 'CUSTOMER' ? 'hidden lg:block' : undefined}>
-              <ProfileDropdown storeId={storeId} storeName={storeName} themeControl={<ThemeToggle {...themeSettings} />} />
+              <ProfileDropdown storeId={storeId} storeName={storeName} storeBusiness={storeBusiness} themeControl={<ThemeToggle {...themeSettings} />} />
             </div>
           ) : (
             <div className="hidden sm:flex items-center gap-2">
@@ -649,7 +650,7 @@ function AppLayout() {
     if (!token || userRole !== 'SELLER') return;
     const controller = new AbortController();
     apiClient.get('/stores/my_store/', { signal: controller.signal }).then(({ data }) => {
-      if (!controller.signal.aborted) setOwnedStore({ id: data?.id, name: data?.name, accountId, role: userRole });
+      if (!controller.signal.aborted) setOwnedStore({ id: data?.id, name: data?.name, is_business: data?.is_business, accountId, role: userRole });
     }).catch(error => {
       if (!controller.signal.aborted) console.error('Failed to fetch my store', error);
     });
@@ -824,7 +825,7 @@ function AppLayout() {
           <ThemeToggle {...themeSettings} />
         </div>}
       </header>}
-      {!hideNavigation && <TopNavigation storeId={storeId} storeName={userRole === 'SELLER' && storeId ? ownedStore.name : undefined} setBellHost={setBellHost} setSearchHost={setSearchHost} themeSettings={themeSettings} onChooseLocation={() => setIsLocationModalOpen(true)} />}
+      {!hideNavigation && <TopNavigation storeId={storeId} storeBusiness={ownedStore?.is_business} storeName={userRole === 'SELLER' && storeId ? ownedStore.name : undefined} setBellHost={setBellHost} setSearchHost={setSearchHost} themeSettings={themeSettings} onChooseLocation={() => setIsLocationModalOpen(true)} />}
       <Toaster
         position="bottom-right"
         containerStyle={{ bottom: 'calc(16px + var(--app-bottom-nav-height, 0px) + max(var(--mobile-cart-space, 0px), var(--inbox-space, 0px)))' }}

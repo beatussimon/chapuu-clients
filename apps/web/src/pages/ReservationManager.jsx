@@ -1,3 +1,4 @@
+import { StoreName } from '../components/SellerBadge';
 import PaymentNumbers from './PaymentNumbers';
 import {useState,useEffect,useCallback,useRef} from 'react';
 import api from '../api/client';
@@ -112,7 +113,7 @@ function Seating({id}){
         <div className="seat-settings">
         {cfg && <details open={!cfg.tables || !cfg.policy}>
             <summary>Booking settings<small>{cfg.tables} {cfg.tables===1?'table':'tables'} · {cfg.policy?.enabled && cfg.payment_numbers?.length?amount(cfg.policy.deposit):'Online booking off'}</small></summary>
-            <strong>{cfg.name}</strong>
+            <strong><StoreName business={cfg.is_business}>{cfg.name}</StoreName></strong>
             <div className="columns">
                 <form onSubmit={e=>submit(e,'policy')}>
                     <label>Deposit per table (TSh)<input required type="number" min="0.01" step="0.01" name="deposit" defaultValue={cfg.policy?.deposit}/></label>

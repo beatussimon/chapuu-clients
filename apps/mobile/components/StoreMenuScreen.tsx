@@ -1,3 +1,4 @@
+import StoreName from './StoreName';
 import { useProductFavorites } from '../components/ProductFavorites';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, RefreshControl, Modal, Pressable, Dimensions, Linking, Share, LayoutAnimation, UIManager, Platform } from 'react-native';
@@ -40,6 +41,7 @@ interface Product {
 }
 
 interface Store {
+  is_business?: boolean;
   id: number;
   name: string;
   store_type: 'RESTAURANT' | 'SHOP';
@@ -304,7 +306,7 @@ export default function StoreMenuScreen({ storeId }: StoreMenuScreenProps) {
             <View style={styles.storeDetails}>
               <View style={styles.storeTitleRow}>
                 {isShop ? <StoreIcon size={20} color="#a855f7" /> : <ChefHat size={20} color={colors.primary[500]} />}
-                <Text style={styles.storeTitle} numberOfLines={1}>{store.name}</Text>
+                <StoreName business={store.is_business} style={styles.storeTitle}>{store.name}</StoreName>
               </View>
 
               <View style={styles.badgesRow}>

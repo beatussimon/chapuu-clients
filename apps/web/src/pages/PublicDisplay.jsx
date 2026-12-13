@@ -1,3 +1,4 @@
+import { StoreName } from '../components/SellerBadge';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
@@ -191,7 +192,7 @@ function Board({ id, override }) {
     const menu = useMemo(() => menuItems(catalog?.menu || [],id),[catalog,id]);
     const slides = useMemo(() => slidesFor(settings.featured.length ? menu.filter(p => settings.featured.includes(p.id)) : menu,
         settings.show_ads ? catalog?.ads || [] : []),[menu,settings,catalog]);
-    const name = catalog?.name || (id ? 'Order display' : 'All stores');
+    const name = catalog?.name ? <StoreName business={catalog.is_business}>{catalog.name}</StoreName> : (id ? 'Order display' : 'All stores');
     const busy = mode === 'hybrid' && (orders.length > 0 || status === 'Reconnecting');
     const tick = Math.floor(seconds/settings.seconds);
     const rotation = busy ? Math.floor(tick/2) : tick;

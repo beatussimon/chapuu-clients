@@ -1,5 +1,7 @@
 import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { X, Navigation, Store, MapPin } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { StoreName } from './SellerBadge';
 import loadLeaflet from '../utils/loadLeaflet';
 
 export default function MapModal({
@@ -11,6 +13,7 @@ export default function MapModal({
 }) {
     const mapContainerRef = useRef(null);
     const mapRef = useRef(null);
+    const [popup, setPopup] = useState(null);
     const [leafletLoaded, setLeafletLoaded] = useState(() => Boolean(window.L));
     const selectStore = useEffectEvent(store => {
         onSelectStore(store);
@@ -96,7 +99,7 @@ export default function MapModal({
                 const popupContent = document.createElement('div');
                 popupContent.className = 'text-xs p-1.5 space-y-2 text-dark-950';
                 popupContent.innerHTML = `
-                    <div class="font-bold text-sm">${store.name}</div>
+                    <div class="font-bold text-sm"></div>
                     <div class="text-slate-500 font-medium">${distStr}</div>
                     <div class="flex items-center justify-between gap-4 pt-1">
                         <span class="px-1.5 py-0.5 rounded font-black text-[9px] uppercase ${store.is_open ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">
@@ -115,7 +118,9 @@ export default function MapModal({
 
                 L.marker([parseFloat(store.latitude), parseFloat(store.longitude)], { icon: storeIcon })
                     .addTo(map)
-                    .bindPopup(popupContent);
+                    .bindPopup(popupContent)
+                    .on('popupopen', () => setPopup({ store, target: popupContent.firstElementChild }))
+                    .on('popupclose', () => setPopup(null));
             }
         });
 
@@ -135,6 +140,10 @@ export default function MapModal({
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 md:p-6 bg-dark-950/80 backdrop-blur-md">
             
+            {popup && createPortal(
+                <StoreName business={popup.store.is_business}>{popup.store.name}</StoreName>,
+                popup.target
+            )}
             {/* Modal Box */}
             <div className="relative w-full max-w-4xl h-[80vh] md:h-[70vh] bg-dark-900 border border-white/10 rounded-3xl overflow-hidden flex flex-col shadow-2xl">
                 

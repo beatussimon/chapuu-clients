@@ -1,3 +1,4 @@
+import { StoreName } from './SellerBadge';
 import { ReceiptField, useReceipt } from './ReceiptField';
 import ProviderMark from './ProviderMark';
 import { useEffect, useState } from 'react';
@@ -144,7 +145,7 @@ export default function SellerBilling({ renewal = false }) {
         </div>}
         {data?.results.map(row => <article key={row.id} className="mb-3 rounded-2xl bg-ui-panel p-4 text-sm sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <div><h3 className="font-bold">{row.store_name} · #{row.id}</h3>
+                <div><h3 className="font-bold"><StoreName business={row.store_is_business}>{row.store_name}</StoreName> · #{row.id}</h3>
                     <p className="text-ui-muted">Due {day(row.due_date)} {row.due_date.slice(0,4)} · {row.order_count} orders · {money(row.total_order_amount)} in sales</p>
                 </div>
                 <div className="flex items-center gap-3"><strong>{money(row.total_commission)}</strong>

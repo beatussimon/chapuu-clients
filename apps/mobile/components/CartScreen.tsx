@@ -1,3 +1,4 @@
+import StoreName from './StoreName';
 import React, { useMemo, useState } from 'react';
 import {
   View,
@@ -187,13 +188,15 @@ export default function CartScreen() {
         {groups.map(([storeId, items]) => {
           const store = items[0].store ?? items[0].product?.store;
           const storeName = normalizeStoreName(store);
+          const business = typeof store === 'object' && store && 'is_business' in store
+            ? store.is_business : undefined;
           const quote = quoteCart(items.filter(row => row.product), store);
           const canCheckout = /^[1-9][0-9]*$/.test(storeId) && items.every(row => row.product?.id && Number.isFinite(Number(row.product.price)));
           return (
           <View key={storeId} style={styles.cartItemsList}>
-            <Text style={[styles.toPayLabel, { color: themeColors.textPrimary }]}>
+            <StoreName business={typeof business === 'boolean' ? business : undefined} style={[styles.toPayLabel, { color: themeColors.textPrimary }]}>
               {storeName === 'Unknown Store' ? 'Store ' + storeId : storeName}
-            </Text>
+            </StoreName>
             {items.map((item, index) => (
               <View
                 key={String(item.id ?? index)}

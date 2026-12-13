@@ -1,3 +1,4 @@
+import StoreName from '../components/StoreName';
 import { SendOrderArt } from '../components/orders/OrderMotion';
 import { releaseReceipt } from '../utils/receipt';
 import React, { useState, useEffect } from 'react';
@@ -262,7 +263,7 @@ export default function CheckoutScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.orderSummary}>
-            <Text style={styles.storeName}>Ordering from {getStoreName()}</Text>
+            <StoreName business={fresh ? storeConfig?.is_business : undefined} style={styles.storeName}>Ordering from {getStoreName()}</StoreName>
             <Text style={styles.itemCount}>{storeCart.reduce((sum, line) => sum + line.quantity, 0)} items</Text>
             {storeCart.map((line, index) => line.product && <View key={line.id ?? index} style={{ marginTop: 10 }}>
               <Text style={styles.totalsLabel}>{line.quantity} × {line.product.name} · <PriceDisplay amount={unitPrice(line)} /> each</Text>

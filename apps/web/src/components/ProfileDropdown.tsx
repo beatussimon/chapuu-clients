@@ -1,3 +1,4 @@
+import { StoreName } from './SellerBadge';
 import { workspaceLinks } from './workspaceLinks';
 import { useLocation as useSignOutLocation } from 'react-router-dom';
 import React, { useState, useRef, useEffect, useId } from 'react';
@@ -12,10 +13,11 @@ import { resolveMediaUrl } from '../utils/imageUtils';
 interface ProfileDropdownProps {
   themeControl?: React.ReactNode;
   storeName?: string;
+  storeBusiness?: boolean;
   storeId?: number | null;
 }
 
-export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({ themeControl, storeName, storeId }) => {
+export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({ themeControl, storeName, storeBusiness, storeId }) => {
   const { userRole, currentUser, clearAuth } = useAppStore();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -101,7 +103,7 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({ themeControl, 
           {avatar}
         </span>
         <span className="max-w-[clamp(7rem,14vw,16rem)] truncate text-sm font-semibold" title={storeName || displayName}>
-          {storeName || displayName}
+          {storeName ? <StoreName truncate business={storeBusiness}>{storeName}</StoreName> : displayName}
         </span>
         <ChevronDown size={14} aria-hidden="true" className={isOpen ? 'rotate-180' : undefined} />
       </button>
