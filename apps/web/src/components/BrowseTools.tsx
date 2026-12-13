@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, MapPin, SlidersHorizontal, Shapes, Store as Shop, Utensils } from 'lucide-react';
+import { useState } from 'react';
+import { CategoryScroller } from './CategoryScroller';
+import { MapPin, SlidersHorizontal, Shapes, Store as Shop, Utensils } from 'lucide-react';
 import { useLocation as useRoute, useSearchParams } from 'react-router-dom';
 import { useCurrency } from '../utils/useCurrency';
 import { useLocation } from '../hooks/useLocation';
@@ -94,79 +95,35 @@ export function CategoryRail({ categories, view, selected, choose }: {
         { key: 'restaurants', name: 'Restaurants', Icon: Utensils },
         { key: 'shops', name: 'Stores', Icon: Shop },
     ];
-    const rail = useRef<HTMLDivElement>(null);
-    const railId = useId();
-    const [edges, setEdges] = useState({ previous: false, next: false });
     const parent = categories.find(category => category.name === selected || category.subcategories?.some(sub => sub.name === selected));
-    useEffect(() => {
-        const node = rail.current;
-        if (!node) return;
-        const measure = () => setEdges({
-            previous: node.scrollLeft > 2, next: node.scrollWidth - node.clientWidth - node.scrollLeft > 2,
-        });
-        const observer = new ResizeObserver(measure);
-        observer.observe(node);
-        node.addEventListener('scroll', measure, { passive: true });
-        measure();
-        return () => { observer.disconnect(); node.removeEventListener('scroll', measure); };
-    }, [categories]);
-    const scroll = (direction: number) => {
-        const node = rail.current;
-        if (node) node.scrollBy({ left: direction * node.clientWidth * .8,
-            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
-    };
-
     return <nav aria-label="Categories" className="min-w-0">
-        <div className="relative">
-            <div id={railId} ref={rail} data-previous={edges.previous} data-next={edges.next}
-                className="category-rail-scroll flex snap-x gap-2 overflow-x-auto py-1 sm:gap-4">
-                {places.map(({ key, name, Icon }) => {
-                    return <button key={key} type="button" aria-pressed={view === key}
-                        onClick={() => { setParams(view === key ? {} : { view: key }); window.scrollTo(0, 0); }}
-                        className="group flex w-[5.5rem] shrink-0 snap-start flex-col items-center gap-1.5 text-center text-xs font-medium text-ui-text sm:w-28 sm:text-sm">
-                        <span className="grid size-18 place-items-center overflow-hidden rounded-full bg-ui-inset transition-transform group-hover:scale-105 group-aria-pressed:ring-2 group-aria-pressed:ring-ui-primary sm:size-24">
-                            <Icon size={28} aria-hidden="true" />
-                        </span>
-                        <span className="leading-tight group-aria-pressed:font-bold">{name}</span>
-                    </button>;
-                })}
-                {categories.map(category => (
-                    <button key={category.id} type="button" aria-pressed={parent?.id === category.id}
-                        aria-label={category.name} onClick={() => choose(category.name)}
-                        className="group flex w-[5.5rem] shrink-0 snap-start flex-col items-center gap-1.5 text-center text-xs font-medium text-ui-text sm:w-28 sm:text-sm">
-                        <span className="grid size-18 place-items-center overflow-hidden rounded-full bg-ui-inset transition-transform group-hover:scale-105 group-aria-pressed:ring-2 group-aria-pressed:ring-ui-primary sm:size-24">
-                            <CatalogImage
-                                src={category.image_url}
-                                thumbnailUrl={null}
-                                alt=""
-                                fallback={<Shapes size={28} aria-hidden="true" />}
-                            />
-                        </span>
-                        <span className="line-clamp-2 leading-tight [overflow-wrap:anywhere] group-aria-pressed:font-bold">{category.name}</span>
-                    </button>
-                ))}
-            </div>
-            {([-1, 1] as const).map(direction => {
-                const previous = direction === -1;
-                if (previous ? !edges.previous : !edges.next) return null;
-                const Icon = previous ? ChevronLeft : ChevronRight;
-                return (
-                    <button
-                        key={direction}
-                        type="button"
-                        aria-label={previous ? 'Previous categories' : 'More categories'}
-                        aria-controls={railId}
-                        className={'absolute top-[1.125rem] grid size-11 cursor-pointer place-items-center rounded-full text-ui-text sm:top-[1.875rem] ' +
-                            (previous ? 'left-0' : 'right-0')}
-                        onClick={() => scroll(direction)}
-                    >
-                        <span className="grid size-9 place-items-center rounded-full bg-ui-panel shadow-md transition-colors hover:bg-ui-inset sm:size-10">
-                            <Icon size={20} aria-hidden="true" />
-                        </span>
-                    </button>
-                );
+        <CategoryScroller variant="circles">
+            {places.map(({ key, name, Icon }) => {
+                return <button key={key} type="button" aria-pressed={view === key}
+                    onClick={() => { setParams(view === key ? {} : { view: key }); window.scrollTo(0, 0); }}
+                    className="group flex w-[5.5rem] shrink-0 snap-start flex-col items-center gap-1.5 text-center text-xs font-medium text-ui-text sm:w-28 sm:text-sm">
+                    <span className="grid size-18 place-items-center overflow-hidden rounded-full bg-ui-inset transition-transform group-hover:scale-105 group-aria-pressed:ring-2 group-aria-pressed:ring-ui-primary sm:size-24">
+                        <Icon size={28} aria-hidden="true" />
+                    </span>
+                    <span className="leading-tight group-aria-pressed:font-bold">{name}</span>
+                </button>;
             })}
-        </div>
+            {categories.map(category => (
+                <button key={category.id} type="button" aria-pressed={parent?.id === category.id}
+                    aria-label={category.name} onClick={() => choose(category.name)}
+                    className="group flex w-[5.5rem] shrink-0 snap-start flex-col items-center gap-1.5 text-center text-xs font-medium text-ui-text sm:w-28 sm:text-sm">
+                    <span className="grid size-18 place-items-center overflow-hidden rounded-full bg-ui-inset transition-transform group-hover:scale-105 group-aria-pressed:ring-2 group-aria-pressed:ring-ui-primary sm:size-24">
+                        <CatalogImage
+                            src={category.image_url}
+                            thumbnailUrl={null}
+                            alt=""
+                            fallback={<Shapes size={28} aria-hidden="true" />}
+                        />
+                    </span>
+                    <span className="line-clamp-2 leading-tight [overflow-wrap:anywhere] group-aria-pressed:font-bold">{category.name}</span>
+                </button>
+            ))}
+        </CategoryScroller>
         {!!parent?.subcategories?.length && <div className="scrollbar-none flex gap-2 overflow-x-auto pt-2">
             {[parent, ...parent.subcategories].map(category => <button type="button" key={category.id}
                 className="min-h-10 shrink-0 rounded-full bg-ui-inset px-4 text-sm font-medium aria-pressed:bg-ui-primary aria-pressed:text-ui-on-primary"

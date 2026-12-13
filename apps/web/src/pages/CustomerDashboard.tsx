@@ -1,4 +1,5 @@
 import { useAvailability } from '../hooks/useBillingLive';
+import { CategoryScroller } from '../components/CategoryScroller';
 import BrandMark from '../components/BrandMark';
 import { useOpenProduct } from '../hooks/useOpenProduct';
 import { ProductRating, responsiveProductColumns } from '../components/DiscoveryCards';
@@ -463,75 +464,77 @@ export default function CustomerDashboard() {
 
             {/* Category Quick Navigation Bar with Inline Search before 'All' */}
             {categories.length > 1 && (
-                <div className="mb-3 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] sm:mb-4 sm:flex-wrap sm:overflow-visible">
-                    {/* Inline Expandable Search Button / Input (Placed BEFORE 'All') */}
-                    <div className="flex shrink-0 max-w-full items-center">
-                        {isCategorySearchOpen ? (
-                            <div className="flex items-center gap-1 min-w-0 bg-ui-panel rounded-full pl-3 pr-1 focus-within:ring-2 focus-within:ring-inset focus-within:ring-ui-focus">
-                                <Search size={13} className="text-neutral-400" />
-                                <input
-                                    type="text"
-                                    autoFocus
-                                    value={searchQuery}
-                                    onChange={(e) => setSearchQuery(e.target.value)}
-                                    placeholder="Search items" aria-label="Search store items"
-                                    className="min-w-0 bg-transparent text-base text-ui-text outline-none w-36 sm:w-44"
-                                />
+                <nav aria-label="Menu categories" className="mb-3 min-w-0 sm:mb-4">
+                    <CategoryScroller variant="pills">
+                        {/* Inline Expandable Search Button / Input (Placed BEFORE 'All') */}
+                        <div className="flex shrink-0 max-w-full items-center">
+                            {isCategorySearchOpen ? (
+                                <div className="flex items-center gap-1 min-w-0 bg-ui-panel rounded-full pl-3 pr-1 focus-within:ring-2 focus-within:ring-inset focus-within:ring-ui-focus">
+                                    <Search size={13} className="text-neutral-400" />
+                                    <input
+                                        type="text"
+                                        autoFocus
+                                        value={searchQuery}
+                                        onChange={(e) => setSearchQuery(e.target.value)}
+                                        placeholder="Search items" aria-label="Search store items"
+                                        className="min-w-0 bg-transparent text-base text-ui-text outline-none w-36 sm:w-44"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            if (searchQuery) setSearchQuery('');
+                                            else setIsCategorySearchOpen(false);
+                                        }}
+                                        className="grid size-11 shrink-0 place-items-center rounded-full text-ui-muted hover:text-ui-text"
+                                        aria-label={searchQuery ? 'Clear search' : 'Close search'}
+                                    >
+                                        <X size={16} />
+                                    </button>
+                                </div>
+                            ) : (
                                 <button
-                                    type="button"
-                                    onClick={() => {
-                                        if (searchQuery) setSearchQuery('');
-                                        else setIsCategorySearchOpen(false);
-                                    }}
-                                    className="grid size-11 shrink-0 place-items-center rounded-full text-ui-muted hover:text-ui-text"
-                                    aria-label={searchQuery ? 'Clear search' : 'Close search'}
+                                    onClick={() => setIsCategorySearchOpen(true)}
+                                    className="size-11 grid place-items-center rounded-full bg-ui-panel text-ui-text hover:bg-ui-inset"
+                                    title="Search store items"
                                 >
-                                    <X size={16} />
+                                    <Search size={14} />
                                 </button>
-                            </div>
-                        ) : (
-                            <button
-                                onClick={() => setIsCategorySearchOpen(true)}
-                                className="size-11 grid place-items-center rounded-full bg-ui-panel text-ui-text hover:bg-ui-inset"
-                                title="Search store items"
-                            >
-                                <Search size={14} />
-                            </button>
-                        )}
-                    </div>
+                            )}
+                        </div>
 
-                    {/* 'All' Category Pill */}
-                    <button
-                        aria-pressed={!activeCategory}
-                        onClick={() => setActiveCategory(null)}
-                        className={`shrink-0 px-2.5 min-h-11 rounded-full text-sm font-semibold transition-all cursor-pointer ${
-                            !activeCategory
-                                ? 'bg-ui-primary text-ui-on-primary'
-                                : 'bg-ui-panel text-ui-muted hover:text-ui-text'
-                        }`}
-                    >
-                        All ({productsArray.length})
-                    </button>
+                        {/* 'All' Category Pill */}
+                        <button
+                            aria-pressed={!activeCategory}
+                            onClick={() => setActiveCategory(null)}
+                            className={`shrink-0 px-2.5 min-h-11 rounded-full text-sm font-semibold transition-all cursor-pointer ${
+                                !activeCategory
+                                    ? 'bg-ui-primary text-ui-on-primary'
+                                    : 'bg-ui-panel text-ui-muted hover:text-ui-text'
+                            }`}
+                        >
+                            All ({productsArray.length})
+                        </button>
 
-                    {/* Category Pills */}
-                    {categories.map(cat => {
-                        const count = productsArray.filter(p => (p.category_name || 'Uncategorized') === cat).length;
-                        return (
-                            <button
-                                key={cat}
-                                aria-pressed={activeCategory === cat}
-                                onClick={() => setActiveCategory(active => active === cat ? null : cat)}
-                                className={`shrink-0 px-2.5 min-h-11 rounded-full text-sm font-semibold transition-all cursor-pointer ${
-                                    activeCategory === cat
-                                        ? 'bg-ui-primary text-ui-on-primary'
-                                        : 'bg-ui-panel text-ui-muted hover:text-ui-text'
-                                }`}
-                            >
-                                {cat} ({count})
-                            </button>
-                        );
-                    })}
-                </div>
+                        {/* Category Pills */}
+                        {categories.map(cat => {
+                            const count = productsArray.filter(p => (p.category_name || 'Uncategorized') === cat).length;
+                            return (
+                                <button
+                                    key={cat}
+                                    aria-pressed={activeCategory === cat}
+                                    onClick={() => setActiveCategory(active => active === cat ? null : cat)}
+                                    className={`shrink-0 px-2.5 min-h-11 rounded-full text-sm font-semibold transition-all cursor-pointer ${
+                                        activeCategory === cat
+                                            ? 'bg-ui-primary text-ui-on-primary'
+                                            : 'bg-ui-panel text-ui-muted hover:text-ui-text'
+                                    }`}
+                                >
+                                    {cat} ({count})
+                                </button>
+                            );
+                        })}
+                    </CategoryScroller>
+                </nav>
             )}
 
             {/* Product Grid */}
