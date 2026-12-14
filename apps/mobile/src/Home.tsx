@@ -18,6 +18,7 @@ import { Image } from 'expo-image';
 import {
   House,
   Heart,
+  Search,
   ShoppingBag,
   ShoppingCart,
   UserRound,
@@ -52,7 +53,7 @@ type Order = {
 };
 const icons = {
   home: House,
-  favorites: Heart,
+  search: Search,
   cart: ShoppingCart,
   orders: ShoppingBag,
   you: UserRound,
@@ -150,9 +151,9 @@ function CustomerHome({
   const mutedText = (text: string) => (
     <Text style={{ color: muted, fontSize: 15 }}>{text}</Text>
   );
-  const tabs: Exclude<Tab, 'search'>[] = user
-    ? ['home', 'favorites', 'cart', 'orders', 'you']
-    : ['home', 'favorites', 'you'];
+  const tabs: Exclude<Tab, 'favorites'>[] = user
+    ? ['home', 'search', 'cart', 'orders', 'you']
+    : ['home', 'search', 'you'];
   const current = shop ? menu : tab === 'orders' ? orders : menu;
   const grouped = useMemo(() => {
     const result = new Map<number, Line[]>();
@@ -224,26 +225,59 @@ function CustomerHome({
           }}
         >
           <Brand />
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => nav.push('/area')}
+          <View
             style={{
-              minHeight: 44,
-              flexShrink: 1,
+              flex: 1,
               flexDirection: 'row',
-              gap: 5,
               alignItems: 'center',
+              justifyContent: 'flex-end',
+              gap: 6,
             }}
           >
-            <MapPin size={16} color={accent} />
-            <Text
-              numberOfLines={1}
-              style={{ flexShrink: 1, color: ink, fontWeight: '600' }}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => nav.push('/area')}
+              style={{
+                minHeight: 44,
+                flexShrink: 1,
+                flexDirection: 'row',
+                gap: 5,
+                alignItems: 'center',
+              }}
             >
-              {area?.name || t('area')}
-            </Text>
-            <ChevronDown size={15} color={muted} />
-          </Pressable>
+              <MapPin size={16} color={accent} />
+              <Text
+                numberOfLines={1}
+                style={{ flexShrink: 1, color: ink, fontWeight: '600' }}
+              >
+                {area?.name || t('area')}
+              </Text>
+              <ChevronDown size={15} color={muted} />
+            </Pressable>
+            {user && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('favorites')}
+                accessibilityState={{ selected: tab === 'favorites' && !shop }}
+                onPress={() => {
+                  openShop(null);
+                  setTab('favorites');
+                }}
+                style={{
+                  width: 44,
+                  height: 44,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                }}
+              >
+                <Heart
+                  size={21}
+                  color={ink}
+                  fill={tab === 'favorites' && !shop ? ink : 'transparent'}
+                />
+              </Pressable>
+            )}
+          </View>
         </View>
         {active && (
           <Discovery
@@ -251,7 +285,6 @@ function CustomerHome({
             geo={geo}
             visible={!shop && (tab === 'home' || tab === 'search')}
             searching={tab === 'search'}
-            onSearch={() => setTab('search')}
             onHome={() => setTab('home')}
             onOpen={(p) => {
               remember(null);
@@ -325,6 +358,30 @@ function CustomerHome({
                       {mutedText(t('language'))}
                       <Language />
                     </View>
+                    {user && (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={t('favorites')}
+                        onPress={() => setTab('favorites')}
+                        style={{
+                          minHeight: 48,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 10,
+                        }}
+                      >
+                        <Heart color={ink} size={19} />
+                        <Text
+                          style={{
+                            fontSize: 16,
+                            fontWeight: '600',
+                            color: ink,
+                          }}
+                        >
+                          {t('favorites')}
+                        </Text>
+                      </Pressable>
+                    )}
                     <Button
                       label={t(user ? 'signOut' : 'signIn')}
                       onPress={() => {
@@ -530,24 +587,20 @@ function CustomerHome({
         >
           {tabs.map((id) => {
             const Icon = icons[id],
-              activeTab = id === (tab === 'search' ? 'home' : tab),
+              activeTab = id === (tab === 'favorites' ? 'you' : tab),
               color = activeTab ? accent : muted;
             return (
               <Pressable
                 key={id}
                 onPress={() => {
                   openShop(null);
-                  if (id === 'favorites' && !user) {
-                    nav.push('/sign-in');
-                    return;
-                  }
                   if (id === 'home' && tab === 'home' && !shop)
                     start((n) => n + 1);
                   setTab(id);
                   block(false);
                 }}
                 accessibilityRole="tab"
-                accessibilityState={{ selected: activeTab }}
+                aria-selected={activeTab}
                 style={{
                   flex: 1,
                   alignItems: 'center',

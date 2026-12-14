@@ -33,7 +33,7 @@ import {
 import { useResource } from './catalogResource';
 import { usePages } from './usePages';
 
-type Mode = 'nearby' | 'categories' | Kind | Collection;
+type Mode = 'nearby' | Kind | Collection;
 type Props = {
   geo: string;
   mode?: Mode;

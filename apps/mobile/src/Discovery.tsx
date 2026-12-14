@@ -9,12 +9,7 @@ import {
   Platform,
   useWindowDimensions,
 } from 'react-native';
-import {
-  Search,
-  SlidersHorizontal,
-  ArrowRight,
-  ShoppingBag,
-} from 'lucide-react-native';
+import { ArrowRight, ShoppingBag } from 'lucide-react-native';
 import { Button, useApp } from './AppState';
 import { Destinations } from './Destinations';
 import { DishGrid, Places } from './Rails';
@@ -26,28 +21,26 @@ type Props = {
   geo: string;
   visible: boolean;
   searching: boolean;
-  onSearch: () => void;
   onHome: () => void;
   onOpen: (d: Dish) => void;
   onShop: (s: Shop) => void;
   order?: string;
   onOrders: () => void;
 };
-type Mode = 'nearby' | 'categories' | Kind | Collection;
+type Mode = 'nearby' | Kind | Collection;
 
 export function Discovery({
   geo,
   visible,
   searching,
-  onSearch,
   onHome,
   onOpen,
   onShop,
   order,
   onOrders,
 }: Props) {
-  const { muted, card, t, ink, accent } = useApp();
-  const { width, height } = useWindowDimensions();
+  const { muted, t, ink, accent } = useApp();
+  const { height } = useWindowDimensions();
   const compact = height < 670;
   const [recent, saveRecent] = useState<string[]>([]);
   const [mode, go] = useState<Mode>();
@@ -97,53 +90,6 @@ export function Discovery({
           />
         }
       >
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 10,
-            paddingHorizontal: 18,
-          }}
-        >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('search')}
-            onPress={onSearch}
-            style={{
-              flex: 1,
-              flexDirection: 'row',
-              alignItems: 'center',
-              minHeight: compact ? 44 : 50,
-              gap: 10,
-              backgroundColor: card,
-              borderRadius: 26,
-              paddingHorizontal: 16,
-            }}
-          >
-            <Search size={20} color={muted} />
-            <Text
-              style={{ flex: 1, fontSize: 15, color: muted }}
-              numberOfLines={1}
-            >
-              {t(width < 350 ? 'shortHint' : 'searchHint')}
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('categories')}
-            onPress={() => go('categories')}
-            style={{
-              width: compact ? 44 : 49,
-              height: compact ? 44 : 49,
-              borderRadius: 25,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: card,
-            }}
-          >
-            <SlidersHorizontal color={ink} size={20} />
-          </Pressable>
-        </View>
         <Destinations go={go} />
         {!!order && (
           <Pressable

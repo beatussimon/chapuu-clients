@@ -132,6 +132,8 @@ function Skeleton({ size }: { size: number }) {
     </View>
   );
 }
+// Keep the native shelf and its loading state aligned with web DiscoveryProducts.
+const previewSize = (width: number) => (width >= 1024 ? 10 : 6);
 export const columnCount = (width: number) =>
   width >= 1024 ? 5 : width >= 600 ? 3 : 2;
 export const cardSize = (width: number) =>
@@ -416,7 +418,7 @@ export function CardGrid({
   const { width } = useWindowDimensions();
   const size = cardSize(width);
   const entries =
-    data || Array<Dish | undefined>(columnCount(width) * 3).fill(undefined);
+    data || Array<Dish | undefined>(previewSize(width)).fill(undefined);
   return (
     <View
       style={{
@@ -454,10 +456,10 @@ export function DishGrid({
   const { width } = useWindowDimensions();
   if (data && !data.length) return null;
   return (
-    <View>
+    <View testID={'shelf-' + label}>
       <Heading label={label} go={go} />
       <CardGrid
-        data={data?.slice(0, width >= 1024 ? 10 : 6)}
+        data={data?.slice(0, previewSize(width))}
         onOpen={onOpen}
         shelf={label}
       />

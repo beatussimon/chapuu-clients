@@ -61,6 +61,8 @@ module.exports = async function homePreview({ browser, bundle, out }) {
       ['Red apples', 'red_sweet_crisp_apples_pack_of_4', 6000, 4],
       ['Chicken salad', 'avocado_chicken_caesar_salad', 10500, 3],
       ['Iced macchiato', 'iced_vanilla_caramel_macchiato', 5500, 0],
+      ['Cold brew', 'cold_brew_tanzania_peaberry_coffee', 5000, 0],
+      ['Garlic bread', 'cheesy_garlic_bread_sticks', 6000, 1],
       ['Spicy ramen', 'spicy_tokyo_chicken_ramen', 14000, 2],
     ].map(([name, img, price, n], id) => ({
       ...item,
@@ -75,15 +77,16 @@ module.exports = async function homePreview({ browser, bundle, out }) {
       store_name: shops[n].name,
       price: String(price),
       image_url: '/media/products/' + img + '.jpg',
-      estimated_prep_time_minutes: 10 + id,
-      rating: 4.9 - id * 0.1,
+      estimated_prep_time_minutes: 10 + (id % 6),
+      rating: 4.9 - (id % 5) * 0.1,
+      times_ordered: 104 - id * 6,
       review_count: 12 + id,
       store_is_open: true,
     }));
     const feed = {
-      quick_bites: plates.slice(0, 4),
-      popular_dishes: [plates[2], plates[4], plates[3], plates[7]],
-      highly_rated: [plates[6], plates[1], plates[8]],
+      quick_bites: [0, 1, 2, 3, 4, 7, 8, 9, 10, 6, 5].map((i) => plates[i]),
+      popular_dishes: plates,
+      highly_rated: [...plates].sort((a, b) => b.rating - a.rating),
       top_stores: shops,
     };
 
@@ -160,7 +163,7 @@ module.exports = async function homePreview({ browser, bundle, out }) {
         return r.fulfill({ json: { results: { products, stores } } });
       }
       if (params.get('collection'))
-        return r.fulfill({ json: { results: plates.slice(0, 4) } });
+        return r.fulfill({ json: { results: feed.quick_bites } });
       if (path.includes('dish-2/')) return r.fulfill({ json: plates[1] });
       if (path.includes('/products/'))
         return r.fulfill({
@@ -212,6 +215,39 @@ module.exports = async function homePreview({ browser, bundle, out }) {
       )
       .first()
       .waitFor();
+    const checkNavigation = async () => {
+      const name =
+        locale === 'sw-TZ'
+          ? 'Tafuta'
+          : locale === 'zh-CN'
+            ? '\u641c\u7d22'
+            : 'Search';
+      const tabs = page.getByRole('tab');
+      assert.equal(await tabs.count(), signedIn ? 5 : 3);
+      assert.equal(await tabs.nth(1).innerText(), name);
+      assert.equal(
+        await page.getByRole('button', { name, exact: true }).count(),
+        0,
+      );
+      assert.equal(await page.getByRole('textbox').count(), 0);
+      const rect = await tabs.nth(1).boundingBox();
+      assert.ok(
+        rect && rect.y >= height - 90,
+        'Search belongs in the bottom navigation',
+      );
+    };
+    async function checkShelves(count, columns) {
+      for (const label of ['quick', 'popular', 'rated']) {
+        const covers = page
+          .getByTestId('shelf-' + label)
+          .getByTestId('product-cover');
+        const geometry = await covers.evaluateAll((nodes) =>
+          nodes.map((el) => el.getBoundingClientRect().x),
+        );
+        assert.equal(geometry.length, count, label + ' product count');
+        assert.equal(new Set(geometry).size, columns, label + ' column count');
+      }
+    }
     if (signedIn) {
       const button = (name) => page.getByRole('button', { name, exact: true });
       const tab = (name) => page.getByRole('tab', { name, exact: true });
@@ -226,10 +262,16 @@ module.exports = async function homePreview({ browser, bundle, out }) {
       await page.getByLabel('Password', { exact: true }).fill('testaccount');
       await button('Sign in').click();
       await see('Smash burger');
+      await checkNavigation();
       await capture('account');
-      await button('Save Smash burger').click();
-      await button('Unsave Smash burger').waitFor();
-      await button('Add to cart Smash burger').click();
+      await tab('Search').click();
+      await page.getByRole('textbox').waitFor();
+      assert.equal(await tab('Search').getAttribute('aria-selected'), 'true');
+      await tab('Home').click();
+      await checkNavigation();
+      await button('Save Smash burger').first().click();
+      await button('Unsave Smash burger').first().waitFor();
+      await button('Add to cart Smash burger').first().click();
       await see('1 in cart');
       await capture('added');
       await button('Choose Chicken pizza').first().click();
@@ -239,7 +281,7 @@ module.exports = async function homePreview({ browser, bundle, out }) {
       await button('Unsave Upanga Artisan Caf\u00e9').waitFor();
       await button('Save Pizza Palace').click();
       await button('Unsave Pizza Palace').waitFor();
-      await tab('Favorites').click();
+      await button('Favorites').click();
       await see('Smash burger');
       await see('Upanga Artisan Caf\u00e9');
       await button('Load more').click();
@@ -279,7 +321,41 @@ module.exports = async function homePreview({ browser, bundle, out }) {
       await capture('loading', 100);
     }
     await page.getByText('Smash burger', { exact: true }).first().waitFor();
+    await checkNavigation();
     await capture(locale);
+    await checkShelves(6, 2);
+    if (locale === 'en-US') {
+      // Extend only the height to record all three phone rows in a single screenshot.
+      await page.setViewportSize({ width, height: 1170 });
+      await capture('full-section');
+      for (const [w, count, columns] of [
+        [768, 6, 3],
+        [1024, 10, 5],
+        [width, 6, 2],
+      ]) {
+        await page.setViewportSize({ width: w, height });
+        await page.waitForFunction(
+          (expected) =>
+            document.querySelectorAll(
+              '[data-testid="shelf-quick"] [data-testid="product-cover"]',
+            ).length === expected,
+          count,
+        );
+        await page.waitForFunction(
+          (expected) =>
+            new Set(
+              Array.from(
+                document.querySelectorAll(
+                  '[data-testid="shelf-quick"] [data-testid="product-cover"]',
+                ),
+                (el) => el.getBoundingClientRect().x,
+              ),
+            ).size === expected,
+          columns,
+        );
+        await checkShelves(count, columns);
+      }
+    }
     const covers = await page
       .locator(
         '[data-testid="product-cover"]:visible,[data-testid="store-cover"]:visible',
@@ -292,7 +368,7 @@ module.exports = async function homePreview({ browser, bundle, out }) {
     assert.equal(covers[0][0], Math.floor((width - 48) / 2));
     if (locale === 'en-US') {
       const button = (name) => page.getByRole('button', { name, exact: true });
-      assert.equal(await page.getByRole('tab', { name: 'Search' }).count(), 0);
+      const searchTab = page.getByRole('tab', { name: 'Search', exact: true });
 
       const back = async () => button('Back').click();
       const see = async (name) =>
@@ -313,12 +389,15 @@ module.exports = async function homePreview({ browser, bundle, out }) {
       await see('Red apples');
       await capture('stores');
       await back();
-      await button('Categories').click();
+      await searchTab.click();
+      await page.getByRole('textbox').waitFor();
       await button('Drinks').click();
       await see('Iced macchiato');
       await capture('drinks');
       await back();
-      await button('Search').click();
+      await searchTab.click();
+      await page.getByRole('textbox').waitFor();
+      assert.equal(await searchTab.getAttribute('aria-selected'), 'true');
       const input = page.getByRole('textbox');
       await input.fill('burger');
       await see('Smash burger');
@@ -330,6 +409,7 @@ module.exports = async function homePreview({ browser, bundle, out }) {
       await see('Return to 5 km');
       await back();
       await see('Quick Bites');
+      await checkNavigation();
       await page.getByText('Smash burger', { exact: true }).first().click();
       await see('Sign in to continue with your cart.');
       await button('Close').click();
