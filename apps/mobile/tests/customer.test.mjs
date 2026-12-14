@@ -437,3 +437,36 @@ test('QR destinations accept Chapuu links and reject ambiguous tables, embedded 
   ])
     assert.equal(parse(value), null);
 });
+
+test('production uses only Chapuu HTTPS and a separate install identity', () => {
+  const buildConfig = require('../app.config.js');
+  const { expo } = require('../app.json');
+  const keys = ['EXPO_PUBLIC_CHAPUU_TARGET', 'EXPO_PUBLIC_LOCAL_BACKEND', 'EXPO_PUBLIC_LOCAL_WEB'];
+  const old = keys.map((k) => process.env[k]);
+  try {
+    for (const key of keys) delete process.env[key];
+    assert.equal(buildConfig({ config: expo }).android.package, 'com.chapuu.customer.local');
+    assert.equal(load('../src/config.ts').API_URL, 'http://127.0.0.1:8000/api/');
+    process.env.EXPO_PUBLIC_CHAPUU_TARGET = 'production';
+    const app = buildConfig({ config: expo });
+    assert.equal(app.android.package, 'com.chapuu.customer');
+    assert.equal(app.android.allowBackup, false);
+    assert.equal(app.name, 'Chapuu');
+    for (const permission of ['RECORD_AUDIO', 'ACCESS_BACKGROUND_LOCATION', 'SYSTEM_ALERT_WINDOW']) {
+      assert.ok(app.android.blockedPermissions.includes('android.permission.' + permission));
+    }
+    process.env.EXPO_PUBLIC_LOCAL_BACKEND = 'http://127.0.0.1:8000';
+    process.env.EXPO_PUBLIC_LOCAL_WEB = 'http://192.168.1.55';
+    assert.throws(() => buildConfig({ config: expo }), /local endpoint/);
+    const prod = load('../src/config.ts');
+    assert.equal(prod.WEB_URL, 'https://chapuu.com/');
+    assert.equal(prod.API_URL, 'https://chapuu.com/api/');
+    process.env.EXPO_PUBLIC_CHAPUU_TARGET = 'typo';
+    assert.throws(() => buildConfig({ config: expo }), /Invalid Chapuu/);
+  } finally {
+    keys.forEach((key, i) => {
+      if (old[i] === undefined) delete process.env[key];
+      else process.env[key] = old[i];
+    });
+  }
+});

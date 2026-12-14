@@ -14,8 +14,11 @@ export function localOrigin(value: string | undefined): string {
   }
   return url.origin + '/';
 }
-export const WEB_URL = localOrigin(
-  process.env.EXPO_PUBLIC_LOCAL_WEB || 'http://127.0.0.1:5173',
-);
-export const API_URL =
-  localOrigin(process.env.EXPO_PUBLIC_LOCAL_BACKEND) + 'api/';
+
+const production = process.env.EXPO_PUBLIC_CHAPUU_TARGET === 'production';
+export const WEB_URL = production
+  ? 'https://chapuu.com/'
+  : localOrigin(process.env.EXPO_PUBLIC_LOCAL_WEB || 'http://127.0.0.1:5173');
+export const API_URL = production
+  ? 'https://chapuu.com/api/'
+  : localOrigin(process.env.EXPO_PUBLIC_LOCAL_BACKEND) + 'api/';

@@ -32,3 +32,7 @@ Run `node tests/preview.cjs /absolute/output/directory --home --journey` from ap
 Compare with the web review picker in Orders → Past → Rate. From the store, tap the rating and check the menu search is still present after dismissal. From a product, tap the score to jump to that item's feedback. Only fall back to labeled store feedback after a successful empty response.
 
 Use a development build on a phone to check camera access, location, switching to Settings, the keyboard, haptics, motion preferences and photo selection. Alerts in this build require the app to be open and receiving status updates. Remote push and lock-screen progress require separate device testing and configuration.
+
+## Standalone Android release
+
+Use a clean export of the tested client commit. Keep local preview and production builds in separate directories. For production, unset both EXPO_PUBLIC_LOCAL variables, disable dotenv with EXPO_NO_DOTENV=1 and set EXPO_PUBLIC_CHAPUU_TARGET=production for both Expo prebuild and Gradle. Confirm com.chapuu.customer and https://chapuu.com/api/ in the release output. Build for arm64-v8a locally. Never reuse the preview or Android debug signing key. Keep the production keystore and password outside the checkout and increment android.versionCode in app.config.js for subsequent releases. Verify the final signature, manifest, embedded JS bundle and native ABI before distribution. Test the live site first and use a customer account. No USB reverse or Metro server is required for production.
