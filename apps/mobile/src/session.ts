@@ -2,6 +2,8 @@ import * as SecureStore from 'expo-secure-store';
 import { API_URL } from './config';
 
 export type Customer = {
+  favorite_products?: number[];
+  favorite_stores?: number[];
   id: number;
   username: string;
   first_name: string;

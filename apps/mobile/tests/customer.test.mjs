@@ -240,3 +240,59 @@ test('unusable readings cannot open the catalog', async () => {
     /No signal/,
   );
 });
+
+const discovery = load('../src/discoveryData.ts');
+test('home collections and typed searches use the same location and filter contract', () => {
+  const geo = 'lat=-6.79&lng=39.21&radius=5';
+  const options = {
+    kind: 'stores',
+    open: true,
+    rating: true,
+    category: 'Food & Drink',
+  };
+  const query = discovery.discoveryPath(geo, options, ' sliced & hot ');
+  const page = discovery.discoveryPath(geo, options, '', 'quick');
+  assert.ok(page.startsWith('stats/billboard/?collection=quick&'));
+  assert.ok(query.startsWith('search/?'));
+  assert.equal(
+    new URLSearchParams(query.split('?')[1]).get('q'),
+    'sliced & hot',
+  );
+  for (const path of [query, page]) {
+    const params = new URLSearchParams(path.split('?')[1]);
+    assert.equal(params.get('store_type'), 'SHOP');
+    assert.equal(params.get('radius'), '5');
+    assert.equal(params.get('category_name'), 'Food & Drink');
+    assert.equal(params.get('min_rating'), '4.5');
+    assert.equal(params.get('is_open'), 'true');
+  }
+  assert.ok(
+    discovery
+      .discoveryPath(geo, { kind: 'restaurants' }, '')
+      .includes('store_type=RESTAURANT'),
+  );
+});
+test('overlapping pages preserve order, refresh prices and keep shops separate', () => {
+  const old = {
+    products: [
+      { id: 1, price: 40 },
+      { id: 2, price: 21 },
+    ],
+    stores: [{ id: 1 }],
+  };
+  const next = discovery.mergePage(old, {
+    results: [
+      { id: 2, price: 19 },
+      { id: 3, price: 30 },
+    ],
+  });
+  assert.deepEqual(
+    next.products.map((p) => p.price),
+    [40, 19, 30],
+  );
+  assert.deepEqual(next.stores, old.stores);
+  const more = discovery.mergePage(next, {
+    results: { stores: [{ id: 1 }, { id: 3 }] },
+  });
+  assert.deepEqual(more.stores, [{ id: 1 }, { id: 3 }]);
+});

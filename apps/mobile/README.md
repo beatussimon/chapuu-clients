@@ -19,3 +19,8 @@ Run node tests/preview.cjs /absolute/output/directory from apps/mobile with Play
 The welcome illustration uses local vector shapes. The Chapuu logo comes from the web client.
 
 On a new install, Explore and customer sign-in both require automatic location before Home. Test permission denial, blocked access, disabled location services, returning from Settings, an unavailable fix, and Back. Only a successful reading saves the rounded area. The location control on Home requests a fresh reading. No background permission is needed.
+
+## Home preview
+From apps/mobile run `node tests/preview.cjs /absolute/output/directory --home` with the same Playwright setup. To include local catalog photos, set CHAPUU_PREVIEW_MEDIA to the backend media directory. The preview only uses the sample product and store filenames in tests/homePreview.cjs. Requests use synthetic data and stay inside the test harness.
+
+Check the three languages, light and dark appearances, square cards, signed-in and guest tabs, open-store and category filters, query cancellation, favorite changes, product options, cart quantities and active orders. On a physical phone check Android Back, scrolling, keyboard resizing and pull to refresh.

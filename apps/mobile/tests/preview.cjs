@@ -30,8 +30,8 @@ const adapters = {
  export const reverseGeocodeAsync=async()=>[{district:'Ubungo'}]; export const Accuracy={Balanced:3}
  `,
   'expo-image': `import React from 'react';import {Image as NativeImage} from 'react-native'
- export function Image({source,contentFit,tintColor,style}){
- return <NativeImage source={typeof source==='string'?{uri:source}:source} resizeMode={contentFit||'cover'} style={[style,tintColor?{tintColor}:null]}/>}
+ export function Image({source,contentFit,tintColor,style,onError}){
+ return <NativeImage onError={onError} source={typeof source==='string'?{uri:source}:source} resizeMode={contentFit||'cover'} style={[style,tintColor?{tintColor}:null]}/>}
  `,
   'react-native-safe-area-context':
     'export {View as SafeAreaView} from "react-native"',
@@ -87,13 +87,25 @@ const adapters = {
    function Preview(){
     const [route,show]=React.useState('/')
     const nav={onHome:route==='/',push:show,canGoBack:()=>route!=='/',back:()=>show('/'),replace:show}
-    return <Nav.Provider value={nav}><AppProvider><div style={{display:route==='/'?'flex':'none',flex:1,flexDirection:'column'}}><Start/></div>{route==='/sign-in'?<Login/>:route.startsWith('/area')?<Area/>:null}</AppProvider></Nav.Provider>
+    return <Nav.Provider value={nav}><AppProvider><div style={{display:route==='/'?'flex':'none',flex:1,minHeight:0,flexDirection:'column'}}><Start/></div>{route==='/sign-in'?<Login/>:route.startsWith('/area')?<Area/>:null}</AppProvider></Nav.Provider>
    }
    createRoot(document.getElementById("root")).render(<Preview/>)
   `,
     },
   });
   const browser = await chromium.launch();
+  if (process.argv.includes('--home')) {
+    try {
+      await require('./homePreview.cjs')({
+        browser,
+        bundle: outputFiles[0].text,
+        out,
+      });
+    } finally {
+      await browser.close();
+    }
+    return;
+  }
   const errors = [];
   try {
     for (const [locale, theme, width, height] of [
