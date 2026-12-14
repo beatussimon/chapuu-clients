@@ -1,3 +1,5 @@
+import { useLanguage } from '../useLanguage'
+import { LanguagePicker } from '../LanguagePicker'
 import AuthField from '../components/AuthField';
 import { useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
@@ -16,6 +18,7 @@ export function SignedOut() {
 }
 
 export default function Login() {
+    const { t } = useLanguage();
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [visible, setVisible] = useState(false);
@@ -36,8 +39,8 @@ export default function Login() {
         try {
             await login(username.trim(), password);
         } catch (failure) {
-            setError(failure instanceof TypeError ? 'Could not connect. Check your connection and try again.'
-                : failure.message || 'Check your username and password and try again.');
+            setError(failure instanceof TypeError ? t('offline')
+                : t('wrong'));
         } finally {
             setLoading(false);
         }
@@ -45,27 +48,27 @@ export default function Login() {
 
     const destination = state?.from?.pathname || state?.from;
     return <section className="auth-content">
-        <h1>Welcome back</h1>
-        <p className="mt-2 text-ui-muted">{destination === '/favorites' ? 'Sign in to see your favorite places.'
-            : destination === '/cart' ? 'Sign in to continue with your cart.' : 'Sign in to your Chapuu account.'}</p>
+        <LanguagePicker compact /><h1>{t('welcome')}</h1>
+        <p className="mt-2 text-ui-muted">{destination === '/favorites' ? t('loginFav')
+            : destination === '/cart' ? t('loginCart') : t('loginIntro')}</p>
         <form onSubmit={handleSubmit} className="mt-7 space-y-5">
-            <AuthField id="login-username" label="Username" type="text" name="username" autoFocus
+            <AuthField id="login-username" label={t('username')} type="text" name="username" autoFocus
                 autoComplete="username" autoCapitalize="none" spellCheck={false}
                 value={username} onChange={e => setUsername(e.target.value)} />
-            <AuthField id="login-password" label="Password" name="password" type={visible ? 'text' : 'password'}
+            <AuthField id="login-password" label={t('password')} name="password" type={visible ? 'text' : 'password'}
                 autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)}>
-                <button type="button" aria-label={visible ? 'Hide password' : 'Show password'}
+                <button type="button" aria-label={visible ? t('hide') : t('show')}
                     onClick={() => setVisible(!visible)} className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-xl text-ui-muted">
                     {visible ? <EyeOff size={19} /> : <Eye size={19} />}
                 </button>
             </AuthField>
             {error && <p role="alert" className="text-sm font-medium text-ui-error-text">{error}</p>}
             <button type="submit" className="auth-primary" disabled={loading}>
-                {loading ? 'Signing in…' : 'Sign in'}
+                {loading ? t('signingIn') : t('signIn')}
             </button>
         </form>
-        <p className="mt-6 text-center text-sm text-ui-muted">New to Chapuu?{' '}
-            <Link to="/register" replace state={state} className="font-semibold text-ui-text underline underline-offset-4">Create an account</Link>
+        <p className="mt-6 text-center text-sm text-ui-muted">{t('newUser')}{' '}
+            <Link to="/register" replace state={state} className="font-semibold text-ui-text underline underline-offset-4">{t('create')}</Link>
         </p>
     </section>;
 }

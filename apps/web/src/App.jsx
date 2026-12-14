@@ -1,3 +1,5 @@
+import { LanguagePicker } from './LanguagePicker'
+import { useLanguage } from './useLanguage'
 import { sellerLink, sellerPages } from './utils/sellerPages';
 import { ListSkeleton, PageSkeleton } from './components/LoadingSkeleton';
 import { productReference } from './utils/publicLinks';
@@ -162,6 +164,7 @@ function StoreBack() {
 }
 
 function TopNavigation({ storeId, storeName, storeBusiness, setBellHost, themeSettings, onChooseLocation, setSearchHost }) {
+  const { t } = useLanguage();
   const { location: geoLoc, radius: geoRadius, hasLocation } = useGeoLocation();
   const { cart = [], token, userRole } = useAppStore();
   const location = useLocation();
@@ -236,7 +239,7 @@ function TopNavigation({ storeId, storeName, storeBusiness, setBellHost, themeSe
             title="Choose delivery location & radius"
           >
             <span className="truncate min-w-0">
-              {hasLocation ? (geoLoc?.name?.split(',')[0] || geoLoc?.name || "Location") : "Find Nearby"}
+              {hasLocation ? (geoLoc?.name?.split(',')[0] || geoLoc?.name || "Location") : t('area')}
             </span>
             <span className="location-radius shrink-0 font-medium text-ui-muted">
               {hasLocation && geoRadius ? ` · ${geoRadius} km` : ''}
@@ -280,7 +283,7 @@ function TopNavigation({ storeId, storeName, storeBusiness, setBellHost, themeSe
           {token && (
             <Link
               to="/favorites"
-              aria-label="Favorites"
+              aria-label={t('favorites')}
               aria-current={location.pathname === '/favorites' ? 'page' : undefined}
               className="grid size-9 shrink-0 place-items-center rounded-full text-ui-muted transition-colors hover:text-ui-text aria-[current=page]:text-ui-text"
             >
@@ -295,18 +298,19 @@ function TopNavigation({ storeId, storeName, storeBusiness, setBellHost, themeSe
             </div>
           ) : (
             <div className="hidden sm:flex items-center gap-2">
+              <LanguagePicker compact />
               <ThemeToggle {...themeSettings} />
               <Link 
                 to="/login"
                 className="px-3.5 py-1.5 text-xs font-semibold text-ui-muted hover:text-ui-text"
               >
-                Sign in
+                {t('signIn')}
               </Link>
               <Link 
                 to="/register"
                 className="px-4 py-1.5 rounded-full bg-ui-primary text-ui-on-primary text-xs font-bold hover:opacity-90 transition-opacity shadow-xs"
               >
-                Sign up
+                {t('create')}
               </Link>
             </div>
           )}
@@ -340,6 +344,7 @@ function ChapuuHomeIcon({ size }) {
 }
 
 function BottomNav({ liveOrder, moreMenuOpen, onToggleMore, moreTrigger }) {
+  const { t } = useLanguage();
   const { userRole, currentUser, cart = [] } = useAppStore();
   const customer = userRole === 'CUSTOMER';
   const picture = resolveMediaUrl(currentUser?.profile_picture);
@@ -353,18 +358,18 @@ function BottomNav({ liveOrder, moreMenuOpen, onToggleMore, moreTrigger }) {
   let links = [];
   if (!userRole || userRole === 'CUSTOMER') {
     links = [
-      { path: '/', label: 'Home', Icon: ChapuuHomeIcon },
-      { path: '/search', label: 'Search', Icon: Search },
+      { path: '/', label: t('home'), Icon: ChapuuHomeIcon },
+      { path: '/search', label: t('search'), Icon: Search },
     ];
     if (customer) links.push(
-      { path: '/cart', label: 'Cart', Icon: ShoppingCart },
-      { path: '/orders', label: 'Orders', Icon: ShoppingBag },
+      { path: '/cart', label: t('cart'), Icon: ShoppingCart },
+      { path: '/orders', label: t('orders'), Icon: ShoppingBag },
     );
   } else if (['ADMIN', 'SUPERUSER'].includes(userRole)) {
     links = [
       { path: '/admin', label: 'Admin', Icon: Shield },
       { ...dashboardLink, label: 'Seller' },
-      { path: '/profile', label: 'Profile', Icon: User },
+      { path: '/profile', label: t('profile'), Icon: User },
     ];
   } else if (userRole === 'CHEF') {
     links = [{ ...dashboardLink, label: 'Kitchen' }];
@@ -378,7 +383,7 @@ function BottomNav({ liveOrder, moreMenuOpen, onToggleMore, moreTrigger }) {
     links = [
       { path: '/', label: 'Discover', Icon: ChapuuHomeIcon },
       { path: '/staff-portal', label: 'Staff Portal', Icon: ClipboardList },
-      { path: '/profile', label: 'Profile', Icon: User },
+      { path: '/profile', label: t('profile'), Icon: User },
     ];
   }
 
@@ -434,15 +439,16 @@ function BottomNav({ liveOrder, moreMenuOpen, onToggleMore, moreTrigger }) {
             {picture && picture !== failedImage
               ? <img src={picture} alt="" onError={() => setFailedImage(picture)} className="size-6 rounded-full object-cover" />
               : <span aria-hidden="true" className="grid size-6 place-items-center rounded-full bg-ui-primary text-xs font-bold text-ui-on-primary">{initial}</span>}
-            You
+            {t('you')}
           </>
-        ) : !userRole ? <><User size={20} aria-hidden="true" />You</> : <><LayoutGrid size={20} aria-hidden="true" />More</>}
+        ) : !userRole ? <><User size={20} aria-hidden="true" /> {t('you')}</> : <><LayoutGrid size={20} aria-hidden="true" /> {t('more')}</>}
       </button>
     </nav>
   );
 }
 
 function BottomDrawer({ onClose, onAgreement, storeId, themeSettings }) {
+  const { t } = useLanguage();
   const { userRole, token, cart, clearAuth, currentUser } = useAppStore();
   const cartCount = (cart || []).reduce((sum, item) => sum + (item.quantity || 1), 0);
   const navigate = useNavigate();
@@ -456,8 +462,8 @@ function BottomDrawer({ onClose, onAgreement, storeId, themeSettings }) {
     { path: '/profile', label: 'Profile & settings', icon: <User size={20} /> },
   ] : [
     ...(token && userRole !== 'CUSTOMER' ? [{path:'/orders', label:'Orders & tracking', icon:<ShoppingBag size={20}/>}] : []),
-    ...(token ? [{ path: '/favorites', label: 'Favorites', icon: <Heart size={20} /> }] : []),
-    ...(userRole === 'CUSTOMER' ? [] : [{ path: '/cart', label: 'Cart', icon: <ShoppingCart size={20} />, count: cartCount }]),
+    ...(token ? [{ path: '/favorites', label: t('favorites'), icon: <Heart size={20} /> }] : []),
+    ...(userRole === 'CUSTOMER' ? [] : [{ path: '/cart', label: t('cart'), icon: <ShoppingCart size={20} />, count: cartCount }]),
   ];
   const groups = [
     ...(userRole === 'SELLER' && currentUser?.is_business ? [{
@@ -536,14 +542,15 @@ function BottomDrawer({ onClose, onAgreement, storeId, themeSettings }) {
           <X size={19} />
         </button>
       </header>
+      <LanguagePicker />
       {currentUser?.billing_paused && <p className="text-sm font-medium text-ui-error-text">Seller account expired</p>}
       {!token && <>
-        <p className="text-sm text-ui-muted">Sign in to save places and track your orders.</p>
+        <p className="text-sm text-ui-muted">{t('loginIntro')}</p>
         <div className="mt-4 grid grid-cols-2 gap-3 text-center text-sm font-semibold">
           <Link to="/login" state={{ from: location }} onClick={onClose}
-            className="grid min-h-12 place-items-center rounded-full bg-ui-primary text-ui-on-primary hover:opacity-90">Sign in</Link>
+            className="grid min-h-12 place-items-center rounded-full bg-ui-primary text-ui-on-primary hover:opacity-90">{t('signIn')}</Link>
           <Link to="/register" state={{ from: location }} onClick={onClose}
-            className="grid min-h-12 place-items-center rounded-full bg-ui-inset hover:bg-ui-border">Sign up</Link>
+            className="grid min-h-12 place-items-center rounded-full bg-ui-inset hover:bg-ui-border">{t('create')}</Link>
         </div>
       </>}
       <nav aria-label="Additional tools" className="mt-5 grid gap-4">
@@ -583,13 +590,14 @@ function BottomDrawer({ onClose, onAgreement, storeId, themeSettings }) {
       </nav>
       {token && <button type="button" onClick={handleLogout}
         className="-mx-2 mt-2 flex min-h-12 items-center gap-3 rounded-full px-2 text-[0.9375rem] font-medium text-ui-error-text hover:bg-ui-error-bg">
-        <LogOut size={20} aria-hidden="true" /> Sign out
+        <LogOut size={20} aria-hidden="true" /> {t('signOut')}
       </button>}
     </dialog>
   );
 }
 
 function AppLayout() {
+  const { t } = useLanguage();
   const clearAuth = useAppStore(state => state.clearAuth);
   const token = useAppStore(state => state.token);
   const userRole = useAppStore(state => state.userRole);
@@ -856,7 +864,7 @@ function AppLayout() {
           <SeasonalMark alt={authScreen ? '' : 'Chapuu'} />{authScreen && <SeasonalWordmark />}
         </Link>
         {authScreen && <div className="flex items-center gap-2">
-          <Link to="/" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold hover:underline">Browse</Link>
+          <Link to="/" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold hover:underline">{t('explore')}</Link>
           <ThemeToggle {...themeSettings} />
         </div>}
       </header>}

@@ -1,3 +1,4 @@
+import { LanguagePicker } from '../LanguagePicker'
 import CurrencySetting from '../components/CurrencySetting';
 import { useLocation as useSignOutLocation } from 'react-router-dom';
 import { useState, useEffect, useRef } from 'react';
@@ -492,6 +493,7 @@ export default function CustomerProfile() {
                     </h3>
                     <div className="rounded-2xl bg-ui-panel divide-y divide-ui-border">
                         <CurrencySetting />
+                        <LanguagePicker />
                         {!merchant && <>
                         {/* Veg Mode Switch */}
                         <div className="flex items-center justify-between gap-3 px-3 py-3.5">

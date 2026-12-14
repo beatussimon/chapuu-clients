@@ -1,3 +1,4 @@
+import { useLanguage } from '../useLanguage';
 import { RowsSkeleton } from '../components/LoadingSkeleton';
 import { storePath } from '../utils/publicLinks';
 import { StoreName } from '../components/SellerBadge';
@@ -25,6 +26,7 @@ function recordChoice({ id, kind }: SearchChoice) {
 }
 
 export default function SearchPage({ onChooseLocation, searchHost }: { onChooseLocation: () => void; searchHost: HTMLElement | null }) {
+    const { text: localize, t } = useLanguage();
     const [params, setParams] = useSearchParams();
     const { location, radius, hasLocation, setRadius } = useLocation();
     const navigate = useNavigate();
@@ -125,7 +127,7 @@ export default function SearchPage({ onChooseLocation, searchHost }: { onChooseL
                     aria-expanded={Boolean(showChoices)} aria-controls={showChoices ? 'suggestions' : undefined}
                     aria-activedescendant={showChoices && choices[active] ? 'suggestion-' + active : undefined}
                     className="min-w-0 flex-1 h-11 bg-transparent text-base focus-visible:outline-none"
-                    placeholder="Search meals or places" value={text}
+                    placeholder={t('searchHint')} value={text}
                     onFocus={() => { setEditing(true); setOpen(false); }}
                     onChange={e => { change({ q: e.target.value }); setEditing(true); }}
                     onKeyDown={e => {
@@ -159,14 +161,14 @@ export default function SearchPage({ onChooseLocation, searchHost }: { onChooseL
                     onClick={() => {
                         setEditing(false);
                         change({ type: key === 'all' ? '' : key, ...(key !== 'products' ? { max_price: '', max_prep: '' } : {}) });
-                    }}>{['All', 'Products', 'Places'][i]}</button>)}
-                {count > 0 && !open && <button className="ml-auto" onClick={reset}>Reset</button>}
+                    }}>{[localize('All','Zote','全部'),localize('Products','Bidhaa','商品'),localize('Places','Maeneo','店铺')][i]}</button>)}
+                {count > 0 && !open && <button className="ml-auto" onClick={reset}>{localize('Reset','Weka upya','重置')}</button>}
             </div>
         </div>
         <section id="search-filters" hidden={!open} aria-label="Search filters" className="pb-4 pt-2">
             <div className="flex items-center justify-between gap-2">
-                <h2>Filters</h2>
-                <button className="min-h-11 text-sm font-semibold disabled:text-ui-muted" disabled={!count && type === 'all'} onClick={reset}>Clear filters</button>
+                <h2>{localize('Filters','Vichujio','筛选')}</h2>
+                <button className="min-h-11 text-sm font-semibold disabled:text-ui-muted" disabled={!count && type === 'all'} onClick={reset}>{localize('Clear filters','Ondoa vichujio','清除筛选')}</button>
             </div>
             <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
                 <label className="flex min-w-0 flex-col gap-1.5 text-sm font-semibold">Sort by
@@ -241,11 +243,11 @@ export default function SearchPage({ onChooseLocation, searchHost }: { onChooseL
                     onClick={() => search(choice.name)}>{choice.kind === 'store' ? <StoreName business={choice.is_business}>{choice.name}</StoreName> : choice.name}</button>)}</div>
             </section>}
             {Boolean(suggestions?.categories.length) && <section>
-                <h2 className="mb-3">Browse categories</h2>
+                <h2 className="mb-3">{localize('Browse categories','Vinjari makundi','浏览分类')}</h2>
                 <div className="search-chips">{suggestions?.categories.map(c => <button className="search-chip" key={c.id} onClick={() => search(c.name)}>{c.name}</button>)}</div>
             </section>}
             {!suggestions && <RowsSkeleton label="Loading suggestions" />}
-            {suggestions && !popular.length && !suggestions.categories.length && <p className="text-ui-muted">Search by product, category or store name, or open filters to browse.</p>}
+            {suggestions && !popular.length && !suggestions.categories.length && <p className="text-ui-muted">{localize('Search by product, category or store name, or open filters to browse.','Tafuta bidhaa, kundi au duka, au tumia vichujio.','按商品、分类或店名搜索，或使用筛选功能。')}</p>}
         </div> : <div className="pt-4">
             {showChoices && <div role="listbox" id="suggestions" aria-label="Suggestions" className="mb-5">
                 {choices.map((choice, index) => <button role="option" aria-selected={active === index}
@@ -262,8 +264,8 @@ export default function SearchPage({ onChooseLocation, searchHost }: { onChooseL
             </button>}
             {error && <p role="alert" className="text-ui-error-text">Could not load results. <button onClick={retry} className="min-h-11 px-2 underline">Retry</button></p>}
             {empty && !pending && !error && <div className="py-5">
-                <h2>No matches found</h2>
-                <p className="text-ui-muted mt-2">Try another search or change your filters.</p>
+                <h2>{localize('No matches found','Hakuna matokeo','未找到匹配项')}</h2>
+                <p className="text-ui-muted mt-2">{localize('Try another search or change your filters.','Tafuta tena au badili vichujio.','请尝试其他关键词或调整筛选条件。')}</p>
                 <button className="search-chip mt-3" onClick={count ? reset : onChooseLocation}>{count ? 'Clear filters' : 'Change location or radius'}</button>
             </div>}
             <SearchResults results={matches} onSelectStore={selectStore} onSelectProduct={selectProduct}

@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "Chapuu Local",
+    "slug": "chapuu-customer",
+    "version": "0.1.0",
+    "scheme": "chapuu-local",
+    "orientation": "portrait",
+    "platforms": ["android", "ios"],
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.chapuu.customer.local"
+    },
+    "android": {
+      "package": "com.chapuu.customer.local",
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACCESS_BACKGROUND_LOCATION"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-localization",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Use your location to find restaurants and stores nearby."
+        }
+      ]
+    ]
+  }
+}

@@ -1,3 +1,4 @@
+import { useLanguage } from '../useLanguage'
 import { storePath } from '../utils/publicLinks';
 import { StoreName } from '../components/SellerBadge';
 import { SeasonalAccent } from '../components/SeasonalMark';
@@ -64,6 +65,7 @@ const browseViews = [
 let returnPosition: { key: string; top: number; shelf: string; offset: number } | undefined;
 
 export default function DiscoverPage() {
+    const { t, text: localize } = useLanguage();
     const navigate = useNavigate();
     const {
         setSelectedStore,
@@ -78,7 +80,7 @@ export default function DiscoverPage() {
 
     const { location, radius: storeRadius, requestLocation, hasLocation, setRadius } = useLocation();
     const nearby = hasLocation && storeRadius > 0;
-    const area = hasLocation ? location.name || location.street || 'Selected location' : 'Set location';
+    const area = hasLocation ? location.name || location.street || 'Selected location' : t('area');
 
     const [searchParams, setSearchParams] = useSearchParams();
     const favorites = route.pathname === '/favorites';
@@ -105,7 +107,8 @@ export default function DiscoverPage() {
     const hasRefinements = hasCategory || ['sort', 'is_open', 'min_rating', 'max_price', 'max_prep', 'store_type', 'type'].some(key => searchParams.has(key));
     const isFilteringOrSearching = Boolean(browseView || searching || hasRefinements);
     const resultsTitle = hasCategory ? selectedCategoryName
-        : browseViews.find(({ value }) => value === browseView && value)?.label ?? (hasLocation ? 'Near you' : 'Restaurants and shops');
+        : browseView === 'restaurants' ? t('restaurants') : browseView === 'shops' ? t('stores')
+        : browseView === 'favorites' ? t('favorites') : hasLocation ? localize('Near you','Karibu nawe','附近') : localize('Restaurants and shops','Migahawa na maduka','餐厅和商店');
 
     const [isLocationModalOpen, setIsLocationModalOpen] = useState<boolean>(false);
 
@@ -157,7 +160,7 @@ export default function DiscoverPage() {
                 returnPosition = { key: route.key, shelf: key, top: window.scrollY, offset: shelf?.getBoundingClientRect().top ?? 0 };
             }}
             className="ml-3 inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-ui-text hover:underline">
-            Show all <ChevronRight size={15} aria-hidden="true" />
+            {t('view')} <ChevronRight size={15} aria-hidden="true" />
         </Link>
     );
 
@@ -304,14 +307,14 @@ export default function DiscoverPage() {
                         <button type="button" className="min-h-11 font-semibold text-ui-text" onClick={() => {
                             if (statsFailed) setStatsRequest(undefined);
                             setRetry(value => value + 1);
-                        }}>Retry</button>
+                        }}>{t('retry')}</button>
                     </div>
                 )}
                 {!isFilteringOrSearching && statsStatus === 'loading' && <RecommendationSkeleton />}
                 {!isFilteringOrSearching && statsStatus === 'ready' && [
-                    { key: 'quick', title: 'Quick Bites', detail: 'Ready in about 15 minutes or less', items: stats.quick_bites },
-                    { key: 'popular', title: 'Popular Dishes', detail: 'Most ordered by Chapuu customers', items: popular },
-                    { key: 'rated', title: 'Highly Rated', detail: 'Rated 4.5 or higher by customers', items: stats.highly_rated },
+                    { key: 'quick', title: t('quick'), detail: localize('Ready in about 15 minutes or less', 'Tayari ndani ya dakika 15', '约15分钟内备好'), items: stats.quick_bites },
+                    { key: 'popular', title: t('popular'), detail: localize('Most ordered by Chapuu customers', 'Vinavyoagizwa zaidi na wateja wa Chapuu', 'Chapuu 顾客点单最多'), items: popular },
+                    { key: 'rated', title: t('rated'), detail: localize('Rated 4.5 or higher by customers', 'Alama 4.5 au zaidi kutoka kwa wateja', '顾客评分4.5分及以上'), items: stats.highly_rated },
                 ].map(({ key, title, detail, items }) => items.length > 0 && (
                     <section key={key} id={'shelf-' + key} className="space-y-1 lg:space-y-3">
                         <div className="flex min-h-11 items-center justify-between">
@@ -361,7 +364,7 @@ export default function DiscoverPage() {
                                 onClick={() => handleSelectCategory(c.name)}>{c.name}</button>)}
                         </div>}
                         {search.pending && <p role="status" className="text-sm text-ui-muted">Searching…</p>}
-                        {search.error && <p role="alert">Could not load results. <button onClick={search.retry} className="min-h-11 px-2 font-semibold">Retry</button></p>}
+                        {search.error && <p role="alert">Could not load results. <button onClick={search.retry} className="min-h-11 px-2 font-semibold">{t('retry')}</button></p>}
                         {!search.pending && !search.error && !matchedStores.length && !matchedProducts.length && (
                             <div className="space-y-2 py-6">
                                 <h2 className="font-semibold">No matching products or places</h2>
@@ -414,13 +417,13 @@ export default function DiscoverPage() {
                     ) : storesError && !stores.length ? (
                         <div className="py-12 text-center">
                             <p className="text-sm">Places could not be loaded.</p>
-                            <button type="button" onClick={refreshStores} className="mt-2 text-xs font-bold text-ui-text">Try again</button>
+                            <button type="button" onClick={refreshStores} className="mt-2 text-xs font-bold text-ui-text">{t('retry')}</button>
                         </div>
                     ) : stores.length === 0 ? (
                         <div className="px-4 py-12 text-center">
                             <StoreIcon size={36} className="mx-auto text-neutral-400 mb-3" />
                             <h3 className="text-base font-bold text-neutral-900 dark:text-white">
-                                {favorites && !favoritesKey ? 'No saved places yet' : favorites && !hasRefinements ? 'No saved places in this area' : 'No matching places'}
+                                {favorites && !favoritesKey ? localize('No saved places yet','Bado hujahifadhi maeneo','尚未收藏店铺') : favorites && !hasRefinements ? localize('No saved places in this area','Hakuna maeneo uliyohifadhi hapa','此区域没有收藏的店铺') : localize('No matching places','Hakuna maeneo yanayolingana','没有符合条件的店铺')}
                             </h3>
                             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                                 {favorites && !favoritesKey && <Link to="/" className="rounded-full bg-ui-primary px-5 py-3 text-sm font-semibold text-ui-on-primary">Explore places</Link>}
@@ -429,7 +432,7 @@ export default function DiscoverPage() {
                                         onClick={() => setIsLocationModalOpen(true)}
                                         className="px-4 py-2 rounded-xl bg-ui-primary hover:opacity-90 text-ui-on-primary text-xs font-bold transition-all cursor-pointer shadow-xs"
                                     >
-                                        Change Location
+                                        {t('area')}
                                     </button>
                                 )}
                                 {hasRefinements && (

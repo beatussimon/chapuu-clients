@@ -1,0 +1,194 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import ts from 'typescript';
+
+const require = createRequire(import.meta.url);
+const source = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+// Run the actual TypeScript client code with in-memory native dependencies.
+function load(path, mocks = {}) {
+  const result = ts.transpileModule(source(path), {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+    },
+  });
+  const exports = {};
+  Function(
+    'exports',
+    'require',
+    result.outputText,
+  )(exports, (id) => mocks[id] ?? require(id));
+  return exports;
+}
+const i18n = load('../../../packages/shared/i18n.ts');
+const config = load('../src/config.ts');
+test('language preference handles device order, Chinese variants and fallback', () => {
+  assert.equal(i18n.resolveLocale('auto', ['fr', 'sw-TZ', 'en-US']), 'sw');
+  for (const tag of ['zh-HK', 'zh-CN', 'zh-Hans', 'zh_TW'])
+    assert.equal(i18n.resolveLocale('auto', [tag]), 'zh-Hans');
+  assert.equal(i18n.resolveLocale('auto', ['fr']), 'en');
+  assert.equal(i18n.resolveLocale('sw', ['zh']), 'sw');
+  assert.equal(i18n.preference('invalid'), 'auto');
+  for (const lang of Object.keys(i18n.languages)) {
+    for (const key of i18n.messageKeys)
+      assert.ok(i18n.translate(lang, key).trim(), key);
+  }
+});
+test('preview accepts loopback and private endpoints only', () => {
+  assert.equal(
+    config.localOrigin('http://192.168.1.4:8000'),
+    'http://192.168.1.4:8000/',
+  );
+  for (const host of [
+    'https://chapuu.com',
+    'http://192.168.0.1.example.com',
+    'http://172.32.0.9',
+    'http://localhost@chapuu.com',
+  ])
+    assert.throws(() => config.localOrigin(host));
+});
+test('native registration includes the current website agreement', () => {
+  const sections = JSON.parse(source('../src/agreement.json'));
+  const signup = source('../../web/src/pages/Signup.jsx')
+    .split('aria-label="Terms and mutual liability policy"')[1]
+    .split('{/* Modal Footer */}')[0];
+  const actual = [
+    ...signup.matchAll(/<section[^>]*>([\s\S]*?)<\/section>/g),
+  ].map((section) =>
+    [
+      ...section[1].matchAll(/<(?:h3|p|li)\b[^>]*>([\s\S]*?)<\/(?:h3|p|li)>/g),
+    ].map((line) =>
+      line[1]
+        .replace(/<[^>]+>/g, '')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    ),
+  );
+  assert.deepEqual(actual, sections);
+});
+function session() {
+  const map = new Map();
+  const module = load('../src/session.ts', {
+    './config': config,
+    'expo-secure-store': {
+      getItemAsync: async (k) => map.get(k),
+      setItemAsync: async (k, v) => map.set(k, v),
+      deleteItemAsync: async (k) => map.delete(k),
+    },
+  });
+  return { module, map };
+}
+test('non-customer sign-in never stores a work session', async (t) => {
+  const { module, map } = session();
+  t.mock.method(globalThis, 'fetch', async (url) =>
+    Response.json(
+      url.endsWith('/token/')
+        ? { access: 'a', refresh: 'b' }
+        : { role: 'SELLER' },
+    ),
+  );
+  assert.deepEqual(await module.authenticate('seller', 'test'), { work: true });
+  assert.equal(map.size, 0);
+  await assert.rejects(module.request('https://chapuu.com/api/'));
+});
+test('two expired requests rotate the token once, then sign-out clears the session', async (t) => {
+  const { module, map } = session();
+  let refreshes = 0;
+  t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    if (url.endsWith('/token/'))
+      return Response.json({ access: 'a', refresh: 'first' });
+    if (url.endsWith('/me/'))
+      return Response.json({ role: 'CUSTOMER', public_id: 'demo' });
+    if (url.endsWith('/refresh/')) {
+      refreshes++;
+      assert.deepEqual(JSON.parse(opts.body), { refresh: 'first' });
+      return Response.json({ access: 'b', refresh: 'second' });
+    }
+    return Response.json(
+      {},
+      { status: opts.headers.get('Authorization') === 'Bearer b' ? 200 : 401 },
+    );
+  });
+  await module.authenticate('customer', 'test');
+  const results = await Promise.all([
+    module.apiFetch('orders/'),
+    module.apiFetch('orders/'),
+  ]);
+  assert.deepEqual(
+    results.map((r) => r.status),
+    [200, 200],
+  );
+  assert.equal(refreshes, 1);
+  assert.equal(JSON.parse([...map.values()][0]).refresh, 'second');
+  await module.signOut();
+  assert.equal(map.size, 0);
+  await assert.rejects(module.apiFetch('orders/'));
+});
+test('a late token refresh cannot resurrect a signed-out account', async (t) => {
+  const { module, map } = session();
+  let started, release;
+  const pending = new Promise((resolve) => {
+    started = resolve;
+  });
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/token/'))
+      return Response.json({ access: 'a', refresh: 'first' });
+    if (url.endsWith('/me/'))
+      return Response.json({ role: 'CUSTOMER', public_id: 'demo' });
+    if (url.endsWith('/refresh/'))
+      return new Promise((resolve) => {
+        release = resolve;
+        started();
+      });
+    return Response.json({}, { status: 401 });
+  });
+  await module.authenticate('customer', 'test');
+  const request = module.apiFetch('orders/');
+  await pending;
+  await module.signOut();
+  release(Response.json({ access: 'new', refresh: 'newer' }));
+  await assert.rejects(request);
+  assert.equal(map.size, 0);
+});
+test('each customer gets a distinct on-device cart and guests cannot open one', () => {
+  const { storageKey, parseLines } = load('../src/cartRules.ts');
+  assert.equal(storageKey(undefined), null);
+  assert.equal(storageKey(''), null);
+  const local = new Map();
+  const line = {
+    store: { id: 42 },
+    product: { id: 10, store_id: 42 },
+    quantity: 2,
+  };
+  local.set(storageKey('alice'), JSON.stringify([line]));
+  assert.deepEqual(parseLines(local.get(storageKey('alice'))), [line]);
+  assert.deepEqual(parseLines(local.get(storageKey('bob')) ?? null), []);
+  assert.deepEqual(parseLines(null), []);
+  assert.throws(() =>
+    parseLines(JSON.stringify([{ ...line, store: { id: 43 } }])),
+  );
+  for (const quantity of [0, 1.5, -1, '1'])
+    assert.throws(() => parseLines(JSON.stringify([{ ...line, quantity }])));
+});
+test('native product and cart prices honor the same stock limits and volume tiers as the website', async () => {
+  const { mergeCart, quoteCart } = await import(
+    '../../web/src/utils/pricing/productOptions.js'
+  );
+  const store = { id: 2 };
+  const product = {
+    store_id: 2,
+    id: 3,
+    price: '1000',
+    volume_prices: [{ min_quantity: 50, unit_price: '800' }],
+    requires_inventory: true,
+    stock_quantity: 50,
+  };
+  const line = { product, quantity: 49, store, selected_options: {} };
+  const cart = mergeCart([], line);
+  assert.equal(quoteCart(cart, store).subtotal, 49000);
+  const final = mergeCart(cart, { ...line, quantity: 1 });
+  assert.equal(quoteCart(final, store).subtotal, 40000);
+  assert.equal(mergeCart(final, { ...line, quantity: 1 }), null);
+});

@@ -1,3 +1,4 @@
+import { LanguagePicker } from '../LanguagePicker'
 import { sellerLink } from '../utils/sellerPages';
 import { StoreName } from './SellerBadge';
 import { workspaceLinks } from './workspaceLinks';
@@ -131,6 +132,7 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({ themeControl, 
                 {currentUser?.billing_paused && <span className="block text-sm text-ui-error-text">Seller account expired</span>}
               </span>
             </Link>
+            <LanguagePicker compact />
             {themeControl}
           </div>
           {businessOwner && (

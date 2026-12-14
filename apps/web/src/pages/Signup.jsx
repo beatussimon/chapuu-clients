@@ -1,3 +1,5 @@
+import { useLanguage } from '../useLanguage'
+import { LanguagePicker } from '../LanguagePicker'
 import AuthField from '../components/AuthField';
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
@@ -8,6 +10,7 @@ import { motion as Motion, AnimatePresence } from 'framer-motion';
 import apiClient from '../api/client';
 
 export default function Signup() {
+    const { t } = useLanguage();
     // Multi-step state (1: Profile, 2: Account/Credentials, 3: Agreement)
     const [step, setStep] = useState(1);
 
@@ -167,7 +170,7 @@ export default function Signup() {
     return (
         <div className="auth-content auth-register">
             <div>
-                <h1>Create an account</h1>
+                <LanguagePicker compact /><h1>{t('create')}</h1>
                 <p className="mt-2 text-ui-muted" aria-live="polite">Step {step} of 3 · {['Your details', 'Account details', 'Review the agreement'][step - 1]}</p>
                 <ol aria-label="Registration progress" className="my-6 flex gap-1.5">
                     {['Profile', 'Account', 'Agreement'].map((label, index) => (
@@ -187,14 +190,14 @@ export default function Signup() {
                             className="space-y-4"
                         >
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <AuthField id="signup-firstName" label="First name" icon={User} type="text" autoFocus
+                                <AuthField id="signup-firstName" label={t('first')} icon={User} type="text" autoFocus
                                     autoComplete="given-name" value={firstName} onChange={e => setFirstName(e.target.value)} />
 
-                                <AuthField id="signup-lastName" label="Last name" icon={User} type="text"
+                                <AuthField id="signup-lastName" label={t('last')} icon={User} type="text"
                                     autoComplete="family-name" value={lastName} onChange={e => setLastName(e.target.value)} />
                             </div>
 
-                            <AuthField id="signup-email" label="Email address" icon={Mail} type="email"
+                            <AuthField id="signup-email" label={t('email')} icon={Mail} type="email"
                                 autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} />
 
                             <div className="flex justify-end pt-4">
@@ -215,13 +218,13 @@ export default function Signup() {
                             key="step-2"
                             className="space-y-4"
                         >
-                            <AuthField id="signup-phone" label="Phone number" icon={Phone} type="tel" autoFocus
+                            <AuthField id="signup-phone" label={t('phone')} icon={Phone} type="tel" autoFocus
                                 autoComplete="tel" value={phone} onChange={e => setPhone(e.target.value)} />
 
-                            <AuthField id="signup-username" label="Username" icon={User} type="text" autoCapitalize="none" spellCheck={false}
+                            <AuthField id="signup-username" label={t('username')} icon={User} type="text" autoCapitalize="none" spellCheck={false}
                                 autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} />
 
-                            <AuthField id="signup-password" label="Password" icon={Lock} type="password" minLength={4}
+                            <AuthField id="signup-password" label={t('password')} icon={Lock} type="password" minLength={4}
                                 autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} />
 
                             <div className="flex flex-wrap items-stretch justify-between pt-4 gap-3">
