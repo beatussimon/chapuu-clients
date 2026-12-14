@@ -41,6 +41,11 @@ export type Category = {
 export type Results = { products?: Dish[]; stores?: Shop[] };
 export type Page = { results: Results | Dish[]; next?: string | null };
 export type Filters = {
+  scope?: 'products' | 'stores';
+  sort?: 'distance' | 'name' | 'rating' | 'popular';
+  budget?: string;
+  minutes?: string;
+  radius?: string;
   diet?: 'vegetarian' | 'vegan';
   kind?: Kind;
   category?: string;
@@ -54,7 +59,12 @@ export function discoveryPath(
   query: string,
   collection?: Collection,
 ) {
-  let params = geo;
+  let params = filters.radius
+    ? geo.replace(/radius=\d+/, 'radius=' + filters.radius)
+    : geo;
+  if (filters.budget) params += '&max_price=' + filters.budget;
+  if (filters.minutes) params += '&max_prep=' + filters.minutes;
+  if (collection && filters.sort) params += '&sort=' + filters.sort;
   if (filters.diet) params += '&diet=' + filters.diet;
   if (filters.kind)
     params +=
@@ -73,7 +83,16 @@ export function discoveryPath(
       params
     );
   if (query.trim()) params += '&q=' + encodeURIComponent(query.trim());
-  return 'search/?type=all&limit=' + pageSize + '&sort=distance&' + params;
+  return (
+    'search/?type=' +
+    (filters.scope || 'all') +
+    '&limit=' +
+    pageSize +
+    '&sort=' +
+    (filters.sort || 'relevance') +
+    '&' +
+    params
+  );
 }
 export function mergePage(previous: Results, page: Page): Results {
   const next = Array.isArray(page.results)

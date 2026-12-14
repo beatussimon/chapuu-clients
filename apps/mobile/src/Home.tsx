@@ -1,5 +1,7 @@
+import { Confirmation } from './Confirmation';
 import { Account } from './Account';
 import { ChapuuHomeIcon } from './ChapuuHomeIcon';
+import { Avatar } from './Avatar';
 import { Scanner } from './Scanner';
 import { ScanLine } from 'lucide-react-native';
 import { PreferencesGate, usePreferences } from './PreferencesGate';
@@ -16,6 +18,7 @@ import {
   View,
   Text,
   BackHandler,
+  AppState,
   Platform,
   Pressable,
   Modal,
@@ -92,7 +95,12 @@ function CustomerHome({
     [selected, pick] = useState<Selections>({});
 
   const { prefs } = usePreferences();
-  const [received, confirmOrder] = useState<string>();
+  const [confirmation, setConfirmation] = useState<{
+    id: string;
+    code: string;
+  }>();
+  const [target, track] = useState<string>();
+  const [live, showLive] = useState(false);
   const cart = useCart(user?.public_id);
   const [editing, setEditing] = useState<Line>();
   const [scanning, scan] = useState(false);
@@ -106,6 +114,22 @@ function CustomerHome({
     tab === 'home' && !shop && user ? 'orders/?exclude_inactive=true' : '',
     true,
   );
+  // The account and order views manage their own refresh cycles.
+  const watchHome = tab === 'home' && !shop && !!user && active && live;
+  useEffect(() => {
+    if (!watchHome) return;
+    const refresh = () => {
+      if (AppState.currentState === 'active') orders.retry();
+    };
+    const id = setInterval(refresh, 45000);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') orders.retry();
+    });
+    return () => {
+      clearInterval(id);
+      sub.remove();
+    };
+  }, [watchHome]);
   const detail = useResource<Product>(
     intent ? 'products/' + (intent.public_id || intent.id) + '/' : '',
   );
@@ -131,6 +155,7 @@ function CustomerHome({
     storeId: number;
     id: number;
     storeName: string;
+    arrival: string;
   }>();
   const [table, setTable] = useState<{
     storeId: number;
@@ -147,6 +172,8 @@ function CustomerHome({
     return () => clearTimeout(id);
   }, [table]);
   const goOrders = useCallback(() => {
+    track(undefined);
+    setConfirmation(undefined);
     startPast(false);
     openShop(null);
     setTab('orders');
@@ -162,7 +189,10 @@ function CustomerHome({
   useEffect(() => {
     const data = orders.data;
     const rows = Array.isArray(data) ? data : data?.results;
-    if (rows?.length) reportOrders(rows);
+    if (rows) {
+      showLive(rows.length > 0);
+      if (rows.length) reportOrders(rows);
+    }
   }, [orders.data]);
   const close = () => {
     choose(null);
@@ -298,6 +328,10 @@ function CustomerHome({
             key={shop.id}
             table={table?.storeId === shop.id ? table.number : undefined}
             place={shop}
+            preorder={
+              preorder?.storeId === shop.id ? preorder.arrival : undefined
+            }
+            endPreorder={() => setPreorder(undefined)}
             back={() => openShop(null)}
             open={(p) => {
               remember(null);
@@ -318,6 +352,27 @@ function CustomerHome({
             alerts={alerts}
           />
         )}
+        {confirmation && (
+          <Modal
+            visible
+            animationType={motion ? 'slide' : 'none'}
+            onRequestClose={goOrders}
+          >
+            <SafeAreaView style={{ backgroundColor: bg, flex: 1 }}>
+              <Confirmation
+                {...confirmation}
+                track={() => {
+                  goOrders();
+                  track(confirmation.id);
+                }}
+                browse={() => {
+                  setConfirmation(undefined);
+                  setTab('home');
+                }}
+              />
+            </SafeAreaView>
+          </Modal>
+        )}
         {!shop && tab === 'cart' && (
           <Bag
             edit={(line) => {
@@ -329,20 +384,26 @@ function CustomerHome({
             browse={() => setTab('home')}
             preorder={preorder}
             table={table}
-            done={(storeId, code) => {
+            done={(storeId, code, id) => {
               cart.clearStore(storeId);
               if (preorder?.storeId === storeId) setPreorder(undefined);
               if (table?.storeId === storeId) setTable(undefined);
-              confirmOrder(code);
-              goOrders();
+              setConfirmation({ id, code });
+              showLive(true);
             }}
           />
         )}
         {!shop && tab === 'orders' && (
           <OrderCenter
             initialHistory={past}
-            received={received}
-            clearReceived={() => confirmOrder(undefined)}
+            key={target || 'list'}
+            reference={target}
+            onBookings={() => setBooking('list')}
+            onExplore={() => setTab('home')}
+            onLive={showLive}
+            cart={cart}
+            onCart={() => setTab('cart')}
+            menu={openShop}
           />
         )}
         <View
@@ -365,9 +426,11 @@ function CustomerHome({
                   if (id === 'home' && tab === 'home' && !shop)
                     start((n) => n + 1);
                   startPast(false);
+                  track(undefined);
                   setTab(id);
                   block(false);
                 }}
+                accessibilityLabel={id === 'you' ? t('you') : undefined}
                 accessibilityRole="tab"
                 aria-selected={activeTab}
                 style={{
@@ -377,11 +440,32 @@ function CustomerHome({
                   gap: 5,
                 }}
               >
-                <Icon
-                  color={color}
-                  size={22}
-                  strokeWidth={activeTab ? 2.5 : 1.7}
-                />
+                {id === 'orders' && live && (
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      top: 4,
+                      left: '56%',
+                      width: 9,
+                      height: 9,
+                      backgroundColor: accent,
+                      borderRadius: 6,
+                      borderWidth: 1,
+                      borderColor: bg,
+                      zIndex: 2,
+                    }}
+                  />
+                )}
+                {id === 'you' && user ? (
+                  <Avatar user={user} size={24} selected={activeTab} />
+                ) : (
+                  <Icon
+                    color={color}
+                    size={22}
+                    strokeWidth={activeTab ? 2.5 : 1.7}
+                  />
+                )}
                 <Text
                   style={{
                     fontSize: 12,
@@ -408,6 +492,11 @@ function CustomerHome({
               close={() => scan(false)}
               accept={(result) => {
                 scan(false);
+                if ('order' in result) {
+                  goOrders();
+                  track(result.order);
+                  return;
+                }
                 if ('product' in result) {
                   choose(result.product);
                   return;
@@ -432,6 +521,11 @@ function CustomerHome({
           >
             <Reservations
               store={booking === 'list' ? undefined : booking}
+              onBrowse={() => {
+                setBooking(undefined);
+                openShop(null);
+                setTab('home');
+              }}
               onClose={() => setBooking(undefined)}
               onPreorder={(r) => {
                 setTable(undefined);
@@ -450,6 +544,11 @@ function CustomerHome({
         >
           {intent && (
             <ItemSheet
+              related={(p) => {
+                open(null);
+                remember(null);
+                choose(p);
+              }}
               orders={history}
               lines={cart.lines}
               editing={editing}

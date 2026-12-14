@@ -183,6 +183,7 @@ export default function AreaScreen() {
           show(permission.canAskAgain ? 'denied' : 'blocked');
           return;
         }
+        let countryCode: string | undefined;
         const result = await resolveArea(
           async () =>
             (
@@ -192,6 +193,7 @@ export default function AreaScreen() {
             ).coords as Fix,
           async (coords) => {
             const [addr] = await Location.reverseGeocodeAsync(coords);
+            countryCode = addr?.isoCountryCode ?? undefined;
             return (
               addr?.district ||
               addr?.subregion ||
@@ -203,6 +205,7 @@ export default function AreaScreen() {
         );
         if (disposed) return;
         const area: Area = {
+          countryCode,
           ...result,
           name: result.name || actions.current.t('nearby'),
         };

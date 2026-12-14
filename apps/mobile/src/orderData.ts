@@ -24,6 +24,7 @@ export type Purchase = {
   items?: {
     id: number;
     product: Product;
+    selected_options?: Record<string, string | string[]>;
     quantity: number;
     unit_price?: string;
     option_summary?: { title: string; choices: { name: string }[] }[];

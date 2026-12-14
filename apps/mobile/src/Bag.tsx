@@ -10,7 +10,7 @@ import { Image } from 'expo-image';
 import { Plus, Minus, ChevronRight, Trash2 } from 'lucide-react-native';
 import { useApp, Button } from './AppState';
 import { type Line, type useCart } from './cart';
-import { money, uri } from './catalogResource';
+import { money as base, uri } from './catalogResource';
 import { Pickup } from './Pickup';
 import {
   lineKey,
@@ -24,7 +24,7 @@ type Props = {
   cart: ReturnType<typeof useCart>;
   browse: () => void;
   shop: (s: Shop) => void;
-  done: (id: number, code: string) => void;
+  done: (storeId: number, code: string, id: string) => void;
   preorder?: Target;
   table?: Target;
 };
@@ -37,7 +37,15 @@ export function Bag({
   preorder,
   table,
 }: Props) {
-  const { bg, card, muted, ink, accent, t } = useApp();
+  const {
+    bg,
+    card,
+    muted,
+    ink,
+    accent,
+    t,
+    currency: { format: money, code },
+  } = useApp();
   const [blocked, block] = useState(false);
   const groups = useMemo(() => {
     const byStore = new Map<number, Line[]>();
@@ -209,6 +217,11 @@ export function Bag({
             <Text style={{ color: ink, fontSize: 16, fontWeight: '600' }}>
               {t('subtotal') + ' · ' + money(quote.subtotal)}
             </Text>
+            {code !== 'TZS' && (
+              <Text style={{ color: muted, lineHeight: 20 }}>
+                {base(quote.subtotal)} · {t('displayHint')}
+              </Text>
+            )}
             {blocked && (
               <Text accessibilityRole="alert" style={{ color: muted }}>
                 {t('stock')}
@@ -220,7 +233,7 @@ export function Bag({
               initialReservation={
                 preorder?.storeId === store.id ? preorder : undefined
               }
-              onDone={(code) => done(store.id, code)}
+              onDone={(code, id) => done(store.id, code, id)}
             />
           </View>
         );

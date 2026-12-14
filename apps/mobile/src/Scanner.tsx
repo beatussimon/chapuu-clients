@@ -19,6 +19,7 @@ import type { Place } from './Storefront';
 import type { Product } from './cart';
 export type TableScan = { id: number; number: string; storeId: number };
 export type ScanResult =
+  | { order: string }
   | { place: Place; table?: TableScan; book: boolean }
   | { product: Product };
 export function Scanner({
@@ -57,6 +58,10 @@ export function Scanner({
     try {
       const dest = destination(code, WEB_URL);
       if (!dest) throw Error();
+      if ('order' in dest) {
+        if (alive.current) accept(dest);
+        return;
+      }
       if ('product' in dest) {
         const product = await get('products/' + dest.product + '/');
         if (!product.id || !product.store_id) throw Error();

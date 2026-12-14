@@ -45,8 +45,27 @@ module.exports = async function homePreview({ browser, bundle, out }) {
         };
     let productMode = 'normal';
     const posted = [];
+    let showBooking = false;
+    const booking = {
+      id: 2,
+      public_id: 'sample-booking',
+      store: 1,
+      store_name: 'Upanga Artisan Caf\u00e9',
+      reservation_time: new Date(Date.now() + 86400000).toISOString(),
+      guest_count: 2,
+      duration_minutes: 90,
+      status: 'CONFIRMED',
+      verified_at: new Date().toISOString(),
+      table_number: '8',
+      can_modify: true,
+      deposit_amount: '5000',
+      payment_numbers: [],
+    };
+
     const completed = {
       id: 300,
+      allergy_note: 'PRIVATE_NOTE',
+      delivery_code: 'PRIVATE_PIN',
       store: 1,
       state: 'COMPLETED',
       fulfillment_mode: 'PICKUP',
@@ -210,6 +229,73 @@ module.exports = async function homePreview({ browser, bundle, out }) {
         });
       if (u.hostname !== '127.0.0.1') return r.abort();
       const path = u.pathname;
+      if (journey && path.endsWith('/reservations/policy/'))
+        return r.fulfill({
+          json: {
+            id: 1,
+            name: booking.store_name,
+            hours: '08:00 - 23:00',
+            tables: 5,
+            policy: { enabled: true, deposit: '5000' },
+            payment_numbers: [
+              { provider: 'Sample', account_number: '0000000000' },
+            ],
+          },
+        });
+      if (journey && path.endsWith('/reservations/sample-booking/'))
+        return r.fulfill({ json: booking });
+      if (journey && showBooking && path.endsWith('/reservations/'))
+        return r.fulfill({
+          json: { results: [booking], count: 1, next: null },
+        });
+      if (journey && path.endsWith('/related/'))
+        return r.fulfill({
+          json: {
+            results: plates
+              .filter((p) => p.store_id === 1 && p.id !== 1)
+              .slice(0, 3),
+          },
+        });
+      if (journey && path.endsWith('/reservations/'))
+        return r.fulfill({ json: { count: 0, results: [], next: null } });
+      if (journey && path.endsWith('/system-support/'))
+        return r.fulfill({
+          json: {
+            support_email: 'support@example.test',
+            support_phone: '0000000000',
+            support_whatsapp: '0000000000',
+          },
+        });
+      if (journey && path.endsWith('/currencies/regional/'))
+        return r.fulfill({
+          json: { per_tzs: { KES: 0.05 }, date: '2026-12-10' },
+        });
+      if (path.endsWith('/orders/sample/'))
+        return r.fulfill({
+          json: {
+            id: 71,
+            public_id: 'sample',
+            code: 'CHP-DEMO-001',
+            store_name: 'Upanga Artisan Caf\u00e9',
+            state: 'AWAITING_PAYMENT',
+            store_phone: '0000000000',
+            total_amount: '9500',
+            fulfillment_mode: 'PICKUP',
+            items: [
+              {
+                id: 4,
+                quantity: 1,
+                product: { id: 1, name: 'Smash burger' },
+                unit_price: '9500',
+              },
+            ],
+          },
+        });
+      if (path === '/media/demo.svg')
+        return r.fulfill({
+          contentType: 'image/svg+xml',
+          body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96"><rect width="96" height="96" fill="#ffce80"/><circle cx="48" cy="36" r="33" fill="#37202b"/><circle cx="53" cy="15" r="15" fill="#41242c"/><path d="M6 96Q9 69 44 68Q85 65 90 96Z" fill="#176958"/><path d="M37 58V73Q49 86 59 73V58" fill="#93533e"/><path d="M23 39Q42 39 54 21Q60 35 73 38V48A25 25 0 0 1 23 48Z" fill="#b86c4b"/><circle cx="37" cy="46" r="3" fill="#301722"/><circle cx="59" cy="46" r="3" fill="#301722"/><path d="M39 56Q48 66 57 56Z" fill="white"/></svg>',
+        });
       if (!journey && path.includes('/reviews/'))
         return r.fulfill({ json: { count: 0, results: [], next: null } });
       if (
@@ -424,6 +510,7 @@ module.exports = async function homePreview({ browser, bundle, out }) {
               first_name: journey ? 'Asha' : 'Demo',
               ...(journey
                 ? {
+                    profile_picture: '/media/demo.svg',
                     review_display_name: 'Asha M.',
                     last_name: 'Moshi',
                     email: 'sample@example.test',
@@ -632,6 +719,16 @@ module.exports = async function homePreview({ browser, bundle, out }) {
         await tap('Attach payment receipt');
         await tap('Place order');
         await see('Waiting for the store to confirm payment.');
+        await capture('confirmation');
+        await tap('Preview SMS');
+        await tap('Copy message');
+        await see('Copied');
+        assert.doesNotMatch(
+          await page.evaluate(() => window.copied),
+          /peanuts|milk|TEST-ONLY|allergic/i,
+        );
+        await capture('sms');
+        await tap('Keep browsing');
         assert.equal(submissions.length, 1);
         assert.match(submissions[0].raw, /Allergic to: Peanuts, Milk/);
         assert.ok(submissions[0].key);
@@ -647,6 +744,9 @@ module.exports = async function homePreview({ browser, bundle, out }) {
         await tap('Attach payment receipt');
         await tap('Place order');
         await see('Waiting for the store to confirm payment.');
+        await tap('Track order');
+        await see('CHP-DEMO-001');
+        await capture('track-live');
         assert.equal(submissions.length, 2);
         assert.doesNotMatch(submissions[1].raw, /allergy|peanuts|milk/i);
         assert.notEqual(submissions[1].key, submissions[0].key);
@@ -656,10 +756,48 @@ module.exports = async function homePreview({ browser, bundle, out }) {
       await see('Smash burger');
       if (journey) {
         await checkNavigation();
+        await tab('You').locator('img').first().waitFor({ state: 'attached' });
         await capture('chapuu-home');
+        await tab('Search').click();
+        await page.getByRole('textbox').fill('burger');
+        await button('Filters').click();
+        await tap('Products');
+        await tap('Nearest first');
+        await tap('10 km');
+        await capture('filters');
+        await tap('TSh 10,000');
+        await tap('15 min');
+        await capture('budget');
+        await button('Show results').click();
+        await see('Smash burger');
+        assert.ok(
+          urls.some((u) =>
+            [
+              'type=products',
+              'max_price=10000',
+              'max_prep=15',
+              'sort=distance',
+              'radius=10',
+            ].every((v) => u.includes(v)),
+          ),
+        );
+        await capture('filtered');
+        await tab('Home').click();
+        await see('Quick Bites');
         await page.getByTestId('store-cover').first().click();
         await see('Reserve a table');
         await capture('store');
+        await tap('Reserve a table');
+        await see('Guests');
+        await capture('reserve');
+        await button('Back').last().click();
+        await button('View photo').last().click();
+        await see('Gallery · 1 / 1');
+        await capture('photo');
+        await button('Close').last().click();
+        await tap('Info');
+        await capture('store-info');
+        await tap('Menu');
         await page.getByTestId('store-rating').click();
         await see('Amina K.');
         await capture('reviews');
@@ -677,6 +815,11 @@ module.exports = async function homePreview({ browser, bundle, out }) {
         await see('Amina K.');
         await page.waitForTimeout(480);
         await capture('product-reviews');
+        await see('Related products');
+        await page
+          .getByText('Related products', { exact: true })
+          .scrollIntoViewIfNeeded();
+        await capture('related');
         assert.equal(await page.getByText('Salim M.').count(), 0);
         await button('Add to cart').click();
         await see('Review order');
@@ -691,6 +834,7 @@ module.exports = async function homePreview({ browser, bundle, out }) {
         await capture('edited');
         await button('Scan QR code').click();
         await page.waitForFunction(() => !!window.scan);
+        await capture('scanner');
         await page.evaluate(() =>
           window.scan('https://chapuu.com/scan?store=1&table=8'),
         );
@@ -796,6 +940,30 @@ module.exports = async function homePreview({ browser, bundle, out }) {
           },
         ]);
         assert.equal(await button('Publish review').count(), 0);
+        await button('Print receipt').click();
+        const html = await page.evaluate(() => window.printPreview);
+        assert.match(html, /CHP-12DEC26-10237/);
+        assert.match(html, /TSh 9,500/);
+        assert.doesNotMatch(html, /PRIVATE_NOTE|PRIVATE_PIN/);
+        const printed = await browser.newPage();
+        await printed.setViewportSize({ width: 390, height: 430 });
+        await printed.setContent(html);
+        await printed.screenshot({
+          path: resolve(out, 'Chapuu-discover-print.png'),
+        });
+        await printed.close();
+        await button('Order again').click();
+        await see('Review order');
+        await see('TSh 33,600');
+        await capture('reorder');
+        await tab('Orders').click();
+        await see('My reservations');
+        await capture('orders');
+        await tap('My reservations');
+        await see('Browse nearby');
+        await capture('my-bookings');
+        showBooking = true;
+        await button('Back').last().click();
         await tab('You').click();
         await see('Asha M.');
         await capture('profile');
@@ -803,12 +971,55 @@ module.exports = async function homePreview({ browser, bundle, out }) {
         await see('Save changes');
         await capture('edit-profile');
         await button('Close').click();
+        await tap('My reservations');
+        await page
+          .getByRole('button', { name: /Upanga Artisan/ })
+          .last()
+          .waitFor();
+        await capture('booking-list');
+        await page
+          .getByRole('button', { name: /Upanga Artisan/ })
+          .last()
+          .click();
+        await see('Pre-order food');
+        await capture('booking-detail');
+        const arrival = await page
+          .getByText(/ · \d\d:\d\d EAT/)
+          .last()
+          .innerText();
+        await tap('Pre-order food');
+        await page.getByLabel('Search this store').waitFor();
+        await capture('preorder');
+        assert.ok((await page.locator('body').innerText()).includes(arrival));
+        await button('Back').last().click();
+        await tab('You').click();
+        await tap('Read the terms');
+        await capture('terms');
+        await button('Close').last().click();
+        await tap('Help and support');
+        await tap('How do I reserve a table?');
+        await see('support@example.test');
+        await capture('faq');
+        await button('Close').last().click();
         await tap('Order alerts');
         await tap('Enable alerts');
         await see('Turn off alerts');
+        await capture('alerts');
         await button('Close').click();
+        await tap('Display currency');
+        await tap('KES · KSh');
+        await capture('currency');
+        await button('Close').last().click();
+        await page.getByRole('tab', { name: /Cart/ }).click();
+        await see('KSh 1,680.00');
+        await capture('converted');
+        await tab('You').click();
+        await tap('Display currency');
+        await tap('TZS · TSh');
+        await button('Close').last().click();
         await tap('Appearance');
         await tap('Light');
+        await capture('appearance');
         await button('Close').click();
         await checkHomeMark();
         await capture('profile-light');
@@ -820,6 +1031,7 @@ module.exports = async function homePreview({ browser, bundle, out }) {
         continue;
       }
       await checkNavigation();
+      assert.ok((await tab('You').innerText()).includes('D'));
       await capture('account');
       await tab('Search').click();
       await page.getByRole('textbox').waitFor();

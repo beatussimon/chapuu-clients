@@ -7,7 +7,12 @@ const assert = require('node:assert/strict');
 const out = process.argv[2];
 if (!out) throw Error('Specify the output directory');
 const adapters = {
-  'expo-haptics': 'export const ImpactFeedbackStyle={Light:"light"},impactAsync=async()=>{}',
+  'expo-print':
+    'export const printAsync=async ({html})=>{window.printPreview=html}',
+  'expo-clipboard':
+    'export const setStringAsync=async text=>{window.copied=text;return true}',
+  'expo-haptics':
+    'export const ImpactFeedbackStyle={Light:"light"},impactAsync=async()=>{}',
   'expo-notifications': `export const setNotificationChannelAsync=async()=>{},AndroidImportance={DEFAULT:3},setNotificationHandler=()=>{},getPermissionsAsync=async()=>({granted:true}),requestPermissionsAsync=getPermissionsAsync,addNotificationResponseReceivedListener=()=>({remove(){}}),scheduleNotificationAsync=async()=>''`,
   'expo-camera': `import React from 'react';import {View} from 'react-native'; export const useCameraPermissions=()=>[{granted:true},async()=>({granted:true}),async()=>({granted:true})]; export function CameraView({onBarcodeScanned,style}){React.useEffect(()=>{window.scan=data=>onBarcodeScanned?.({data});return ()=>{delete window.scan}},[onBarcodeScanned]);return <View style={style}/>}`,
   'expo-crypto': 'export const randomUUID=()=>crypto.randomUUID()',
@@ -157,7 +162,10 @@ const adapters = {
           });
         if (u.hostname !== '127.0.0.1') return r.abort();
         const path = u.pathname;
-        if(path.includes('/reviews/'))return r.fulfill({json:{count:0,results:[],next:null}});
+        if (path.endsWith('/system-support/'))
+          return r.fulfill({ json: { support_email: 'support@example.test' } });
+        if (path.includes('/reviews/'))
+          return r.fulfill({ json: { count: 0, results: [], next: null } });
         const json = path.includes('token/')
           ? { access: 'test', refresh: 'test' }
           : path.includes('/preferences/')
@@ -327,6 +335,10 @@ const adapters = {
       await capture('item');
       await tap('Sign in to continue with your cart.');
       await capture('login');
+      await tap('Forgot password?');
+      await page.getByText(/support@example.test/).waitFor();
+      await capture('recovery');
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
       await tap('Create an account');
       await capture('registration');
       await page.getByLabel('First name', { exact: true }).fill('Demo');

@@ -23,6 +23,8 @@ import { post, authenticate } from '../src/session';
 import { WEB_URL } from '../src/config';
 import type { MessageKey } from '@chapuu/shared/i18n';
 
+import { useResource } from '../src/catalogResource';
+import { supportEmail } from '../src/Help';
 type Step = 'login' | 'details' | 'account' | 'help' | 'work';
 const initial = {
   first_name: '',
@@ -79,6 +81,10 @@ export default function SignIn() {
     if (step === 'login') exit();
     else move(step === 'account' ? 'details' : 'login');
   }
+  const { data: contacts, refreshing: contactLoading } = useResource<{
+    support_email?: string;
+  }>(step === 'help' ? 'system-support/' : '');
+  const contact = supportEmail(contacts);
   const fields: Field[] =
     step === 'details'
       ? ['first_name', 'last_name', 'email', 'phone_number']
@@ -100,7 +106,9 @@ export default function SignIn() {
     }
     if (step === 'help') {
       url(
-        'mailto:support@chapuu.co.tz?subject=Chapuu&body=' +
+        'mailto:' +
+          contact +
+          '?subject=Chapuu&body=' +
           encodeURIComponent(
             t('draft') + '\n' + t('username') + ' ' + clean('username'),
           ),
@@ -327,7 +335,7 @@ export default function SignIn() {
                 <Text
                   style={{ color: muted, textAlign: 'center', lineHeight: 23 }}
                 >
-                  {t('recovery') + ' support@chapuu.co.tz'}
+                  {t('recovery') + ' ' + contact}
                 </Text>
               )}
               {step === 'account' && (
@@ -610,7 +618,7 @@ export default function SignIn() {
             )}
             <View style={{ gap: 12 }}>
               <Button
-                disabled={busy}
+                disabled={busy || (step === 'help' && contactLoading)}
                 label={t(
                   busy
                     ? step === 'account'

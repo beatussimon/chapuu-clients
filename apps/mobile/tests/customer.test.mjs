@@ -396,6 +396,17 @@ test('QR destinations accept Chapuu links and reject ambiguous tables, embedded 
   const parse = (path) => destination(path, 'http://127.0.0.1:5173');
   const url = 'https://chapuu.com';
   const uuid = '00000000-0000-4000-8000-000000000012';
+  for (const path of [
+    '/verify/order/',
+    '/order/track/',
+    '/order/details/',
+    '/order/confirmation/',
+  ]) {
+    assert.deepEqual(parse(url + path + uuid), { order: uuid });
+    assert.deepEqual(parse(url + path + '72'), { order: '72' });
+    assert.equal(parse(url + path + 'bad'), null);
+    assert.equal(parse('https://example.test' + path + uuid), null);
+  }
   assert.deepEqual(parse(url + '/@Upanga'), {
     store: '@upanga',
     action: 'menu',

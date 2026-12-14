@@ -20,7 +20,7 @@ import {
 } from 'lucide-react-native';
 import { useApp } from './AppState';
 import type { MessageKey } from '@chapuu/shared/i18n';
-import { uri, money } from './catalogResource';
+import { uri } from './catalogResource';
 import { Favorite, QuickAdd, useSaved } from './CardActions';
 import { activePercent, salePrice } from '../../web/src/utils/pricing/price.js';
 import type { Shop, Dish, Collection } from './discoveryData';
@@ -139,7 +139,11 @@ export const columnCount = (width: number) =>
 export const cardSize = (width: number) =>
   Math.floor((width - 36 - 12 * (columnCount(width) - 1)) / columnCount(width));
 function Price({ dish }: { dish: Dish }) {
-  const { ink, accent } = useApp();
+  const {
+    ink,
+    accent,
+    currency: { format: money },
+  } = useApp();
   const [, tick] = useState(0);
   const now = Date.now(),
     percent = activePercent(dish, now);

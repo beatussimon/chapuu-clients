@@ -4,6 +4,7 @@ import {
   validReference,
 } from '../../web/src/utils/publicLinks.js';
 export type Destination =
+  | { order: string }
   | { store: string; table?: string; action: 'review' | 'reserve' | 'menu' }
   | { product: string | number };
 
@@ -27,6 +28,14 @@ export function destination(
       return null;
     const path = url.pathname.replace(/\/$/, '');
     const parts = path.split('/');
+    if (
+      parts.length === 4 &&
+      validReference(parts[3]) &&
+      ((parts[1] === 'verify' && parts[2] === 'order') ||
+        (parts[1] === 'order' &&
+          ['track', 'details', 'confirmation'].includes(parts[2])))
+    )
+      return { order: parts[3] };
     if (parts.length === 3 && parts[1] === 'products') {
       const product = productReference(parts[2]);
       return product ? { product } : null;

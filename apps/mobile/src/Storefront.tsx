@@ -32,6 +32,8 @@ import { Favorite } from './CardActions';
 import { DishCard, cardSize, columnCount } from './Rails';
 import type { Shop, Dish } from './discoveryData';
 import { storePath } from '../../web/src/utils/publicLinks.js';
+import { arrivalLabel } from './booking';
+import { Gallery } from './Gallery';
 import { Reviews } from './Reviews';
 
 export type Place = Shop & {
@@ -56,6 +58,8 @@ type MenuItem = Dish & {
 };
 type Props = {
   place: Place;
+  preorder?: string;
+  endPreorder: () => void;
   back: () => void;
   open: (item: Dish) => void;
   reserve: (store: Shop) => void;
@@ -63,6 +67,8 @@ type Props = {
   table?: string;
 };
 export function Storefront({
+  preorder,
+  endPreorder,
   place,
   back,
   open,
@@ -70,8 +76,9 @@ export function Storefront({
   orders,
   table,
 }: Props) {
-  const { ink, bg, card, muted, accent, t, motion } = useApp();
+  const { ink, bg, card, muted, accent, t, motion, locale } = useApp();
   const { width } = useWindowDimensions();
+  const [zoom, showPhoto] = useState<number>();
   const [panel, view] = useState(place.panel === 'info' ? 'info' : 'menu');
   const [reading, read] = useState(place.panel === 'reviews');
   const [query, search] = useState('');
@@ -106,6 +113,10 @@ export function Storefront({
     [products, query, current],
   );
   const image = uri(info.image_url || place.image_url);
+  const photos = [
+    image,
+    ...(info.gallery_images || []).map((g) => uri(g.image_url)),
+  ].filter((u): u is string => !!u);
   const cols = columnCount(width),
     size = cardSize(width);
   const rating = Number(info.avg_rating);
@@ -184,12 +195,20 @@ export function Storefront({
             borderRadius: 24,
           }}
         >
-          <Image
-            source={image ? { uri: image } : require('../assets/logo.png')}
-            contentFit={image ? 'cover' : 'contain'}
-            tintColor={image ? undefined : muted}
-            style={{ width: '100%', height: '100%', borderRadius: 24 }}
-          />
+          <Pressable
+            disabled={!photos.length}
+            accessibilityRole="button"
+            accessibilityLabel={t('expandPhoto')}
+            onPress={() => showPhoto(0)}
+            style={{ width: '100%', height: '100%' }}
+          >
+            <Image
+              source={image ? { uri: image } : require('../assets/logo.png')}
+              contentFit={image ? 'cover' : 'contain'}
+              tintColor={image ? undefined : muted}
+              style={{ width: '100%', height: '100%', borderRadius: 24 }}
+            />
+          </Pressable>
           <Favorite item={info} store />
         </View>
         <View style={{ flex: 1, gap: 6 }}>
@@ -262,7 +281,30 @@ export function Storefront({
           </View>
         </View>
       </View>
-      {info.accepts_reservations && (
+      {typeof info.working_hours === 'string' &&
+        !!info.working_hours &&
+        panel === 'menu' && (
+          <Text style={{ color: muted, fontSize: 14 }}>
+            {t('workingTime')} · {info.working_hours}
+          </Text>
+        )}
+      {preorder && (
+        <View
+          style={{
+            gap: 8,
+            backgroundColor: card,
+            padding: 16,
+            borderRadius: 20,
+          }}
+        >
+          <Text style={label}>
+            {t('arrivalPlan')} · {arrivalLabel(preorder, locale)}
+          </Text>
+          <Text style={{ color: muted }}>{t('separateMeal')}</Text>
+          <Button secondary label={t('endPlan')} onPress={endPreorder} />
+        </View>
+      )}
+      {!preorder && info.accepts_reservations && (
         <Pressable
           accessibilityRole="button"
           onPress={() => reserve(info)}
@@ -485,7 +527,14 @@ export function Storefront({
                 {info.gallery_images.map(
                   (img, i) =>
                     uri(img.image_url) && (
-                      <View key={i} style={{ width: size, gap: 6 }}>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() =>
+                          showPhoto(photos.indexOf(uri(img.image_url)!))
+                        }
+                        key={i}
+                        style={{ width: size, gap: 6 }}
+                      >
                         <Image
                           source={{ uri: uri(img.image_url) }}
                           style={{
@@ -495,7 +544,7 @@ export function Storefront({
                           }}
                         />
                         <Text style={{ color: muted }}>{img.caption}</Text>
-                      </View>
+                      </Pressable>
                     ),
                 )}
               </ScrollView>
@@ -544,6 +593,13 @@ export function Storefront({
           <DishCard inStore dish={item} width={size} onOpen={open} />
         )}
       />
+      {zoom !== undefined && photos[zoom] && (
+        <Gallery
+          photos={photos}
+          initial={zoom}
+          close={() => showPhoto(undefined)}
+        />
+      )}
       {reading && (
         <Modal
           transparent

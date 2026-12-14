@@ -6,19 +6,22 @@ import {
   ScrollView,
   TextInput,
   Modal,
-  Linking,
   KeyboardAvoidingView,
+  ActivityIndicator,
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronRight, X } from 'lucide-react-native';
-import { Image } from 'expo-image';
+import { Help } from './Help';
+import { useSavedCount } from './CardActions';
+import { useResource } from './catalogResource';
+import { Avatar } from './Avatar';
 import { useRouter } from 'expo-router';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { File } from 'expo-file-system';
 import { Button, Language, useApp } from './AppState';
-import { uri } from './catalogResource';
+
 import { apiFetch, type Customer } from './session';
 import { usePreferences } from './PreferencesGate';
 import type { useAlerts } from './alerts';
@@ -44,6 +47,8 @@ export function Account({ orders, book, favorites, alerts }: Props) {
     motion,
     theme,
     setTheme,
+    currency,
+    setCurrency,
   } = useApp();
   const { prefs, edit } = usePreferences();
   const nav = useRouter();
@@ -53,9 +58,13 @@ export function Account({ orders, book, favorites, alerts }: Props) {
     | 'accountHelp'
     | 'terms'
     | 'appearance'
+    | 'displayCurrency'
     | null
   >(null);
-  const [problem, fail] = useState(false);
+  const saved = useSavedCount();
+  const { data: history } = useResource<
+    { count?: number; results?: unknown[] } | unknown[]
+  >(user ? 'orders/?page_size=1' : '', true);
   const text = { color: ink, fontSize: 16, fontWeight: '600' } as const;
   const small = { color: muted, fontSize: 14, lineHeight: 20 };
   const group = {
@@ -64,7 +73,7 @@ export function Account({ orders, book, favorites, alerts }: Props) {
     paddingHorizontal: 18,
     paddingVertical: 5,
   };
-  const img = uri(user?.profile_picture);
+
   const link = (title: string, action: () => void, value?: string) => (
     <Pressable
       accessibilityRole="button"
@@ -83,7 +92,10 @@ export function Account({ orders, book, favorites, alerts }: Props) {
       <ChevronRight color={muted} size={18} />
     </Pressable>
   );
-  const close = () => show(null);
+  const close = () => {
+    currency.open(false);
+    show(null);
+  };
   return (
     <ScrollView
       contentContainerStyle={{
@@ -106,31 +118,7 @@ export function Account({ orders, book, favorites, alerts }: Props) {
         <>
           <View style={[group, { paddingVertical: 17, gap: 12 }]}>
             <View style={row}>
-              {img ? (
-                <Image
-                  source={{ uri: img }}
-                  style={{ width: 58, height: 58, borderRadius: 29 }}
-                />
-              ) : (
-                <View
-                  style={{
-                    backgroundColor: accent + '22',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    width: 58,
-                    height: 58,
-                    borderRadius: 29,
-                  }}
-                >
-                  <Text
-                    style={{ color: accent, fontWeight: '700', fontSize: 22 }}
-                  >
-                    {(user.first_name || user.username)
-                      .slice(0, 1)
-                      .toUpperCase()}
-                  </Text>
-                </View>
-              )}
+              <Avatar user={user} size={58} />
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={[text, { fontSize: 19 }]}>
                   {[user.first_name, user.last_name]
@@ -176,9 +164,16 @@ export function Account({ orders, book, favorites, alerts }: Props) {
             )}
           </View>
           <View style={group}>
-            {link(t('orders'), orders)}
+            {link(
+              t('orders'),
+              orders,
+              (Array.isArray(history)
+                ? history.length
+                : (history?.count ?? history?.results?.length)
+              )?.toLocaleString(locale),
+            )}
             {link(t('myBookings'), book)}
-            {link(t('favorites'), favorites)}
+            {link(t('favorites'), favorites, String(saved))}
             {link(
               t('alertsTitle'),
               () => show('alertsTitle'),
@@ -202,6 +197,14 @@ export function Account({ orders, book, favorites, alerts }: Props) {
           <Text style={text}>{t('language')}</Text>
           <Language />
         </View>
+        {link(
+          t('displayCurrency'),
+          () => {
+            currency.open(true);
+            show('displayCurrency');
+          },
+          currency.code,
+        )}
         {link(
           t('appearance'),
           () => show('appearance'),
@@ -270,6 +273,59 @@ export function Account({ orders, book, favorites, alerts }: Props) {
                 {page === 'changeDetails' && user && (
                   <EditProfile user={user} close={close} />
                 )}
+                {page === 'displayCurrency' && (
+                  <>
+                    <Text style={small}>{t('displayHint')}</Text>
+                    {[
+                      ['auto', t('currencyAuto') + ' · ' + currency.local],
+                      ...currency.options.map(([, , code, symbol]) => [
+                        code,
+                        code === symbol ? code : code + ' · ' + symbol,
+                      ]),
+                    ].map(([code, label]) => (
+                      <Pressable
+                        key={code}
+                        accessibilityRole="radio"
+                        accessibilityState={{
+                          checked: currency.choice === code,
+                        }}
+                        onPress={() => setCurrency(code)}
+                        style={[group, row, { minHeight: 56 }]}
+                      >
+                        <Text
+                          style={[
+                            text,
+                            {
+                              flex: 1,
+                              color: code === currency.choice ? accent : ink,
+                            },
+                          ]}
+                        >
+                          {label}
+                        </Text>
+                        {currency.choice === code && (
+                          <Text style={{ color: accent, fontSize: 18 }}>✓</Text>
+                        )}
+                      </Pressable>
+                    ))}
+                    {currency.unavailable && (
+                      <Text style={small}>{t('currencyMissing')}</Text>
+                    )}
+                    {currency.refreshing ? (
+                      <ActivityIndicator color={accent} />
+                    ) : currency.error ? (
+                      <Button
+                        label={t('retry')}
+                        secondary
+                        onPress={currency.retry}
+                      />
+                    ) : currency.date ? (
+                      <Text style={small}>
+                        {t('ratesOn')} · {currency.date}
+                      </Text>
+                    ) : null}
+                  </>
+                )}
                 {page === 'appearance' &&
                   (['auto', 'light', 'dark'] as const).map((key) => (
                     <Button
@@ -322,24 +378,7 @@ export function Account({ orders, book, favorites, alerts }: Props) {
                       </Text>
                     </View>
                   ))}
-                {page === 'accountHelp' && (
-                  <>
-                    <Text style={text}>{t('orderIssues')}</Text>
-                    <Text style={small}>{t('orderIssuesHint')}</Text>
-                    <Text selectable style={text}>
-                      support@chapuu.co.tz
-                    </Text>
-                    <Button
-                      label={t('supportMail')}
-                      onPress={() =>
-                        Linking.openURL('mailto:support@chapuu.co.tz').catch(
-                          () => fail(true),
-                        )
-                      }
-                    />
-                    {problem && <Text style={small}>{t('actionFailed')}</Text>}
-                  </>
-                )}
+                {page === 'accountHelp' && <Help />}
               </ScrollView>
             </KeyboardAvoidingView>
           </SafeAreaView>
@@ -443,7 +482,7 @@ function EditProfile({ user, close }: { user: Customer; close: () => void }) {
       wait(false);
     }
   }
-  const avatar = photo || uri(user.profile_picture);
+
   return (
     <>
       <Pressable
@@ -458,12 +497,7 @@ function EditProfile({ user, close }: { user: Customer; close: () => void }) {
           justifyContent: 'center',
         }}
       >
-        {avatar && (
-          <Image
-            source={{ uri: avatar }}
-            style={{ width: 76, height: 76, borderRadius: 38 }}
-          />
-        )}
+        <Avatar user={user} size={76} preview={photo} />
         <Text style={{ fontSize: 16, color: accent, fontWeight: '600' }}>
           {t('chooseAvatar')}
         </Text>

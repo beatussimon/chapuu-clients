@@ -18,6 +18,8 @@ import {
 } from 'react-native';
 import { ArrowLeft, ChevronRight, RefreshCw, X } from 'lucide-react-native';
 import { Image } from 'expo-image';
+import { OrderActions } from './OrderActions';
+import type { useCart } from './cart';
 import { RatingPicker } from './RatingPicker';
 import { Button, useApp } from './AppState';
 import { reportOrders } from './alerts';
@@ -641,19 +643,30 @@ function Ratings({
 }
 type Page = { results: Purchase[]; next: string | null };
 type Props = {
+  cart: ReturnType<typeof useCart>;
+  onCart: () => void;
+  menu: (s: { id: number; name: string }) => void;
   initialHistory?: boolean;
-  received?: string;
-  clearReceived: () => void;
+  reference?: string;
+  onBookings: () => void;
+  onExplore: () => void;
+  onLive: (value: boolean) => void;
 };
 export function OrderCenter({
+  cart,
+  onCart,
+  menu,
   initialHistory = false,
-  received,
-  clearReceived,
+  reference,
+  onBookings,
+  onExplore,
+  onLive,
 }: Props) {
   const { ink, bg, muted, accent, card, t, locale } = useApp();
   const [history, past] = useState(initialHistory);
   const [page, turn] = useState(1);
   const [detail, open] = useState<Purchase>();
+  const [direct, setDirect] = useState(reference);
   const [foreground, activate] = useState(
     !AppState.currentState || AppState.currentState === 'active',
   );
@@ -662,7 +675,11 @@ export function OrderCenter({
     (history ? 'history=true' : 'exclude_inactive=true') +
     '&page_size=12&page=' +
     page;
-  const path = detail ? orderPath(detail) : listPath;
+  const path = direct
+    ? 'orders/' + encodeURIComponent(direct) + '/'
+    : detail
+      ? orderPath(detail)
+      : listPath;
   const { data, error, refreshing, retry } = useResource<
     Page | Purchase | Purchase[]
   >(path, true);
@@ -673,18 +690,25 @@ export function OrderCenter({
         ? data
         : data.results;
   const hasNext = data && 'next' in data && !!data.next;
-  const fresh = data && 'state' in data ? data : undefined;
+  const fresh =
+    data &&
+    'state' in data &&
+    (!direct || data.public_id === direct || String(data.id) === direct)
+      ? data
+      : undefined;
   const order = fresh || detail;
-  const confirmed = list?.find((o) => o.code === received);
+  useEffect(() => {
+    if (!history && list) onLive(list.some((o) => !terminal(o)));
+  }, [history, list, onLive]);
   const live = order
     ? !terminal(order)
     : !history && !!list?.some((o) => !terminal(o));
-  const delay = nextRefresh(!!detail, live, error);
+  const delay = nextRefresh(!!(detail || direct), live, error);
   const refresh = useRef(retry);
   refresh.current = retry;
   const dismiss = () => {
     open(undefined);
-    clearReceived();
+    setDirect(undefined);
   };
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
@@ -704,17 +728,17 @@ export function OrderCenter({
     if (orders?.length) void reportOrders(orders);
   }, [data, foreground, history, fresh, list]);
   useEffect(() => {
-    if (!detail || Platform.OS !== 'android') return;
+    if ((!detail && !direct) || Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       dismiss();
       return true;
     });
     return () => sub.remove();
-  }, [detail, clearReceived]);
+  }, [detail, direct]);
   const switchView = (value: boolean) => {
     past(value);
     turn(1);
-    clearReceived();
+    setDirect(undefined);
   };
   const refreshButton = (
     <Pressable
@@ -737,6 +761,19 @@ export function OrderCenter({
       <Button label={t('retry')} onPress={retry} />
     </Panel>
   );
+  if (direct && !order)
+    return (
+      <View style={{ padding: 20, gap: 16 }}>
+        <Button secondary label={t('back')} onPress={dismiss} />
+        {error ? (
+          banner
+        ) : data ? (
+          <Note>{t('unavailable')}</Note>
+        ) : (
+          <ActivityIndicator color={accent} />
+        )}
+      </View>
+    );
   return (
     <KeyboardAvoidingView
       style={styles.page}
@@ -803,6 +840,15 @@ export function OrderCenter({
               refresh={retry}
             />
             <Receipt order={order} />
+            {fresh && !error && (
+              <OrderActions
+                key={fresh.id}
+                cart={cart}
+                order={fresh}
+                showCart={onCart}
+                menu={() => menu({ id: fresh.store, name: fresh.store_name })}
+              />
+            )}
             <Visit order={order} />
           </>
         ) : (
@@ -853,39 +899,7 @@ export function OrderCenter({
                 </Pressable>
               ))}
             </View>
-            {!!received && !history && (
-              <View
-                style={[
-                  styles.row,
-                  {
-                    backgroundColor: accent + '19',
-                    padding: 16,
-                    borderRadius: 20,
-                  },
-                ]}
-              >
-                <View style={{ flex: 1, gap: 6 }}>
-                  <Text
-                    accessibilityLiveRegion="polite"
-                    style={[styles.strong, { color: accent }]}
-                  >
-                    {t('pickupSuccess')} · {received}
-                  </Text>
-                  {(!confirmed ||
-                    ['CREATED', 'AWAITING_PAYMENT', 'PENDING'].includes(
-                      confirmed.state,
-                    )) && <Note>{t('paymentPending')}</Note>}
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t('close')}
-                  style={styles.icon}
-                  onPress={clearReceived}
-                >
-                  <X color={ink} size={17} />
-                </Pressable>
-              </View>
-            )}
+            <Button secondary label={t('myBookings')} onPress={onBookings} />
             {banner}
             {!list &&
               !error &&
@@ -917,7 +931,7 @@ export function OrderCenter({
                   <View style={{ height: 44 }} />
                 </Panel>
               ))}
-            {list?.length === 0 && !received && !error && (
+            {list?.length === 0 && !error && (
               <View
                 style={{
                   alignItems: 'center',
@@ -927,6 +941,7 @@ export function OrderCenter({
                 }}
               >
                 <Subhead>{t(history ? 'orderEmpty' : 'oEmpty')}</Subhead>
+                <Button label={t('exploreAgain')} onPress={onExplore} />
                 {!history && (
                   <Text
                     style={[
@@ -952,7 +967,7 @@ export function OrderCenter({
                 ].join(', ')}
                 onPress={() => {
                   open(o);
-                  clearReceived();
+                  setDirect(undefined);
                 }}
                 style={({ pressed }) => [
                   styles.card,

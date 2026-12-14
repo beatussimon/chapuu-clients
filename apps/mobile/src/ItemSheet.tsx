@@ -26,7 +26,9 @@ import {
 } from 'lucide-react-native';
 import { Button, useApp } from './AppState';
 import { Favorite } from './CardActions';
-import { money, uri } from './catalogResource';
+import { uri } from './catalogResource';
+import { Gallery } from './Gallery';
+import { ProductLocation, Related } from './Related';
 import { Reviews } from './Reviews';
 import type { Line, Product, Selections } from './cart';
 import {
@@ -56,6 +58,7 @@ type Props = {
   editing?: Line;
   lines: Line[];
   orders: () => void;
+  related: (d: Dish) => void;
 };
 export function ItemSheet({
   product: p,
@@ -71,9 +74,21 @@ export function ItemSheet({
   editing,
   lines,
   orders,
+  related,
 }: Props) {
-  const { t, bg, ink, muted, card, accent, user, motion } = useApp();
+  const {
+    t,
+    bg,
+    ink,
+    muted,
+    card,
+    accent,
+    user,
+    motion,
+    currency: { format: money },
+  } = useApp();
   const [amount, change] = useState(editing?.quantity || 1);
+  const [zoom, showPhoto] = useState(false);
   const [photo, index] = useState(0);
   const scroll = useRef<ScrollView>(null);
   const start = useRef(0),
@@ -219,11 +234,24 @@ export function ItemSheet({
                     backgroundColor: card,
                   }}
                 >
-                  <Image
-                    source={{ uri: images[photo] }}
-                    style={{ width: size, height: size, borderRadius: 25 }}
-                    contentFit="cover"
-                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('expandPhoto')}
+                    onPress={() => showPhoto(true)}
+                  >
+                    <Image
+                      source={{ uri: images[photo] }}
+                      style={{ width: size, height: size, borderRadius: 25 }}
+                      contentFit="cover"
+                    />
+                  </Pressable>
+                  {zoom && (
+                    <Gallery
+                      photos={images}
+                      initial={photo}
+                      close={() => showPhoto(false)}
+                    />
+                  )}
                   <Favorite item={p} />
                   {!!activePercent(p) && (
                     <Text
@@ -346,8 +374,14 @@ export function ItemSheet({
                       </Text>
                     )}
                   </View>
-                  {p.volume_prices.map((tier, i) => {
-                    const next = p.volume_prices?.[i + 1]?.min_quantity;
+                  {(p.volume_prices[0].min_quantity > 1
+                    ? [
+                        { min_quantity: 1, unit_price: p.price },
+                        ...p.volume_prices,
+                      ]
+                    : p.volume_prices
+                  ).map((tier, i, tiers) => {
+                    const next = tiers[i + 1]?.min_quantity;
                     const active =
                       amount + already >= tier.min_quantity &&
                       (!next || amount + already < next);
@@ -454,6 +488,7 @@ export function ItemSheet({
                   })}
                 </View>
               ))}
+              {!editing && <ProductLocation id={p.store_id} />}
               <View
                 onLayout={(e) => {
                   start.current = e.nativeEvent.layout.y;
@@ -469,6 +504,7 @@ export function ItemSheet({
                   }}
                 />
               </View>
+              {!editing && <Related item={p} open={related} />}
             </ScrollView>
             <View style={{ gap: 10, paddingVertical: 12 }}>
               {amount > max && !unavailable && (

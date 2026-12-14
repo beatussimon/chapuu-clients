@@ -52,7 +52,7 @@ type Props = {
   initialTable?: Target;
   initialReservation?: Target;
   lines: Line[];
-  onDone: (code: string) => void;
+  onDone: (code: string, id: string) => void;
 };
 export function Pickup({
   lines,
@@ -203,7 +203,7 @@ function Review({
       if (!res.ok) throw Error();
       const result = await res.json();
       if (!result.id || !result.code) throw Error();
-      onDone(result.code);
+      onDone(result.code, String(result.public_id || result.id));
     } catch {
       fail('uncertainPickup');
     } finally {

@@ -46,10 +46,12 @@ import {
 type Props = {
   store?: { id: number; name: string };
   onClose: () => void;
+  onBrowse?: () => void;
   onPreorder?: (target: {
     storeId: number;
     id: number;
     storeName: string;
+    arrival: string;
   }) => void;
 };
 type Key = keyof typeof bookingWords;
@@ -89,7 +91,7 @@ function useBooking() {
   return { ...app, word, hint, title };
 }
 
-export function Reservations({ store, onClose, onPreorder }: Props) {
+export function Reservations({ store, onClose, onPreorder, onBrowse }: Props) {
   const { bg, ink, muted, card, motion, t, word, hint } = useBooking();
   const [screen, go] = useState<Screen>(
     store ? { name: 'plan', id: store.id } : { name: 'list', page: 1 },
@@ -135,6 +137,18 @@ export function Reservations({ store, onClose, onPreorder }: Props) {
   }
   const refresh = useRef(reload);
   refresh.current = reload;
+  const watching =
+    (!!detail.data &&
+      detail.data.status === 'PENDING' &&
+      !!detail.data.reference) ||
+    !!list.data?.results.some((b) => b.status === 'PENDING' && !!b.reference);
+  useEffect(() => {
+    if (!watching) return;
+    const tick = setInterval(() => {
+      if (AppState.currentState === 'active') refresh.current();
+    }, 30000);
+    return () => clearInterval(tick);
+  }, [watching]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') refresh.current();
@@ -299,7 +313,14 @@ export function Reservations({ store, onClose, onPreorder }: Props) {
                 )}
               {screen.name === 'list' && list.data && (
                 <>
-                  {!list.data.results.length && hint(word('bookEmpty'))}
+                  {!list.data.results.length && (
+                    <>
+                      {hint(word('bookEmpty'))}
+                      {onBrowse && (
+                        <Button label={t('exploreAgain')} onPress={onBrowse} />
+                      )}
+                    </>
+                  )}
                   {list.data.results.map((b) => (
                     <Pressable
                       key={b.public_id}
@@ -1044,6 +1065,7 @@ function Details({
                 storeId: b.store,
                 id: b.id,
                 storeName: b.store_name,
+                arrival: b.reservation_time,
               })
             }
           />

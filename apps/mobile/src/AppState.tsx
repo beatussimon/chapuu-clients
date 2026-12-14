@@ -31,9 +31,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useReducedMotion } from 'react-native-reanimated';
 import { restoreSession, signOut, type Customer } from './session';
 
-export type Area = { name: string; lat: number; lng: number };
+import { useCurrency } from './currency';
+export type Area = {
+  countryCode?: string;
+  name: string;
+  lat: number;
+  lng: number;
+};
 type Theme = 'auto' | 'light' | 'dark';
 type AppStateValue = {
+  currency: ReturnType<typeof useCurrency>;
+  setCurrency: (code: string) => void;
   theme: Theme;
   setTheme: (p: Theme) => void;
   dark: boolean;
@@ -69,6 +77,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [tags, setTags] = useState(deviceTags);
   const [choice, choose] = useState<Preference>('auto');
   const [area, select] = useState<Area | null>(null);
+  const [code, selectCode] = useState('auto');
+  const currency = useCurrency(area?.countryCode, code);
   const [restored, restore] = useState(false);
   const [ready, init] = useState(false);
   const [user, login] = useState<Customer | null>(null);
@@ -78,13 +88,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (s === 'active') setTags(deviceTags());
     });
     Promise.all(
-      ['language', 'area.gps.v1', 'theme'].map((k) =>
+      ['language', 'area.gps.v1', 'theme', 'display.currency'].map((k) =>
         SecureStore.getItemAsync(k).catch(() => null),
       ),
     )
-      .then(([language, loc, style]) => {
+      .then(([language, loc, style, choice]) => {
         if (!valid) return;
         choose(preference(language));
+        if (choice) selectCode(choice);
         if (style === 'dark' || style === 'light') changeTheme(style);
         if (loc)
           try {
@@ -121,6 +132,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   return (
     <AppContext.Provider
       value={{
+        currency,
+        setCurrency: (c) => {
+          selectCode(c);
+          persist('display.currency', c);
+        },
         dark,
         motion,
         bg: dark ? '#0b0b0b' : '#fff',

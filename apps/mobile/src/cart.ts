@@ -89,5 +89,12 @@ export function useCart(owner?: string) {
     return true;
   }
   const ready = !!key && state.key === key;
-  return { ready, lines: ready ? state.lines : [], change, clearStore, failed };
+  return {
+    replace: save,
+    ready,
+    lines: ready ? state.lines : [],
+    change,
+    clearStore,
+    failed,
+  };
 }

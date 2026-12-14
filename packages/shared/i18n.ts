@@ -23,6 +23,142 @@ export function resolveLocale(
 }
 
 const words = {
+  printOrder: ['Print receipt', 'Chapisha risiti', '打印收据'],
+
+  displayCurrency: ['Display currency', 'Sarafu ya kuonyesha', '显示货币'],
+  currencyAuto: ['Automatic', 'Kiotomatiki', '自动'],
+  displayHint: [
+    'Converted prices are estimates. You pay in Tanzanian shillings (TZS).',
+    'Bei zilizobadilishwa ni makadirio. Utalipa kwa shilingi za Tanzania (TZS).',
+    '换算价格仅供参考，付款使用坦桑尼亚先令（TZS）。',
+  ],
+  ratesOn: ['Exchange rates', 'Viwango vya ubadilishaji', '汇率日期'],
+  currencyMissing: [
+    'No rate available. Showing TZS for now.',
+    'Kiwango hakipatikani. Tunaonyesha TZS kwa sasa.',
+    '暂时无法获取汇率，当前显示 TZS。',
+  ],
+
+  helpBookQ: [
+    'How do I reserve a table?',
+    'Ninahifadhije meza?',
+    '如何预订餐桌？',
+  ],
+  helpBookA: [
+    'Open the restaurant, choose Reserve a table and pick a time and party size. Check My reservations for payment and confirmation. You can order food separately.',
+    'Fungua ukurasa wa mgahawa, chagua kuhifadhi meza, muda na idadi ya watu. Angalia malipo na uthibitisho kwenye Meza nilizohifadhi. Unaweza kuagiza chakula kando.',
+    '进入餐厅页面，选择预订餐桌、时间和人数。在“我的预订”中查看付款和确认状态。餐点可另行下单。',
+  ],
+  helpWalkQ: [
+    'Can I order without a booking?',
+    'Naweza kuagiza bila kuhifadhi meza?',
+    '没有预订也可以点餐吗？',
+  ],
+  helpWalkA: [
+    'Yes. Choose pickup or delivery where offered, or scan the code at your table to dine in.',
+    'Ndiyo. Chagua kuchukua au kuletewa ikiwa huduma inapatikana, au skani msimbo wa meza ili kula hapo.',
+    '可以。选择商家提供的自取或配送服务，也可扫描桌上的二维码堂食。',
+  ],
+  helpPointsQ: [
+    'Where can I see my points?',
+    'Ninaonaje pointi zangu?',
+    '在哪里查看积分？',
+  ],
+  helpPointsA: [
+    'Your balance appears under your name in You. If a completed order is missing, contact support with the order code.',
+    'Salio linaonekana chini ya jina lako kwenye wasifu. Ikiwa agizo lililokamilika halijahesabiwa, tuma msimbo wa agizo kwa huduma kwa wateja.',
+    '在“我的”中，姓名下方会显示积分余额。若已完成订单的积分未到账，请提供订单编号联系客服。',
+  ],
+  helpPaymentQ: [
+    'Who sees my payment receipt?',
+    'Nani anaona risiti yangu?',
+    '谁能看到我的付款凭证？',
+  ],
+  helpPaymentA: [
+    'The store uses your receipt to verify payment. Never send a password, one-time code or delivery PIN to support.',
+    'Duka hutumia risiti kuthibitisha malipo. Usitume nenosiri, msimbo wa mara moja au PIN ya kupokea agizo kwa huduma kwa wateja.',
+    '商家会查看凭证以核实付款。请勿向客服透露密码、一次性验证码或收货码。',
+  ],
+  helpJoinQ: [
+    'How can I list my store?',
+    'Ninasajilije duka langu?',
+    '如何入驻？',
+  ],
+  helpJoinA: [
+    'Contact support with your store name and area to ask about joining Chapuu.',
+    'Tuma jina la duka na eneo lako kwa huduma kwa wateja ili kuuliza jinsi ya kujiunga na Chapuu.',
+    '请将店名和所在地区提供给客服，咨询如何入驻 Chapuu。',
+  ],
+  helpCall: ['Call', 'Piga simu', '致电'],
+
+  shopAddress: ['Store location', 'Mahali pa duka', '店铺位置'],
+  relatedTitle: ['Related products', 'Bidhaa zinazofanana', '相关商品'],
+  expandPhoto: ['View photo', 'Tazama picha', '查看图片'],
+
+  repeatPurchase: ['Order again', 'Agiza tena', '再来一单'],
+  checkAgain: [
+    'Check the latest menu, options and stock. Your cart is unchanged.',
+    'Angalia menyu, chaguo na bidhaa zilizopo. Kikapu chako hakijabadilika.',
+    '请查看最新菜单、选项和库存。购物车未更改。',
+  ],
+  shareSummary: [
+    'Share order summary',
+    'Shiriki muhtasari wa agizo',
+    '分享订单摘要',
+  ],
+  arrivalPlan: ['Preorder', 'Agiza mapema', '预点餐'],
+  separateMeal: [
+    'Food is paid for separately from the table deposit.',
+    'Malipo ya chakula ni tofauti na amana ya meza.',
+    '餐费与订座定金分开支付。',
+  ],
+  endPlan: ['Exit preorder', 'Acha kuagiza mapema', '退出预点餐'],
+
+  confirmSms: [
+    'Hello, I placed an order on Chapuu.',
+    'Habari, nimeagiza kupitia Chapuu.',
+    '你好，我已在 Chapuu 下单。',
+  ],
+  trackNow: ['Track order', 'Fuatilia agizo', '跟踪订单'],
+  paidInPerson: ['Paid in person.', 'Imelipwa dukani.', '已当面付款。'],
+  sellerConfirmed: [
+    'Payment confirmed by the store.',
+    'Duka limethibitisha malipo.',
+    '店铺已确认付款。',
+  ],
+  seeCurrent: [
+    'Check the latest order status.',
+    'Angalia hali ya agizo.',
+    '查看最新订单状态。',
+  ],
+  sendMessage: [
+    'Send SMS confirmation',
+    'Tuma SMS ya uthibitisho',
+    '发送确认短信',
+  ],
+  viewMessage: ['Preview SMS', 'Hakiki SMS', '预览短信'],
+  hideMessage: ['Hide SMS', 'Ficha SMS', '隐藏短信'],
+  copyMessage: ['Copy message', 'Nakili ujumbe', '复制短信'],
+  copiedMessage: ['Copied', 'Imenakiliwa', '已复制'],
+
+  filterTitle: ['Filters', 'Vichujio', '筛选'],
+  filterScope: ['Show', 'Onyesha', '显示'],
+  placesFilter: ['Places', 'Maeneo', '商家'],
+  orderFilter: ['Sort by', 'Panga kwa', '排序方式'],
+  recommendedSort: ['Recommended', 'Zilizopendekezwa', '推荐'],
+  nearestSort: ['Nearest first', 'Karibu kwanza', '距离最近'],
+  reviewedSort: ['Most reviewed', 'Maoni mengi', '评价最多'],
+  popularSort: ['Most ordered', 'Zilizoagizwa zaidi', '销量最高'],
+  alphaSort: ['Name (A–Z)', 'Jina (A–Z)', '名称 (A–Z)'],
+  distanceFilter: ['Distance', 'Umbali', '距离'],
+  whereFilter: ['Store type', 'Aina ya duka', '店铺类型'],
+  foodFilter: ['Diet', 'Lishe', '饮食'],
+  maxBudget: ['Maximum price', 'Bei ya juu', '最高价格'],
+  maxPrep: ['Ready within', 'Tayari ndani ya', '备餐时间'],
+  availabilityFilter: ['Availability', 'Upatikanaji', '营业状态'],
+  ratingFilter: ['Rating', 'Ukadiriaji', '评分'],
+  seeFiltered: ['Show results', 'Onyesha matokeo', '显示结果'],
+
   pickRating: ['Select a star rating', 'Chagua nyota', '请选择星级'],
   moodOne: ['Dissatisfied', 'Sijaridhika', '不满意'],
   moodTwo: ['Fair', 'Wastani', '一般'],

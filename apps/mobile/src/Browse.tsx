@@ -1,3 +1,4 @@
+import { FiltersButton } from './FiltersButton';
 import { useState, useRef } from 'react';
 import {
   Text,
@@ -119,7 +120,7 @@ export function Browse({
   const path = show
     ? discoveryPath(
         wide ? geo.replace(/radius=\d+/, 'radius=15') : geo,
-        filters,
+        wide ? { ...filters, radius: undefined } : filters,
         q,
         collection,
       )
@@ -129,8 +130,9 @@ export function Browse({
   const { width } = useWindowDimensions();
   const columns = columnCount(width);
   const size = cardSize(width);
-  const stores = page.results?.stores || [];
-  const products = page.results?.products || [];
+  const stores = filters.scope === 'products' ? [] : page.results?.stores || [];
+  const products =
+    filters.scope === 'stores' ? [] : page.results?.products || [];
   const empty = !!page.results && !stores.length && !products.length;
   function remember() {
     const query = q.trim();
@@ -243,6 +245,15 @@ export function Browse({
             )}
           </View>
         )}
+        <FiltersButton
+          filters={filters}
+          apply={(next) => {
+            widen(false);
+            filter(next);
+          }}
+          kind={kind}
+          collection={!!collection}
+        />
       </View>
       <Chips options={actions} />
       {categories.error ? (
@@ -423,9 +434,11 @@ export function Browse({
                   >
                     {t('noResults')}
                   </Text>
-                  {!wide && !geo.endsWith('radius=15') && (
-                    <Button label={t('widen')} onPress={() => widen(true)} />
-                  )}
+                  {!wide &&
+                    filters.radius !== '15' &&
+                    !geo.endsWith('radius=15') && (
+                      <Button label={t('widen')} onPress={() => widen(true)} />
+                    )}
                   <Button
                     secondary
                     label={t('clearAll')}

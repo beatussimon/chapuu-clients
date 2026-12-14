@@ -32,6 +32,10 @@ type Actions = {
   counts: Map<number, number>;
 };
 const Context = createContext<Actions | null>(null);
+export function useSavedCount() {
+  const { saved } = useActions();
+  return saved.products.length + saved.stores.length;
+}
 function useActions() {
   const value = useContext(Context);
   if (!value) throw Error('Missing card actions');
