@@ -192,3 +192,51 @@ test('native product and cart prices honor the same stock limits and volume tier
   assert.equal(quoteCart(final, store).subtotal, 40000);
   assert.equal(mergeCart(final, { ...line, quantity: 1 }), null);
 });
+
+const { resolveArea } = load('../src/location.ts');
+test('only rounded coordinates reach the area label provider and local state', async () => {
+  const fix = { latitude: -6.79017, longitude: 39.21319, accuracy: 1100 };
+  const area = await resolveArea(
+    async () => fix,
+    async (point) => {
+      assert.deepEqual(point, { latitude: -6.79, longitude: 39.21 });
+      return 'Ubungo';
+    },
+  );
+  assert.deepEqual(area, { lat: -6.79, lng: 39.21, name: 'Ubungo' });
+  assert.deepEqual(
+    await resolveArea(
+      async () => fix,
+      async () => {
+        throw Error('offline');
+      },
+    ),
+    { ...area, name: '' },
+  );
+});
+test('unusable readings cannot open the catalog', async () => {
+  for (const bad of [
+    { latitude: NaN },
+    { longitude: 181 },
+    { accuracy: 5555 },
+    { accuracy: -1 },
+    { accuracy: Infinity },
+  ]) {
+    await assert.rejects(
+      resolveArea(
+        async () => ({ latitude: 0, longitude: 0, accuracy: 50, ...bad }),
+        async () => '',
+      ),
+      /usable position/,
+    );
+  }
+  await assert.rejects(
+    resolveArea(
+      async () => {
+        throw Error('No signal');
+      },
+      async () => '',
+    ),
+    /No signal/,
+  );
+});

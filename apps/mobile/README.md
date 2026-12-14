@@ -14,6 +14,8 @@ Use only an isolated Django test database and sample data. The preview defaults 
 
 ## Visual checks
 
-Run node tests/preview.cjs /absolute/output/directory from apps/mobile with Playwright and Chromium available to Node. The script renders the screen components in a separate test-only React Native Web harness and exercises sign-up, location denial, cached selections and cart totals with synthetic data. It does not run in the app or create customer accounts. Use an Android emulator or physical device to validate actual layout, navigation, permissions, accessibility and frame times.
+Run node tests/preview.cjs /absolute/output/directory from apps/mobile with Playwright and Chromium available to Node. The script renders the screen components in a separate test-only React Native Web harness and exercises sign-up, location denial, disabled services, Settings recovery, failed readings and cart totals with synthetic data. It does not run in the app or create customer accounts. Use an Android emulator or physical device to validate actual layout, navigation, permissions, accessibility and frame times.
 
-The bundled Welcome image is the [grocery market photo on Unsplash](https://images.unsplash.com/photo-1542838132-92c53300491e). The Chapuu logo comes from the web client.
+The welcome illustration uses local vector shapes. The Chapuu logo comes from the web client.
+
+On a new install, Explore and customer sign-in both require automatic location before Home. Test permission denial, blocked access, disabled location services, returning from Settings, an unavailable fix, and Back. Only a successful reading saves the rounded area. The location control on Home requests a fresh reading. No background permission is needed.

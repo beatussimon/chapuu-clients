@@ -138,7 +138,7 @@ function useResource<T>(path: string, secure = false) {
   };
 }
 export default function Home() {
-  const { user, seen } = useApp();
+  const { user, area } = useApp();
   const [resume, remember] = useState<{
     product: Product;
     selected: Selections;
@@ -146,7 +146,7 @@ export default function Home() {
   return (
     <CustomerHome
       key={user?.public_id || 'guest'}
-      active={seen}
+      active={!!area}
       resume={user ? resume : null}
       remember={remember}
     />

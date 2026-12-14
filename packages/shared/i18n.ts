@@ -22,6 +22,144 @@ export function resolveLocale(
 }
 
 const words = {
+  locating: ['Finding your area…', 'Tunatafuta eneo lako…', '正在定位…'],
+  locatingHint: [
+    'We use your location to show nearby restaurants and stores.',
+    'Tunatumia eneo lako kuonyesha migahawa na maduka yaliyo karibu.',
+    '我们会根据您的位置显示附近的餐厅和商店。',
+  ],
+  nearby: ['Near you', 'Karibu nawe', '附近'],
+  found: ['Location found', 'Eneo limepatikana', '定位成功'],
+  gpsOff: ['Location is off', 'Huduma ya eneo imezimwa', '定位服务已关闭'],
+  needLocation: [
+    'Allow location access',
+    'Ruhusu Chapuu kupata eneo lako',
+    '请允许访问位置',
+  ],
+  permissionHint: [
+    'Allow location while using Chapuu to see stores in your area.',
+    'Ruhusu huduma ya eneo unapotumia Chapuu ili kuona maduka yaliyo karibu.',
+    '请允许 Chapuu 在使用期间访问位置，以查看附近的店铺。',
+  ],
+  noFix: ['Location unavailable', 'Eneo halikupatikana', '无法定位'],
+  fixHint: [
+    'Move closer to a window or outside, then try again.',
+    'Sogea karibu na dirisha au nje, kisha ujaribu tena.',
+    '请移至窗边或室外，然后重试。',
+  ],
+  credentials: [
+    'Choose a username and password',
+    'Chagua jina la mtumiaji na nenosiri',
+    '设置用户名和密码',
+  ],
+  stepOne: ['Step 1 of 2', 'Hatua ya 1 kati ya 2', '第 1 步，共 2 步'],
+  stepTwo: ['Step 2 of 2', 'Hatua ya 2 kati ya 2', '第 2 步，共 2 步'],
+  passHint: [
+    'Use at least 8 characters.',
+    'Tumia angalau herufi 8.',
+    '请至少输入 8 个字符。',
+  ],
+  hasAccount: ['Already have an account?', 'Una akaunti tayari?', '已有账户？'],
+  nameNeeded: ['Enter your name.', 'Andika jina lako.', '请输入姓名。'],
+  phoneNeeded: [
+    'Enter a valid phone number.',
+    'Andika namba sahihi ya simu.',
+    '请输入有效的电话号码。',
+  ],
+  emailNeeded: [
+    'Enter a valid email address.',
+    'Andika barua pepe sahihi.',
+    '请输入有效的电子邮箱。',
+  ],
+  usernameNeeded: [
+    'Enter your username.',
+    'Andika jina la mtumiaji.',
+    '请输入用户名。',
+  ],
+  passwordNeeded: [
+    'Enter your password.',
+    'Andika nenosiri lako.',
+    '请输入密码。',
+  ],
+  checkTerms: [
+    'Review and accept the terms to continue.',
+    'Soma na ukubali masharti ili kuendelea.',
+    '请阅读并同意条款后继续。',
+  ],
+  creating: ['Creating account…', 'Tunafungua akaunti…', '正在创建账户…'],
+
+  secureAccount: [
+    'Secure your account',
+    'Linda akaunti yako',
+    '设置账户安全信息',
+  ],
+  enableGps: [
+    'Open location settings',
+    'Fungua mipangilio ya eneo',
+    '打开定位设置',
+  ],
+  allowGps: ['Allow location', 'Ruhusu eneo', '允许定位'],
+  appSettings: [
+    'Open Chapuu settings',
+    'Fungua mipangilio ya Chapuu',
+    '打开 Chapuu 设置',
+  ],
+  systemAndroid: [
+    'In Settings, tap Location.',
+    'Katika Mipangilio, gusa Eneo.',
+    '在设置中点按“位置信息”。',
+  ],
+  systemIos: [
+    'Open Settings → Privacy & Security.',
+    'Fungua Mipangilio → Faragha na Usalama.',
+    '打开“设置”→“隐私与安全性”。',
+  ],
+  blockedAndroid: [
+    'In Chapuu settings, tap Permissions → Location.',
+    'Katika mipangilio ya Chapuu, gusa Ruhusa → Eneo.',
+    '在 Chapuu 设置中，点按“权限”→“位置信息”。',
+  ],
+  blockedIos: [
+    'In Chapuu settings, tap Location.',
+    'Katika mipangilio ya Chapuu, gusa Eneo.',
+    '在 Chapuu 设置中，点按“位置”。',
+  ],
+  switchAndroid: [
+    'Turn on Use location.',
+    'Washa Tumia eneo.',
+    '开启“使用位置信息”。',
+  ],
+  switchIos: [
+    'Turn on Location Services.',
+    'Washa Huduma za Eneo.',
+    '开启“定位服务”。',
+  ],
+  accessAndroid: [
+    'Select Allow only while using the app.',
+    'Chagua Ruhusu tu unapotumia programu.',
+    '选择“仅在使用该应用时允许”。',
+  ],
+  accessIos: [
+    'Select While Using the App.',
+    'Chagua Unapotumia Programu.',
+    '选择“使用 App 期间”。',
+  ],
+  returnHere: [
+    'Return to Chapuu. We’ll try again automatically.',
+    'Rudi Chapuu. Tutajaribu tena kiotomatiki.',
+    '返回 Chapuu 后，我们会自动重试。',
+  ],
+  blockedTitle: [
+    'Enable location for Chapuu',
+    'Washa eneo kwa Chapuu',
+    '为 Chapuu 开启定位',
+  ],
+  settingsError: [
+    'Couldn’t open Settings. Open your phone’s Settings and follow the steps above.',
+    'Imeshindikana kufungua mipangilio. Fungua mipangilio ya simu yako na ufuate hatua hapo juu.',
+    '无法打开设置。请打开手机设置，按照上述步骤操作。',
+  ],
+
   language: ['Language', 'Lugha', '语言'],
   auto: ['Use device language', 'Tumia lugha ya kifaa', '使用设备语言'],
   headline: [
@@ -35,22 +173,7 @@ const words = {
     '探索附近的餐厅和商店。',
   ],
   explore: ['Explore Chapuu', 'Gundua Chapuu', '探索 Chapuu'],
-  areaTitle: [
-    'Where would you like to order?',
-    'Ungependa kuagiza wapi?',
-    '您想在哪里下单？',
-  ],
-  location: ['Use my location', 'Tumia eneo langu', '使用我的位置'],
-  searchArea: ['Search for an area', 'Tafuta eneo', '搜索地区'],
-  locationFailed: [
-    'Choose an area manually or skip for now.',
-    'Chagua eneo mwenyewe au ruka kwa sasa.',
-    '请手动选择地区或暂时跳过。',
-  ],
-  skip: ['Skip for now', 'Ruka kwa sasa', '暂时跳过'],
-  area: ['Set area', 'Chagua eneo', '选择地区'],
-  all: ['All areas', 'Maeneo yote', '所有地区'],
-  confirm: ['Confirm area', 'Thibitisha eneo', '确认地区'],
+  area: ['Find my area', 'Tafuta eneo langu', '定位我的位置'],
   back: ['Back', 'Rudi', '返回'],
   close: ['Close', 'Funga', '关闭'],
   home: ['Home', 'Mwanzo', '首页'],

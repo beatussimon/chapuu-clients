@@ -1,5 +1,5 @@
 import agreement from '../src/agreement.json';
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import {
   Text,
   View,
@@ -7,6 +7,9 @@ import {
   Pressable,
   ScrollView,
   KeyboardAvoidingView,
+  Keyboard,
+  useWindowDimensions,
+  BackHandler,
   Modal,
   Platform,
   Linking,
@@ -14,7 +17,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, Eye, EyeOff, Check } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
-import { Button, Language, useApp } from '../src/AppState';
+import Animated, { FadeInUp } from 'react-native-reanimated';
+import { Button, Language, Brand, useApp } from '../src/AppState';
 import { post, authenticate } from '../src/session';
 import { WEB_URL } from '../src/config';
 import type { MessageKey } from '@chapuu/shared/i18n';
@@ -46,7 +50,8 @@ const autocomplete = {
   password: 'current-password',
 } as const;
 export default function SignIn() {
-  const { ink, muted, card, bg, accent, dark, t, login } = useApp();
+  const { ink, muted, card, bg, accent, dark, t, login, area, motion } =
+    useApp();
   const errorColor = dark ? '#ffaaa1' : '#a41512';
   const router = useRouter();
   const [reading, read] = useState(false);
@@ -62,6 +67,8 @@ export default function SignIn() {
     lock = useRef(false);
   const exit = () => (router.canGoBack() ? router.back() : router.replace('/'));
   function move(next: Step) {
+    Keyboard.dismiss();
+    setFocus(null);
     warn('');
     flag([]);
     reveal(false);
@@ -110,7 +117,11 @@ export default function SignIn() {
     );
     if (bad.length || (step === 'account' && !accept)) {
       flag(bad);
-      warn(t('required'));
+      if (!bad.length) warn(t('checkTerms'));
+      else {
+        warn('');
+        inputs.current[bad[0]]?.focus();
+      }
       return;
     }
     if (step === 'details') {
@@ -156,7 +167,8 @@ export default function SignIn() {
         return;
       }
       login(auth.user);
-      exit();
+      if (!area) router.replace('/area');
+      else exit();
     } catch {
       if (created) move('login');
       warn(t(created ? 'registered' : 'offline'));
@@ -165,33 +177,84 @@ export default function SignIn() {
       wait(false);
     }
   }
-  const link = (key: MessageKey, action: () => void) => (
+
+  const [focus, setFocus] = useState<Field | null>(null);
+  const inputs = useRef<Partial<Record<Field, TextInput | null>>>({});
+  const signingUp = step === 'account' || step === 'details';
+  const stepOne = step === 'details';
+  const title = t(
+    step === 'login'
+      ? 'welcome'
+      : step === 'work'
+        ? 'work'
+        : step === 'help'
+          ? 'forgot'
+          : step === 'details'
+            ? 'create'
+            : 'secureAccount',
+  );
+  const { height, width } = useWindowDimensions();
+  const compact = height < 710 || width < 356;
+  const [keyboard, updateKeyboard] = useState(false);
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const show = Keyboard.addListener('keyboardDidShow', () =>
+      updateKeyboard(true),
+    );
+    const hide = Keyboard.addListener('keyboardDidHide', () =>
+      updateKeyboard(false),
+    );
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const leave = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (busy) return true;
+      if (step === 'login') return false;
+      back();
+      return true;
+    });
+    return () => leave.remove();
+  }, [step, busy]);
+  const secondaryText = (id: MessageKey, action: () => void) => (
     <Pressable
       disabled={busy}
       accessibilityRole="button"
+      style={{ minHeight: 46, justifyContent: 'center' }}
       onPress={action}
-      style={{ paddingVertical: 13, minHeight: 44, alignSelf: 'center' }}
     >
-      <Text style={{ fontWeight: '600', color: accent, textAlign: 'center' }}>
-        {t(key)}
+      <Text
+        style={{
+          textAlign: 'center',
+          fontSize: 15,
+          color: accent,
+          fontWeight: '700',
+        }}
+      >
+        {t(id)}
       </Text>
     </Pressable>
   );
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: bg }}>
       <KeyboardAvoidingView
-        style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={{ flex: 1 }}
       >
         <ScrollView
-          ref={scroll}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          ref={scroll}
           contentContainerStyle={{
-            padding: 24,
-            gap: 16,
-            maxWidth: 530,
-            width: '100%',
+            flexGrow: 1,
             alignSelf: 'center',
+            maxWidth: 500,
+            width: '100%',
+            paddingHorizontal: 24,
+            paddingBottom: keyboard ? 18 : 30,
           }}
         >
           <View
@@ -199,206 +262,361 @@ export default function SignIn() {
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'space-between',
+              paddingTop: 6,
             }}
           >
             <Pressable
+              accessibilityRole="button"
               disabled={busy}
-              style={{ minHeight: 44, minWidth: 44, justifyContent: 'center' }}
               accessibilityLabel={t('back')}
               onPress={back}
+              style={{ width: 48, height: 48, justifyContent: 'center' }}
             >
-              <ArrowLeft color={ink} />
+              <ArrowLeft color={ink} size={24} />
             </Pressable>
             <Language />
           </View>
-          <Text
-            accessibilityRole="header"
-            style={{ fontSize: 30, fontWeight: '800', color: ink }}
+          <Animated.View
+            key={step}
+            entering={motion ? FadeInUp.duration(195) : undefined}
+            style={{
+              flexGrow: 1,
+              justifyContent: 'center',
+              paddingVertical: compact ? 14 : 26,
+              gap: signingUp ? 18 : 24,
+            }}
           >
-            {t(
-              step === 'login'
-                ? 'welcome'
-                : step === 'work'
-                  ? 'work'
-                  : step === 'help'
-                    ? 'forgot'
-                    : 'create',
-            )}
-          </Text>
-          <Text style={{ color: muted, fontSize: 16, lineHeight: 24 }}>
-            {step === 'login'
-              ? t('loginIntro')
-              : step === 'help'
-                ? t('recovery') + ' support@chapuu.co.tz'
-                : step === 'details'
-                  ? '1 / 2'
-                  : step === 'account'
-                    ? '2 / 2'
-                    : ''}
-          </Text>
-          {fields.map((k) => (
-            <View key={k} style={{ gap: 7 }}>
+            <View style={{ alignItems: 'center', gap: 14 }}>
+              {signingUp ? (
+                <View style={{ gap: 9, alignItems: 'center' }}>
+                  <Text
+                    style={{ color: muted, fontWeight: '600', fontSize: 14 }}
+                  >
+                    {t(stepOne ? 'stepOne' : 'stepTwo')}
+                  </Text>
+                  <View style={{ flexDirection: 'row', gap: 5 }}>
+                    {[0, 1].map((i) => (
+                      <View
+                        key={i}
+                        style={{
+                          borderRadius: 3,
+                          width: 39,
+                          height: 4,
+                          backgroundColor: i === 0 || !stepOne ? accent : card,
+                        }}
+                      />
+                    ))}
+                  </View>
+                </View>
+              ) : (
+                <Brand />
+              )}
               <Text
+                accessibilityRole="header"
                 style={{
-                  color: invalid.includes(k) ? errorColor : ink,
-                  fontWeight: '600',
+                  fontWeight: '800',
+                  fontSize: compact ? 28 : 32,
+                  letterSpacing: -0.8,
+                  textAlign: 'center',
+                  color: ink,
                 }}
               >
-                {t(keys[k])}
-                {k === 'password' && step === 'account' ? ' · 8+' : ''}
+                {title}
               </Text>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  borderRadius: 16,
-                  backgroundColor: card,
-                }}
-              >
-                <TextInput
-                  editable={!busy}
-                  accessibilityLabel={t(keys[k])}
-                  autoCapitalize={k.endsWith('_name') ? 'words' : 'none'}
-                  autoCorrect={false}
-                  keyboardType={
-                    k === 'email'
-                      ? 'email-address'
-                      : k === 'phone_number'
-                        ? 'phone-pad'
-                        : 'default'
-                  }
-                  autoComplete={
-                    k === 'password' && step === 'account'
-                      ? 'new-password'
-                      : autocomplete[k]
-                  }
-                  secureTextEntry={k === 'password' && !visible}
-                  value={form[k]}
-                  onChangeText={(v) => {
-                    set({ ...form, [k]: v });
-                    flag(invalid.filter((x) => x !== k));
-                  }}
-                  style={{
-                    flex: 1,
-                    minHeight: 52,
-                    paddingHorizontal: 16,
-                    color: ink,
-                    fontSize: 16,
-                  }}
-                />
-                {k === 'password' && (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t(visible ? 'hide' : 'show')}
-                    onPress={() => reveal(!visible)}
-                    style={{ padding: 14 }}
-                  >
-                    {visible ? (
-                      <EyeOff color={muted} size={21} />
-                    ) : (
-                      <Eye color={muted} size={21} />
-                    )}
-                  </Pressable>
-                )}
-              </View>
+              {step === 'help' && (
+                <Text
+                  style={{ color: muted, textAlign: 'center', lineHeight: 23 }}
+                >
+                  {t('recovery') + ' support@chapuu.co.tz'}
+                </Text>
+              )}
+              {step === 'account' && (
+                <Text
+                  style={{ color: muted, fontSize: 15, textAlign: 'center' }}
+                >
+                  {t('credentials')}
+                </Text>
+              )}
             </View>
-          ))}
-          {step === 'account' && (
-            <View>
-              {link('terms', () => read(true))}
-              <Modal
-                visible={reading}
-                animationType="fade"
-                onRequestClose={() => read(false)}
-              >
-                <SafeAreaView style={{ flex: 1, backgroundColor: bg }}>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => read(false)}
-                    style={{ padding: 20 }}
-                  >
-                    <Text style={{ fontWeight: '700', color: accent }}>
-                      {t('back')}
-                    </Text>
-                  </Pressable>
-                  <ScrollView contentContainerStyle={{ gap: 18, padding: 20 }}>
-                    <Text
-                      accessibilityRole="header"
-                      style={{ color: ink, fontWeight: '800', fontSize: 24 }}
-                    >
-                      Terms &amp; Mutual Liability Policy
-                    </Text>
-                    {agreement.map(([title, ...lines]) => (
-                      <View style={{ gap: 10 }} key={title}>
+            {!!fields.length && (
+              <View style={{ gap: 14 }}>
+                {fields.map((k, i) => {
+                  const last = i === fields.length - 1;
+                  const raised = focus === k || form[k].length > 0;
+                  const bad = invalid.includes(k);
+                  const message =
+                    k === 'email'
+                      ? 'emailNeeded'
+                      : k === 'phone_number'
+                        ? 'phoneNeeded'
+                        : k === 'username'
+                          ? 'usernameNeeded'
+                          : k === 'password'
+                            ? step === 'account'
+                              ? 'passHint'
+                              : 'passwordNeeded'
+                            : 'nameNeeded';
+                  return (
+                    <View key={k} style={{ gap: 6 }}>
+                      <View
+                        style={{
+                          backgroundColor: dark ? '#171719' : '#f6f6f7',
+                          borderRadius: 18,
+                          borderWidth: 1.5,
+                          borderColor: bad
+                            ? errorColor
+                            : focus === k
+                              ? accent
+                              : dark
+                                ? '#303034'
+                                : '#e6e6e9',
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <View style={{ flex: 1, justifyContent: 'center' }}>
+                          <Text
+                            pointerEvents="none"
+                            accessible={false}
+                            style={{
+                              position: 'absolute',
+                              left: 17,
+                              right: 4,
+                              top: raised ? 7 : 18,
+                              fontSize: raised ? 12 : 16,
+                              fontWeight: raised ? '600' : '400',
+                              color: bad
+                                ? errorColor
+                                : focus === k
+                                  ? accent
+                                  : muted,
+                            }}
+                          >
+                            {t(keys[k])}
+                          </Text>
+                          <TextInput
+                            ref={(el) => {
+                              inputs.current[k] = el;
+                            }}
+                            editable={!busy}
+                            accessibilityLabel={t(keys[k])}
+                            autoCapitalize={
+                              k.endsWith('_name') ? 'words' : 'none'
+                            }
+                            autoCorrect={false}
+                            autoComplete={
+                              k === 'password' && step === 'account'
+                                ? 'new-password'
+                                : autocomplete[k]
+                            }
+                            secureTextEntry={k === 'password' && !visible}
+                            keyboardType={
+                              k === 'email'
+                                ? 'email-address'
+                                : k === 'phone_number'
+                                  ? 'phone-pad'
+                                  : 'default'
+                            }
+                            returnKeyType={last ? 'done' : 'next'}
+                            submitBehavior={last ? 'blurAndSubmit' : 'submit'}
+                            onSubmitEditing={() => {
+                              if (!last) inputs.current[fields[i + 1]]?.focus();
+                              else if (step !== 'account') void submit();
+                            }}
+                            onFocus={() => setFocus(k)}
+                            onBlur={() => setFocus(null)}
+                            value={form[k]}
+                            onChangeText={(value) => {
+                              set((f) => ({ ...f, [k]: value }));
+                              flag((list) => list.filter((v) => v !== k));
+                              warn('');
+                            }}
+                            style={{
+                              paddingHorizontal: 17,
+                              paddingTop: 22,
+                              paddingBottom: 6,
+                              minHeight: 56,
+                              fontSize: 16,
+                              color: ink,
+                            }}
+                          />
+                        </View>
+                        {k === 'password' && (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={t(visible ? 'hide' : 'show')}
+                            style={{ padding: 16 }}
+                            onPress={() => reveal(!visible)}
+                          >
+                            {visible ? (
+                              <EyeOff color={muted} size={20} />
+                            ) : (
+                              <Eye color={muted} size={20} />
+                            )}
+                          </Pressable>
+                        )}
+                      </View>
+                      {bad && (
                         <Text
-                          accessibilityRole="header"
+                          accessibilityRole="alert"
                           style={{
-                            color: ink,
-                            fontWeight: '700',
-                            fontSize: 18,
+                            color: errorColor,
+                            fontSize: 14,
+                            paddingHorizontal: 6,
                           }}
                         >
-                          {title}
+                          {t(message)}
                         </Text>
-                        {lines.map((line) => (
-                          <Text
-                            key={line}
-                            style={{ color: ink, lineHeight: 24, fontSize: 16 }}
-                          >
-                            {line}
-                          </Text>
-                        ))}
-                      </View>
-                    ))}
-                    <Button
-                      label={t('next')}
-                      onPress={() => {
-                        review(true);
-                        read(false);
-                      }}
-                    />
-                  </ScrollView>
-                </SafeAreaView>
-              </Modal>
-              <Pressable
-                disabled={busy}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: accept }}
-                onPress={() => (reviewed ? agree(!accept) : read(true))}
+                      )}
+                      {!bad && k === 'password' && step === 'account' && (
+                        <Text
+                          style={{
+                            color: muted,
+                            fontSize: 14,
+                            paddingHorizontal: 6,
+                          }}
+                        >
+                          {t('passHint')}
+                        </Text>
+                      )}
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+            {step === 'login' && (
+              <View
                 style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 12,
-                  minHeight: 52,
+                  alignSelf: 'flex-end',
+                  marginTop: -19,
+                  marginBottom: -12,
                 }}
               >
-                <View
+                {secondaryText('forgot', () => {
+                  set({ ...form, password: '' });
+                  move('help');
+                })}
+              </View>
+            )}
+            {step === 'account' && (
+              <View style={{ gap: 4 }}>
+                <Pressable
+                  disabled={busy}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: accept }}
+                  onPress={() => (reviewed ? agree(!accept) : read(true))}
                   style={{
-                    height: 24,
-                    width: 24,
-                    borderRadius: 6,
-                    borderColor: accent,
-                    borderWidth: 2,
+                    flexDirection: 'row',
+                    gap: 12,
+                    alignItems: 'center',
+                    minHeight: 46,
                   }}
                 >
-                  {accept && <Check color={accent} size={20} />}
-                </View>
-                <Text style={{ flex: 1, color: ink }}>{t('accept')}</Text>
-              </Pressable>
-            </View>
-          )}
-          {!!error && (
-            <Text accessibilityRole="alert" style={{ color: errorColor }}>
-              {error}
-            </Text>
-          )}
-          <Button
-            disabled={busy}
-            label={
-              busy
-                ? '…'
-                : t(
-                    step === 'login'
+                  <View
+                    style={{
+                      height: 24,
+                      width: 24,
+                      borderRadius: 7,
+                      borderColor: accept ? accent : muted,
+                      borderWidth: 1.5,
+                      backgroundColor: accept ? accent : 'transparent',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {accept && <Check color={bg} size={18} />}
+                  </View>
+                  <Text
+                    style={{
+                      color: ink,
+                      flex: 1,
+                      fontSize: 15,
+                      lineHeight: 21,
+                    }}
+                  >
+                    {t('accept')}
+                  </Text>
+                </Pressable>
+                {secondaryText('terms', () => read(true))}
+                <Modal
+                  visible={reading}
+                  animationType={motion ? 'fade' : 'none'}
+                  onRequestClose={() => read(false)}
+                >
+                  <SafeAreaView style={{ flex: 1, backgroundColor: bg }}>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => read(false)}
+                      style={{ padding: 20 }}
+                    >
+                      <Text style={{ fontWeight: '700', color: accent }}>
+                        {t('back')}
+                      </Text>
+                    </Pressable>
+                    <ScrollView
+                      contentContainerStyle={{ gap: 18, padding: 20 }}
+                    >
+                      <Text
+                        accessibilityRole="header"
+                        style={{ color: ink, fontWeight: '800', fontSize: 24 }}
+                      >
+                        Terms &amp; Mutual Liability Policy
+                      </Text>
+                      {agreement.map(([title, ...lines]) => (
+                        <View style={{ gap: 10 }} key={title}>
+                          <Text
+                            accessibilityRole="header"
+                            style={{
+                              color: ink,
+                              fontWeight: '700',
+                              fontSize: 18,
+                            }}
+                          >
+                            {title}
+                          </Text>
+                          {lines.map((line) => (
+                            <Text
+                              key={line}
+                              style={{
+                                color: ink,
+                                lineHeight: 24,
+                                fontSize: 16,
+                              }}
+                            >
+                              {line}
+                            </Text>
+                          ))}
+                        </View>
+                      ))}
+                      <Button
+                        label={t('next')}
+                        onPress={() => {
+                          review(true);
+                          read(false);
+                        }}
+                      />
+                    </ScrollView>
+                  </SafeAreaView>
+                </Modal>
+              </View>
+            )}
+            {!!error && (
+              <Text
+                accessibilityRole="alert"
+                style={{ color: errorColor, textAlign: 'center', fontSize: 15 }}
+              >
+                {error}
+              </Text>
+            )}
+            <View style={{ gap: 12 }}>
+              <Button
+                disabled={busy}
+                label={t(
+                  busy
+                    ? step === 'account'
+                      ? 'creating'
+                      : 'signingIn'
+                    : step === 'login'
                       ? 'signIn'
                       : step === 'details'
                         ? 'next'
@@ -407,28 +625,34 @@ export default function SignIn() {
                           : step === 'work'
                             ? 'switch'
                             : 'emailHelp',
-                  )
-            }
-            onPress={submit}
-          />
-          {step === 'login' && (
-            <>
-              <Button
-                secondary
-                label={t('create')}
-                disabled={busy}
-                onPress={() => {
-                  set(initial);
-                  move('details');
-                }}
+                )}
+                onPress={submit}
               />
-              {link('forgot', () => {
-                set({ ...form, password: '' });
-                move('help');
-              })}
-            </>
-          )}
-          {step === 'work' && link('dashboard', () => url(WEB_URL + 'login'))}
+              {step === 'work' &&
+                secondaryText('dashboard', () => url(WEB_URL + 'login'))}
+              {(signingUp || step === 'login') && (
+                <View
+                  style={{
+                    flexWrap: 'wrap',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text style={{ color: muted, fontSize: 15 }}>
+                    {t(signingUp ? 'hasAccount' : 'newUser')}
+                  </Text>
+                  {secondaryText(signingUp ? 'signIn' : 'create', () => {
+                    set(initial);
+                    agree(false);
+                    review(false);
+                    move(signingUp ? 'login' : 'details');
+                  })}
+                </View>
+              )}
+            </View>
+          </Animated.View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

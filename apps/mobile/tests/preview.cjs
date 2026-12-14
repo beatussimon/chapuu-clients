@@ -7,8 +7,11 @@ const assert = require('node:assert/strict');
 const out = process.argv[2];
 if (!out) throw Error('Specify the output directory');
 const adapters = {
+  'react-native-svg':
+    'export default "svg"; export const G="g", Path="path", Circle="circle", Ellipse="ellipse"',
   'expo-router': `import React from 'react'
   export const Nav=React.createContext(null)
+  export const useIsFocused=()=>React.useContext(Nav).onHome
   export const useRouter=()=>React.useContext(Nav)
   export const useLocalSearchParams=()=>({intro:'1'})`,
   'expo-localization':
@@ -19,8 +22,13 @@ const adapters = {
  export const deleteItemAsync=async k=>data.delete(k)`,
   'expo-sqlite/kv-store':
     'const db=new Map();export default {getItem:async k=>db.get(k)??null,setItemSync:(k,v)=>db.set(k,v)}',
-  'expo-location':
-    'export const requestForegroundPermissionsAsync=async()=>({granted:false});export const getCurrentPositionAsync=async()=>null;export const Accuracy={Balanced:3}',
+  'expo-location': `
+ export const getForegroundPermissionsAsync=async()=>({granted:!!window.permission,canAskAgain:!window.blocked})
+ export const requestForegroundPermissionsAsync=getForegroundPermissionsAsync
+ export const hasServicesEnabledAsync=async()=>window.services!==false
+ export const getCurrentPositionAsync=async()=>{await new Promise(r=>setTimeout(r,850));if(window.failGPS)throw Error();return {coords:{latitude:-6.79,longitude:39.21,accuracy:45}}}
+ export const reverseGeocodeAsync=async()=>[{district:'Ubungo'}]; export const Accuracy={Balanced:3}
+ `,
   'expo-image': `import React from 'react';import {Image as NativeImage} from 'react-native'
  export function Image({source,contentFit,tintColor,style}){
  return <NativeImage source={typeof source==='string'?{uri:source}:source} resizeMode={contentFit||'cover'} style={[style,tintColor?{tintColor}:null]}/>}
@@ -28,7 +36,7 @@ const adapters = {
   'react-native-safe-area-context':
     'export {View as SafeAreaView} from "react-native"',
   'react-native-reanimated':
-    'import {View} from "react-native";export default {View};export const FadeInUp={duration(){}};export const useReducedMotion=()=>true',
+    'import {View} from "react-native";export default {View};export const FadeInUp={delay(){return this},duration(){}};export const FadeIn=FadeInUp;export const useReducedMotion=()=>navigator.language!=="en-US"',
 };
 (async () => {
   const { outputFiles } = await build({
@@ -42,6 +50,7 @@ const adapters = {
     },
     loader: { '.jpg': 'dataurl', '.png': 'dataurl' },
     define: {
+      global: 'globalThis',
       'process.env.NODE_ENV': '"production"',
       'process.env.EXPO_PUBLIC_LOCAL_WEB': 'undefined',
       'process.env.EXPO_PUBLIC_LOCAL_BACKEND': 'undefined',
@@ -69,11 +78,15 @@ const adapters = {
       contents: `
    import React from "react";import {createRoot} from 'react-dom/client'
    import {AppProvider} from './src/AppState'
+   import {Linking,AppState} from 'react-native'
+   Linking.openSettings=async()=>{if(window.failLaunch)throw Error('No Settings shortcut');window.opened='app'}
+   Linking.sendIntent=async value=>{window.opened=value}
+   AppState.addEventListener=(event,fn)=>{const handler=()=>fn('active'); window.addEventListener('returned',handler);return {remove(){window.removeEventListener('returned',handler)}}}
    import {Nav} from 'expo-router'
    import Start from './app/index';import Login from './app/sign-in';import Area from './app/area'
    function Preview(){
     const [route,show]=React.useState('/')
-    const nav={push:show,canGoBack:()=>route!=='/',back:()=>show('/'),replace:show}
+    const nav={onHome:route==='/',push:show,canGoBack:()=>route!=='/',back:()=>show('/'),replace:show}
     return <Nav.Provider value={nav}><AppProvider><div style={{display:route==='/'?'flex':'none',flex:1,flexDirection:'column'}}><Start/></div>{route==='/sign-in'?<Login/>:route.startsWith('/area')?<Area/>:null}</AppProvider></Nav.Provider>
    }
    createRoot(document.getElementById("root")).render(<Preview/>)
@@ -87,6 +100,7 @@ const adapters = {
       ['en-US', 'dark', 390, 844],
       ['sw-TZ', 'light', 360, 740],
       ['zh-CN', 'dark', 360, 740],
+      ['en-GB', 'light', 320, 568],
     ]) {
       const page = await browser.newPage({
         viewport: { width, height },
@@ -100,7 +114,8 @@ const adapters = {
         console.log(e.message.slice(0, 220));
       });
       page.on('console', (m) => {
-        if (m.type() === 'error') errors.push(m.text().slice(0, 160));
+        if (['warning', 'error'].includes(m.type()))
+          errors.push(m.text().slice(0, 160));
       });
       const item = {
         id: 1,
@@ -138,8 +153,8 @@ const adapters = {
       });
       await page.goto('http://127.0.0.1:8000/');
       await page.addScriptTag({ content: outputFiles[0].text });
-      async function capture(name) {
-        await page.waitForTimeout(460);
+      async function capture(name, delay = 460) {
+        await page.waitForTimeout(delay);
         const dims = await page.evaluate(() => [
           document.body.scrollWidth,
           document.body.scrollHeight,
@@ -157,25 +172,124 @@ const adapters = {
           locale === 'sw-TZ'
             ? 'Gundua Chapuu'
             : locale === 'zh-CN'
-              ? '探索 Chapuu'
+              ? '\u63a2\u7d22 Chapuu'
               : 'Explore Chapuu',
           { exact: true },
         )
         .first()
         .waitFor();
       await capture('welcome-' + locale);
-      if (locale !== 'en-US') {
+      const bag = page.locator('svg[viewBox="0 0 400 340"]').nth(2);
+      const transform = () =>
+        bag.evaluate((el) => getComputedStyle(el.parentElement).transform);
+      const initial = await transform();
+      await page.waitForTimeout(370);
+      assert.equal(
+        initial !== (await transform()),
+        locale === 'en-US',
+        'bag follows motion preference',
+      );
+      if (locale === 'en-GB') {
+        await tap('Sign in');
+        await capture('login-small');
+        await page
+          .getByRole('button', { name: 'Sign in', exact: true })
+          .click();
+        await page.getByText('Enter your username.').waitFor();
+        await page.getByLabel('Username', { exact: true }).fill('demo');
+        await page
+          .getByLabel('Password', { exact: true })
+          .fill('password-for-tests');
+        await page.evaluate(() => {
+          window.blocked = true;
+          window.failLaunch = true;
+        });
+        await page
+          .getByRole('button', { name: 'Sign in', exact: true })
+          .click();
+        await page.getByText('Enable location for Chapuu').waitFor();
+        await capture('small-blocked');
+        const retryBox = await page
+          .getByRole('button', { name: 'Try again' })
+          .boundingBox();
+        assert.ok(
+          retryBox && retryBox.y + retryBox.height <= height,
+          'recovery actions should fit a compact phone',
+        );
+        await tap('Open Chapuu settings');
+        await page.getByText(/open Settings\. Open your phone/).waitFor();
+        await page.evaluate(() => {
+          window.permission = true;
+          window.dispatchEvent(new Event('returned'));
+        });
+        await page.getByText('Fresh mangoes').first().waitFor();
         await page.close();
         continue;
       }
+      if (locale !== 'en-US') {
+        await tap(locale === 'sw-TZ' ? 'Ingia' : '\u767b\u5f55');
+        await capture('login-' + locale);
+        await page.close();
+        continue;
+      }
+      const visible = (text) =>
+        page.getByText(text, { exact: true }).first().waitFor();
+      const noBypass = async () =>
+        assert.equal(
+          (await page.locator('input:visible').count()) +
+            (await page
+              .getByText(/skip|Fresh mangoes|search for an area/i)
+              .count()),
+          0,
+        );
       await tap('Explore Chapuu');
-      await capture('area');
-      await tap('Use my location');
-      await page
-        .getByText('Choose an area manually or skip for now.')
-        .waitFor();
-      await tap('Ubungo');
-      await tap('Confirm area · Ubungo');
+      await visible('Allow location access');
+      await noBypass();
+      await capture('denied');
+      await page.evaluate(() => {
+        window.blocked = true;
+      });
+      await tap('Allow location');
+      await visible('Enable location for Chapuu');
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
+      await visible('Explore Chapuu');
+      await page.evaluate(() => {
+        window.blocked = true;
+      });
+      await tap('Explore Chapuu');
+      await visible('Enable location for Chapuu');
+      await noBypass();
+      await capture('blocked');
+      await tap('Open Chapuu settings');
+      assert.equal(await page.evaluate(() => window.opened), 'app');
+      await page.evaluate(() => {
+        window.permission = true;
+        window.services = false;
+        window.dispatchEvent(new Event('returned'));
+      });
+      await visible('Location is off');
+      await noBypass();
+      await capture('disabled');
+      await tap('Open location settings');
+      assert.equal(
+        await page.evaluate(() => window.opened),
+        'android.settings.LOCATION_SOURCE_SETTINGS',
+      );
+      await page.evaluate(() => {
+        window.services = true;
+        window.failGPS = true;
+        window.dispatchEvent(new Event('returned'));
+      });
+      await visible('Location unavailable');
+      await noBypass();
+      await capture('signal');
+      await page.evaluate(() => {
+        window.failGPS = false;
+      });
+      await tap('Try again');
+      await capture('locating', 320);
+      await visible('Location found');
+      await capture('found', 75);
       await tap('Fresh mangoes');
       await page.getByText('Sign in to continue with your cart.').waitFor();
       await capture('item');
@@ -190,6 +304,7 @@ const adapters = {
         .fill('demo@example.test');
       await page.getByLabel('Phone number', { exact: true }).fill('0700000000');
       await tap('Continue');
+      await capture('account');
       await page.getByLabel('Username', { exact: true }).fill('demo');
       await page.getByLabel('Password', { exact: true }).fill('testaccount');
       await tap('Read the terms');
@@ -197,10 +312,10 @@ const adapters = {
       await page.getByRole('checkbox').click();
       await page.getByRole('button', { name: 'Create an account' }).click();
       await tap('Add to cart');
-      await page.getByText('Item subtotal · TSh 3,500').waitFor();
+      await page.getByText('Item subtotal \u00b7 TSh 3,500').waitFor();
       await capture('cart');
       await page.getByRole('button', { name: 'Add to cart' }).click();
-      await page.getByText('Item subtotal · TSh 7,000').waitFor();
+      await page.getByText('Item subtotal \u00b7 TSh 7,000').waitFor();
       await capture('quantity');
       await page.close();
     }

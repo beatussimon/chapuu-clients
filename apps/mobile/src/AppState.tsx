@@ -45,8 +45,6 @@ type AppStateValue = {
   choice: Preference;
   setChoice: (p: Preference) => void;
   ready: boolean;
-  seen: boolean;
-  finishIntro: () => void;
   area: Area | null;
   setArea: (a: Area | null) => void;
   user: Customer | null;
@@ -66,7 +64,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [tags, setTags] = useState(deviceTags);
   const [choice, choose] = useState<Preference>('auto');
   const [area, select] = useState<Area | null>(null);
-  const [seen, mark] = useState(false);
   const [ready, init] = useState(false);
   const [user, login] = useState<Customer | null>(null);
   useEffect(() => {
@@ -75,14 +72,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (s === 'active') setTags(deviceTags());
     });
     Promise.all(
-      ['language', 'welcome', 'area'].map((k) =>
+      ['language', 'area.gps.v1'].map((k) =>
         SecureStore.getItemAsync(k).catch(() => null),
       ),
     )
-      .then(([language, seen, loc]) => {
+      .then(([language, loc]) => {
         if (!valid) return;
         choose(preference(language));
-        mark(seen === '1');
         if (loc)
           try {
             const a = JSON.parse(loc);
@@ -123,7 +119,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         muted: dark ? '#b0afb7' : '#565863',
         accent: dark ? '#44e4ad' : '#047452',
         ready,
-        seen,
         area,
         choice,
         locale,
@@ -134,13 +129,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
           login(null);
           await signOut();
         },
-        finishIntro: () => {
-          mark(true);
-          persist('welcome', '1');
-        },
         setArea: (a) => {
           select(a);
-          persist('area', a ? JSON.stringify(a) : '');
+          persist('area.gps.v1', a ? JSON.stringify(a) : '');
         },
         setChoice: (p) => {
           choose(p);
@@ -163,7 +154,7 @@ export function Button({
   secondary?: boolean;
   disabled?: boolean;
 }) {
-  const { card, ink, bg } = useApp();
+  const { card, ink, bg, motion } = useApp();
   return (
     <Pressable
       accessibilityRole="button"
@@ -178,6 +169,7 @@ export function Button({
         borderRadius: 32,
         backgroundColor: secondary ? card : ink,
         opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
+        transform: [{ scale: motion && pressed ? 0.98 : 1 }],
       })}
     >
       <Text
