@@ -15,3 +15,9 @@
 ## Receipt uploads and release
 Use ReceiptField for checkout, reservation deposits and seller billing. Native checkout uses the same sizing plan. Submit only the processed preview. Keep amounts, dates and references visible. Prefer 100–200 KB, accept smaller files and never send more than 300,000 bytes. Preserve existing receipts.
 Run the sibling backend's deploy/README.md steps from local Ubuntu. The mobile export verifies the bundles. Native modules require an updated iOS/Android binary distributed separately. Do not use an over-the-air JS update to introduce native modules.
+
+## Native customer screen review
+
+Before changing a customer screen, run the corresponding local web flow at phone width and inspect its components and API responses. Check every way into the flow, including links from other screens. Record the controls, labels, feedback, motion, haptics, permissions, loading, empty, retry and completion states. Explain intentional differences. Compare the resulting native previews with the web flow and show screenshots as you work. Include compact layouts, both color schemes, localized labels, keyboard navigation, screen readers and reduced motion. Identify what still needs a device check.
+
+For reviews, inspect CustomerReviews, ReviewStars, ReviewProduct, CustomerOrders and OrderTracker. Verify product and store scopes, unrated products, all five expressions, switching items, cancellation, public name preview and one review per purchased item. Keep shared artwork in packages/shared/reviewReactions.ts and run the journey preview described in apps/mobile/README.md.

@@ -32,7 +32,10 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { restoreSession, signOut, type Customer } from './session';
 
 export type Area = { name: string; lat: number; lng: number };
+type Theme = 'auto' | 'light' | 'dark';
 type AppStateValue = {
+  theme: Theme;
+  setTheme: (p: Theme) => void;
   dark: boolean;
   bg: string;
   card: string;
@@ -59,7 +62,9 @@ export function useApp() {
 }
 const deviceTags = () => getLocales().map((entry) => entry.languageTag);
 export function AppProvider({ children }: { children: ReactNode }) {
-  const dark = useColorScheme() === 'dark',
+  const [theme, changeTheme] = useState<Theme>('auto');
+  const system = useColorScheme();
+  const dark = theme === 'auto' ? system === 'dark' : theme === 'dark',
     motion = !useReducedMotion();
   const [tags, setTags] = useState(deviceTags);
   const [choice, choose] = useState<Preference>('auto');
@@ -73,13 +78,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (s === 'active') setTags(deviceTags());
     });
     Promise.all(
-      ['language', 'area.gps.v1'].map((k) =>
+      ['language', 'area.gps.v1', 'theme'].map((k) =>
         SecureStore.getItemAsync(k).catch(() => null),
       ),
     )
-      .then(([language, loc]) => {
+      .then(([language, loc, style]) => {
         if (!valid) return;
         choose(preference(language));
+        if (style === 'dark' || style === 'light') changeTheme(style);
         if (loc)
           try {
             const a = JSON.parse(loc);
@@ -136,6 +142,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setArea: (a) => {
           select(a);
           persist('area.gps.v1', a ? JSON.stringify(a) : '');
+        },
+        theme,
+        setTheme: (p) => {
+          changeTheme(p);
+          persist('theme', p);
         },
         setChoice: (p) => {
           choose(p);

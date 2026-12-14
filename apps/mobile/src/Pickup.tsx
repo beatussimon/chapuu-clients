@@ -1,3 +1,6 @@
+import { Fulfillment, useFulfillment } from './fulfillment';
+import { useFulfillmentText } from './fulfillmentWords';
+import type { Target } from './fulfillmentData';
 import { useEffect, useState, useRef } from 'react';
 import {
   AppState,
@@ -14,7 +17,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { randomUUID } from 'expo-crypto';
 import { Image } from 'expo-image';
-import { Check, ShieldCheck, X } from 'lucide-react-native';
+import { Check, X } from 'lucide-react-native';
 import { Button, useApp } from './AppState';
 import { apiFetch } from './session';
 import { money, useResource } from './catalogResource';
@@ -34,6 +37,7 @@ type Store = {
   id: number;
   store_type: string;
   is_open: boolean;
+  requires_table_for_dine_in?: boolean;
   checkout_prices: unknown[];
   payment_methods: {
     id: number;
@@ -44,8 +48,18 @@ type Store = {
     is_active: boolean;
   }[];
 };
-type Props = { lines: Line[]; onDone: (code: string) => void };
-export function Pickup({ lines, onDone }: Props) {
+type Props = {
+  initialTable?: Target;
+  initialReservation?: Target;
+  lines: Line[];
+  onDone: (code: string) => void;
+};
+export function Pickup({
+  lines,
+  onDone,
+  initialTable,
+  initialReservation,
+}: Props) {
   const { t, motion } = useApp();
   const [open, setOpen] = useState(false);
   return (
@@ -53,6 +67,8 @@ export function Pickup({ lines, onDone }: Props) {
       <Button label={t('reviewPickup')} onPress={() => setOpen(true)} />
       {open && (
         <Review
+          initialTable={initialTable}
+          initialReservation={initialReservation}
           lines={lines}
           onDone={onDone}
           close={() => setOpen(false)}
@@ -63,6 +79,8 @@ export function Pickup({ lines, onDone }: Props) {
   );
 }
 function Review({
+  initialTable,
+  initialReservation,
   lines,
   onDone,
   close,
@@ -78,6 +96,9 @@ function Review({
   const pending = useRef<{ key: string; payload: string } | null>(null);
   const lock = useRef(false);
   const store = lines[0].store;
+  const control = useFulfillment(store.id, initialTable, initialReservation);
+  const w = useFulfillmentText();
+  const [changed, flag] = useState(false);
   const {
     data,
     refreshing,
@@ -94,13 +115,14 @@ function Review({
   const methods = data?.payment_methods?.filter(
     (pm) => pm.is_active && pm.account_number,
   );
-  const ready = !!(
+  const priced = !!(
     live?.length &&
     data?.is_open &&
     methods?.length &&
     !offline &&
     !refreshing
   );
+  const ready = !!(priced && data && control.fields(data));
   const quote = live && quoteCart(live, data);
   const note = orderAllergy(prefs, true).allergy_note;
   const frozen = busy || !!pending.current;
@@ -133,7 +155,13 @@ function Review({
     fail(undefined);
     try {
       if (!pending.current) {
-        if (!ready || !data || !live || !quote) return;
+        if (!data || !live || !quote) return;
+        const details = control.fields(data);
+        if (!ready || !details) {
+          flag(true);
+          return;
+        }
+        flag(false);
         const now = quoteCart(live, data);
         if (now.total !== quote.total) {
           fail('reviewChanged');
@@ -144,8 +172,7 @@ function Review({
           key: randomUUID(),
           payload: JSON.stringify({
             store: store.id,
-            fulfillment_mode:
-              data.store_type === 'SHOP' ? 'PICKUP' : 'TAKEAWAY',
+            ...details,
             payment_message: ref.trim(),
             is_instant_payment: false,
             expected_discount: now.discount,
@@ -229,15 +256,14 @@ function Review({
             contentContainerStyle={{ gap: 16, padding: 20 }}
           >
             <Text style={heading}>{store.name}</Text>
-            {quote && (ready || pending.current) ? (
+            {quote && data && (priced || pending.current) ? (
               <>
-                <Text style={{ color: muted }}>
-                  {t(
-                    data?.store_type === 'SHOP'
-                      ? 'collectOrder'
-                      : 'takeAwayOrder',
-                  )}
-                </Text>
+                <Fulfillment
+                  control={control}
+                  store={data}
+                  frozen={frozen}
+                  resetConsent={() => share(false)}
+                />
                 {live?.map((line, i) => (
                   <View key={i} style={{ gap: 6, flexDirection: 'row' }}>
                     <Text style={{ flex: 1, color: ink }}>
@@ -253,7 +279,20 @@ function Review({
                     -{money(quote.discount)}
                   </Text>
                 )}
-                <Text style={heading}>{money(quote.total)}</Text>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                    flexWrap: 'wrap',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <Text style={heading}>{w('total')}</Text>
+                  <Text style={[heading, { color: accent }]}>
+                    {money(quote.total)}
+                  </Text>
+                </View>
                 {!!note && (
                   <View style={box}>
                     <View
@@ -263,7 +302,6 @@ function Review({
                         gap: 8,
                       }}
                     >
-                      <ShieldCheck color={accent} size={21} />
                       <Text style={heading}>{t('allergyNotice')}</Text>
                     </View>
                     <Text style={{ color: ink, fontSize: 16 }}>{note}</Text>
@@ -310,58 +348,66 @@ function Review({
                     </Text>
                   </View>
                 )}
-                <Text style={heading}>{t('paymentDetails')}</Text>
-                {methods?.map((pm) => (
-                  <View key={pm.id} style={box}>
-                    <Text style={{ color: muted }}>
-                      {pm.provider} · {pm.account_name}
-                    </Text>
-                    <Text selectable style={heading}>
-                      {pm.account_number}
-                    </Text>
-                    {!!pm.instructions && (
-                      <Text style={{ color: muted }}>{pm.instructions}</Text>
-                    )}
-                  </View>
-                ))}
-                <TextInput
-                  style={{
-                    padding: 16,
-                    fontSize: 16,
-                    color: ink,
-                    backgroundColor: card,
-                    borderRadius: 16,
-                  }}
-                  maxLength={500}
-                  editable={!frozen}
-                  accessibilityLabel={t('transactionRef')}
-                  placeholderTextColor={muted}
-                  placeholder={t('transactionRef')}
-                  value={ref}
-                  onChangeText={reference}
-                />
-                {receipt ? (
-                  <Pressable
-                    disabled={frozen}
-                    onPress={choose}
-                    accessibilityRole="button"
-                  >
-                    <Image
-                      source={{ uri: receipt }}
-                      contentFit="contain"
-                      style={{ width: '100%', height: 300 }}
+                {ready || pending.current ? (
+                  <>
+                    <Text style={heading}>{t('paymentDetails')}</Text>
+                    {methods?.map((pm) => (
+                      <View key={pm.id} style={box}>
+                        <Text style={{ color: muted }}>
+                          {pm.provider} · {pm.account_name}
+                        </Text>
+                        <Text selectable style={heading}>
+                          {pm.account_number}
+                        </Text>
+                        {!!pm.instructions && (
+                          <Text style={{ color: muted }}>
+                            {pm.instructions}
+                          </Text>
+                        )}
+                      </View>
+                    ))}
+                    <TextInput
+                      style={{
+                        padding: 16,
+                        fontSize: 16,
+                        color: ink,
+                        backgroundColor: card,
+                        borderRadius: 16,
+                      }}
+                      maxLength={500}
+                      editable={!frozen}
+                      accessibilityLabel={t('transactionRef')}
+                      placeholderTextColor={muted}
+                      placeholder={t('transactionRef')}
+                      value={ref}
+                      onChangeText={reference}
                     />
-                    <Text style={{ color: muted, textAlign: 'center' }}>
-                      {t('verifyReceipt')}
-                    </Text>
-                  </Pressable>
+                    {receipt ? (
+                      <Pressable
+                        disabled={frozen}
+                        onPress={choose}
+                        accessibilityRole="button"
+                      >
+                        <Image
+                          source={{ uri: receipt }}
+                          contentFit="contain"
+                          style={{ width: '100%', height: 300 }}
+                        />
+                        <Text style={{ color: muted, textAlign: 'center' }}>
+                          {t('verifyReceipt')}
+                        </Text>
+                      </Pressable>
+                    ) : (
+                      <Button
+                        label={t('chooseReceipt')}
+                        disabled={busy}
+                        secondary
+                        onPress={choose}
+                      />
+                    )}
+                  </>
                 ) : (
-                  <Button
-                    label={t('chooseReceipt')}
-                    disabled={busy}
-                    secondary
-                    onPress={choose}
-                  />
+                  <Text style={{ color: muted }}>{w('paymentWait')}</Text>
                 )}
               </>
             ) : offline || (!refreshing && data) ? (
@@ -374,6 +420,11 @@ function Review({
             )}
           </ScrollView>
           <View style={{ gap: 8, padding: 16 }}>
+            {changed && !ready && (
+              <Text accessibilityRole="alert" style={{ color: ink }}>
+                {w('changed')}
+              </Text>
+            )}
             {error && (
               <Text accessibilityRole="alert" style={{ color: ink }}>
                 {t(error)}

@@ -24,3 +24,11 @@ On a new install, Explore and customer sign-in both require automatic location b
 From apps/mobile run `node tests/preview.cjs /absolute/output/directory --home` with the same Playwright setup. To include local catalog photos, set CHAPUU_PREVIEW_MEDIA to the backend media directory. The preview only uses the sample product and store filenames in tests/homePreview.cjs. Requests use synthetic data and stay inside the test harness.
 
 Check the three languages, light and dark appearances, square cards, signed-in and guest tabs, open-store and category filters, query cancellation, favorite changes, product options, cart quantities and active orders. On a physical phone check Android Back, scrolling, keyboard resizing and pull to refresh.
+
+## Customer journey
+
+Run `node tests/preview.cjs /absolute/output/directory --home --journey` from apps/mobile to exercise the menu, both review scopes, QR table lookup, volume pricing, editing, order history, product selection, cancellation, all five rating reactions, publication and account controls. The preview checks each face and label. For the survey and per-order allergy consent checks use `--home --preferences`.
+
+Compare with the web review picker in Orders → Past → Rate. From the store, tap the rating and check the menu search is still present after dismissal. From a product, tap the score to jump to that item's feedback. Only fall back to labeled store feedback after a successful empty response.
+
+Use a development build on a phone to check camera access, location, switching to Settings, the keyboard, haptics, motion preferences and photo selection. Alerts in this build require the app to be open and receiving status updates. Remote push and lock-screen progress require separate device testing and configuration.

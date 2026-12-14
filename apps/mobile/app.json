@@ -21,7 +21,9 @@
       "expo-router",
       "expo-secure-store",
       "expo-localization",
-      ["expo-image-picker",{"photosPermission":"Choose a payment receipt to attach to your order.","cameraPermission":false,"microphonePermission":false}],
+      ["expo-camera",{"cameraPermission":"Scan Chapuu menu and table codes.","microphonePermission":false,"recordAudioAndroid":false}],
+      "expo-notifications",
+      ["expo-image-picker",{"photosPermission":"Choose a profile photo or payment receipt.","microphonePermission":false}],
       [
         "expo-location",
         {

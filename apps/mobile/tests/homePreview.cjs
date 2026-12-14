@@ -26,8 +26,9 @@ module.exports = async function homePreview({ browser, bundle, out }) {
       if (['warning', 'error'].includes(m.type()))
         errors.push(m.text().slice(0, 160));
     });
+    const journey = process.argv.includes('--journey');
     const survey = process.argv.includes('--preferences');
-    if (survey && !signedIn) {
+    if ((journey || survey) && !signedIn) {
       await page.close();
       continue;
     }
@@ -42,6 +43,42 @@ module.exports = async function homePreview({ browser, bundle, out }) {
           other_allergy: '',
           configured: true,
         };
+    let productMode = 'normal';
+    const posted = [];
+    const completed = {
+      id: 300,
+      store: 1,
+      state: 'COMPLETED',
+      fulfillment_mode: 'PICKUP',
+      store_name: 'Upanga Artisan Caf\u00e9',
+      code: 'CHP-12DEC26-10237',
+      total_amount: '9500',
+      created_at: '2026-12-12T10:13:00Z',
+      updated_at: '2026-12-12T10:20:00Z',
+      items: [
+        {
+          id: 71,
+          product: { id: 1, name: 'Smash burger' },
+          quantity: 1,
+          unit_price: '9500',
+        },
+      ],
+    };
+    const multi = {
+      ...completed,
+      id: 301,
+      code: 'CHP-12DEC26-10238',
+      total_amount: '17500',
+      items: [
+        ...completed.items,
+        {
+          id: 72,
+          product: { id: 4, name: 'Avocado toast' },
+          quantity: 1,
+          unit_price: '8000',
+        },
+      ],
+    };
     const urls = [];
     const submissions = [];
     const requests = [];
@@ -133,6 +170,30 @@ module.exports = async function homePreview({ browser, bundle, out }) {
       plates[2].category_public_id = catalogId(1);
       plates[8].public_id = catalogId(23);
     }
+    if (journey) {
+      Object.assign(shops[0], {
+        handle: 'upanga-artisan',
+        location: 'Upanga',
+        contact_phone: '000000000',
+        working_hours: '08:00 – 23:00',
+        accepts_reservations: true,
+        is_business: true,
+        avg_rating: 4.5,
+        review_count: 2,
+        requires_table_for_dine_in: true,
+      });
+      for (const [i, p] of plates.entries())
+        p.category_name =
+          i === 0 ? 'Burgers' : i === 3 ? 'Breakfast' : 'Drinks';
+      Object.assign(plates[0], {
+        avg_rating: 5,
+        rating: 5,
+        review_count: 1,
+        description:
+          'Two seared patties, melted cheese and pickles on a toasted brioche bun.',
+        volume_prices: [{ min_quantity: 3, unit_price: '8400' }],
+      });
+    }
     const feed = {
       quick_bites: [0, 1, 2, 3, 4, 7, 8, 9, 10, 6, 5].map((i) => plates[i]),
       popular_dishes: plates,
@@ -149,6 +210,89 @@ module.exports = async function homePreview({ browser, bundle, out }) {
         });
       if (u.hostname !== '127.0.0.1') return r.abort();
       const path = u.pathname;
+      if (!journey && path.includes('/reviews/'))
+        return r.fulfill({ json: { count: 0, results: [], next: null } });
+      if (
+        journey &&
+        path.includes('/orders/') &&
+        (u.searchParams.has('history') ||
+          path.endsWith('/300/') ||
+          path.endsWith('/301/'))
+      )
+        return r.fulfill({
+          json: u.searchParams.has('history')
+            ? [completed, multi]
+            : path.endsWith('/301/')
+              ? multi
+              : completed,
+        });
+      if (journey && path.includes('/reviews/')) {
+        if (r.request().method() === 'POST') {
+          const entry = r.request().postDataJSON();
+          posted.push(entry);
+          completed.feedback = [{ id: 19, ...entry }];
+          completed.has_review = true;
+          return r.fulfill({ status: 201, json: { id: 19, ...entry } });
+        }
+        if (u.searchParams.has('product') && productMode === 'empty')
+          return r.fulfill({
+            json: { count: 0, results: [], star_counts: {}, next: null },
+          });
+      }
+      if (
+        journey &&
+        path.includes('/reviews/') &&
+        u.searchParams.has('product')
+      )
+        return r.fulfill({
+          json: {
+            count: 1,
+            star_counts: { 5: 1 },
+            next: null,
+            results: [
+              {
+                id: 10,
+                rating: 5,
+                customer_name: 'Amina K.',
+                product_name: 'Smash burger',
+                comment:
+                  'The edges were crispy and the bun stayed soft. Ready when I arrived.',
+                created_at: '2026-12-07T11:19:00Z',
+              },
+            ],
+          },
+        });
+      if (journey && path.includes('/reviews/'))
+        return r.fulfill({
+          json: {
+            count: 2,
+            star_counts: { 5: 1, 4: 1 },
+            results: [
+              {
+                id: 10,
+                rating: 5,
+                customer_name: 'Amina K.',
+                product_name: 'Smash burger',
+                comment:
+                  'The edges were crispy and the bun stayed soft. Ready when I arrived.',
+                created_at: '2026-12-07T11:19:00Z',
+              },
+              {
+                id: 11,
+                rating: 4,
+                customer_name: 'Salim M.',
+                product_name: 'Cold brew',
+                comment: 'Smooth and strong. I would get it again.',
+                created_at: '2026-12-05T10:00:00Z',
+              },
+            ],
+            next: null,
+          },
+        });
+      if (journey && path.endsWith('/tables/'))
+        return r.fulfill({
+          json: [{ id: 8, number: '8', is_active: true, capacity: 4 }],
+        });
       urls.push(u.href);
       if (path.includes('/preferences/')) {
         if (r.request().method() === 'PUT')
@@ -250,6 +394,20 @@ module.exports = async function homePreview({ browser, bundle, out }) {
       if (params.get('collection'))
         return r.fulfill({ json: { results: feed.quick_bites } });
       if (path.includes('dish-2/')) return r.fulfill({ json: plates[1] });
+      if (
+        journey &&
+        productMode === 'empty' &&
+        path.includes('/products/') &&
+        !params.has('store')
+      )
+        return r.fulfill({
+          json: {
+            ...plates.find((p) => p.name === 'Avocado toast'),
+            avg_rating: null,
+            rating: null,
+            review_count: 0,
+          },
+        });
       if (path.includes('/products/'))
         return r.fulfill({
           json: params.get('store')
@@ -263,7 +421,16 @@ module.exports = async function homePreview({ browser, bundle, out }) {
         : path.includes('/me/')
           ? {
               username: 'demo',
-              first_name: 'Demo',
+              first_name: journey ? 'Asha' : 'Demo',
+              ...(journey
+                ? {
+                    review_display_name: 'Asha M.',
+                    last_name: 'Moshi',
+                    email: 'sample@example.test',
+                    phone_number: '000000000',
+                    loyalty_points: 20,
+                  }
+                : {}),
               id: 1,
               role: 'CUSTOMER',
               public_id: 'test-user',
@@ -455,6 +622,164 @@ module.exports = async function homePreview({ browser, bundle, out }) {
         continue;
       }
       await see('Smash burger');
+      if (journey) {
+        await page.getByTestId('store-cover').first().click();
+        await see('Reserve a table');
+        await capture('store');
+        await page.getByTestId('store-rating').click();
+        await see('Amina K.');
+        await capture('reviews');
+        await button('Close').click();
+        await page.getByLabel('Search this store').fill('Smash');
+        await page
+          .getByText('Smash burger', { exact: true })
+          .filter({ visible: true })
+          .first()
+          .click();
+        await see('Add to cart');
+        await capture('product');
+        await page.getByTestId('product-rating').click();
+        await see('Product reviews');
+        await see('Amina K.');
+        await page.waitForTimeout(480);
+        await capture('product-reviews');
+        assert.equal(await page.getByText('Salim M.').count(), 0);
+        await button('Add to cart').click();
+        await see('Review order');
+        await capture('bag');
+        await tap('Edit item');
+        await see('Update cart');
+        await page.getByTestId('tier-3').click();
+        await see('TSh 25,200');
+        await button('Update cart').click();
+        await see('Review order');
+        await see('TSh 25,200');
+        await capture('edited');
+        await button('Scan QR code').click();
+        await page.waitForFunction(() => !!window.scan);
+        await page.evaluate(() =>
+          window.scan('https://chapuu.com/scan?store=1&table=8'),
+        );
+        await see('Table 8');
+        await page.getByLabel('Search this store').fill('Smash');
+        await page.getByTestId('store-rating').click();
+        await see('Salim M.');
+        await button('Close').click();
+        assert.equal(
+          await page.getByLabel('Search this store').inputValue(),
+          'Smash',
+        );
+        productMode = 'empty';
+        await page.getByLabel('Search this store').fill('Avocado');
+        await page
+          .getByText('Avocado toast', { exact: true })
+          .filter({ visible: true })
+          .first()
+          .click();
+        await page.getByTestId('product-rating').click();
+        await see('No reviews for this product yet.');
+        await see('Store reviews');
+        await see('Salim M.');
+        await page.waitForTimeout(520);
+        await capture('unrated');
+        await page.getByText('Orders', { exact: true }).last().click();
+        await see('CHP-12DEC26-10237');
+        await page.getByRole('button', { name: /CHP-12DEC26-10238/ }).click();
+        await button('Review a product').click();
+        await page.getByLabel('Rating out of five 4').click();
+        await page.getByLabel('How was this item?').fill('draft for burger');
+        await page.getByRole('radio', { name: 'Avocado toast' }).click();
+        await see('Select a star rating');
+        assert.equal(
+          await page.getByLabel('How was this item?').inputValue(),
+          '',
+        );
+        await page.getByLabel('Rating out of five 4').click();
+        await see('Very good');
+        await capture('review-products');
+        await button('Cancel').click();
+        await button('Back').click();
+        await page.getByRole('button', { name: /CHP-12DEC26-10237/ }).click();
+        await button('Review a product').click();
+        const rating = (n) =>
+          page.getByLabel('Rating out of five ' + n, { exact: true });
+        await see('Select a star rating');
+        await capture('rating-0');
+        const labels = [
+          'Dissatisfied',
+          'Fair',
+          'Just okay',
+          'Very good',
+          'Perfect',
+        ];
+        for (let i = 1; i <= 5; i++) {
+          await rating(i).click();
+          await see(labels[i - 1]);
+          const face = page.getByTestId('reaction-' + i);
+          await face.waitFor();
+          assert.equal(await face.locator('svg circle').count(), 1);
+          assert.equal(
+            await face.locator('svg ellipse').count(),
+            i === 5 ? 0 : 2,
+          );
+          assert.equal(await face.locator('svg path').count(), i === 5 ? 3 : 1);
+          assert.equal(await rating(i).getAttribute('aria-checked'), 'true');
+          await capture('rating-' + i, 330);
+        }
+        await page.getByLabel('How was this item?').fill('discard me');
+        await button('Cancel').click();
+        assert.equal(posted.length, 0);
+        await button('Review a product').click();
+        await see('Select a star rating');
+        assert.equal(
+          await page.getByLabel('How was this item?').inputValue(),
+          '',
+        );
+        await rating(5).click();
+        await see('Perfect');
+        await page
+          .getByLabel('How was this item?')
+          .fill('Crispy edges, juicy in the middle. Would order again.');
+        await see('Public review by · Asha M.');
+        await button('Publish review').scrollIntoViewIfNeeded();
+        await capture('write-review');
+        await page.setViewportSize({ width: 320, height: 568 });
+        await rating(2).click();
+        await see('Fair');
+        await capture('rating-compact');
+        await page.setViewportSize({ width: 390, height: 844 });
+        await rating(5).click();
+        await see('Perfect');
+        await button('Publish review').click();
+        await see('Review published');
+        assert.deepEqual(posted, [
+          {
+            store: 1,
+            order: 300,
+            product: 1,
+            rating: 5,
+            comment: 'Crispy edges, juicy in the middle. Would order again.',
+          },
+        ]);
+        assert.equal(await button('Publish review').count(), 0);
+        await tab('You').click();
+        await see('Asha M.');
+        await capture('profile');
+        await button('Edit profile').click();
+        await see('Save changes');
+        await capture('edit-profile');
+        await button('Close').click();
+        await tap('Order alerts');
+        await tap('Enable alerts');
+        await see('Turn off alerts');
+        await button('Close').click();
+        await tap('Appearance');
+        await tap('Light');
+        await button('Close').click();
+        await capture('profile-light');
+        await page.close();
+        continue;
+      }
       await checkNavigation();
       await capture('account');
       await tab('Search').click();
@@ -498,7 +823,8 @@ module.exports = async function homePreview({ browser, bundle, out }) {
       await tab('Home').click();
       await see('Active orders');
       await tap('Active orders');
-      await see('Pizza Palace \u00b7 CHP-14DEC26-10234');
+      await see('CHP-14DEC26-10234');
+      await see('Pizza Palace');
       await page.close();
       continue;
     }

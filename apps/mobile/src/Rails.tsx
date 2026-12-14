@@ -206,11 +206,13 @@ function Seller({ label, business }: { label: string; business?: boolean }) {
 }
 
 export function DishCard({
+  inStore = false,
   dish,
   width,
   onOpen,
   shelf,
 }: {
+  inStore?: boolean;
   dish?: Dish;
   width: number;
   onOpen: (d: Dish) => void;
@@ -298,31 +300,33 @@ export function DishCard({
             >
               {dish.name}
             </Text>
-            <View
-              style={{
-                flexDirection: 'row',
-                gap: 4,
-                alignItems: 'center',
-                minHeight: 16 * fontScale,
-              }}
-            >
-              <Seller
-                label={dish.store_name}
-                business={dish.store_is_business}
-              />
-              {dish.distance_km != null &&
-                Number.isFinite(+dish.distance_km) && (
-                  <Text
-                    numberOfLines={1}
-                    style={{ fontSize: 12, color: muted, flexShrink: 0 }}
-                  >
-                    {'· ' +
-                      Number(Number(dish.distance_km).toFixed(1)) +
-                      ' ' +
-                      t('km')}
-                  </Text>
-                )}
-            </View>
+            {!inStore && (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  gap: 4,
+                  alignItems: 'center',
+                  minHeight: 16 * fontScale,
+                }}
+              >
+                <Seller
+                  label={dish.store_name}
+                  business={dish.store_is_business}
+                />
+                {dish.distance_km != null &&
+                  Number.isFinite(+dish.distance_km) && (
+                    <Text
+                      numberOfLines={1}
+                      style={{ fontSize: 12, color: muted, flexShrink: 0 }}
+                    >
+                      {'· ' +
+                        Number(Number(dish.distance_km).toFixed(1)) +
+                        ' ' +
+                        t('km')}
+                    </Text>
+                  )}
+              </View>
+            )}
           </View>
         ) : (
           <View

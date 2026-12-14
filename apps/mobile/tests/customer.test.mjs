@@ -22,7 +22,9 @@ function load(path, mocks = {}) {
   )(exports, (id) => mocks[id] ?? require(id));
   return exports;
 }
-const i18n = load('../../../packages/shared/i18n.ts');
+const i18n = load('../../../packages/shared/i18n.ts', {
+  './orderWords': load('../../../packages/shared/orderWords.ts'),
+});
 const config = load('../src/config.ts');
 test('language preference handles device order, Chinese variants and fallback', () => {
   assert.equal(i18n.resolveLocale('auto', ['fr', 'sw-TZ', 'en-US']), 'sw');
@@ -387,4 +389,40 @@ test('receipt processing keeps only a readable-size result and never deletes the
   );
   await assert.rejects(picker([500000, 405000, 310000, 300001]).pickReceipt());
   assert.ok(!deleted.includes('original'));
+});
+test('QR destinations accept Chapuu links and reject ambiguous tables, embedded credentials and other origins', () => {
+  const links = '../../web/src/utils/publicLinks.js';
+  const { destination } = load('../src/scanData.ts', { [links]: load(links) });
+  const parse = (path) => destination(path, 'http://127.0.0.1:5173');
+  const url = 'https://chapuu.com';
+  const uuid = '00000000-0000-4000-8000-000000000012';
+  assert.deepEqual(parse(url + '/@Upanga'), {
+    store: '@upanga',
+    action: 'menu',
+  });
+  assert.deepEqual(parse(url + '/products/burger-' + uuid), { product: uuid });
+  assert.deepEqual(parse(url + '/scan?store=1&table=8'), {
+    store: '1',
+    action: 'menu',
+    table: '8',
+  });
+  assert.equal(
+    parse(url + '/scan?store=' + uuid + '&action=review').action,
+    'review',
+  );
+  assert.equal(
+    parse(url + '/scan?store_id=1&action=reserve').action,
+    'reserve',
+  );
+  for (const value of [
+    'https://chapuu.com.example.test/@store',
+    'https://fake@chapuu.com/@store',
+    'http://chapuu.com/@store',
+    url + '/scan?store=1&table=8&table_id=9',
+    url + '/scan?store=1&action=review&table=1',
+    url + '/scan?store=1&store_id=2',
+    url + '/products/../../menu',
+    'file:///scan?store=1',
+  ])
+    assert.equal(parse(value), null);
 });
