@@ -1,4 +1,5 @@
 import { Account } from './Account';
+import { ChapuuHomeIcon } from './ChapuuHomeIcon';
 import { Scanner } from './Scanner';
 import { ScanLine } from 'lucide-react-native';
 import { PreferencesGate, usePreferences } from './PreferencesGate';
@@ -23,7 +24,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
 import {
-  House,
   Heart,
   Search,
   ShoppingBag,
@@ -51,7 +51,7 @@ type Order = {
   total_amount: string;
 };
 const icons = {
-  home: House,
+  home: ChapuuHomeIcon,
   search: Search,
   cart: ShoppingCart,
   orders: ShoppingBag,

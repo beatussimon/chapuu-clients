@@ -467,7 +467,39 @@ module.exports = async function homePreview({ browser, bundle, out }) {
       )
       .first()
       .waitFor();
+    const checkHomeMark = async () => {
+      const mark = page.getByRole('tab').first().locator('svg');
+      const original = require('node:fs').readFileSync(
+        resolve(__dirname, '../../web/src/assets/chapuu-home.svg'),
+        'utf8',
+      );
+      const paths = [...original.matchAll(/ d="([^"]+)"/g)].map((m) =>
+        m[1].replace(/\s+/g, ' '),
+      );
+      assert.deepEqual(
+        await mark
+          .locator('path')
+          .evaluateAll((nodes) => nodes.map((n) => n.getAttribute('d'))),
+        paths,
+      );
+      assert.equal(
+        await mark.locator('mask g').getAttribute('transform'),
+        original.match(/transform="([^"]+)"/)[1],
+      );
+      assert.equal(
+        await mark
+          .locator('path[mask]')
+          .evaluate((el) => getComputedStyle(el).fill),
+        await page
+          .getByRole('tab')
+          .first()
+          .locator('div[dir]')
+          .last()
+          .evaluate((el) => getComputedStyle(el).color),
+      );
+    };
     const checkNavigation = async () => {
+      await checkHomeMark();
       const name =
         locale === 'sw-TZ'
           ? 'Tafuta'
@@ -623,6 +655,8 @@ module.exports = async function homePreview({ browser, bundle, out }) {
       }
       await see('Smash burger');
       if (journey) {
+        await checkNavigation();
+        await capture('chapuu-home');
         await page.getByTestId('store-cover').first().click();
         await see('Reserve a table');
         await capture('store');
@@ -776,7 +810,12 @@ module.exports = async function homePreview({ browser, bundle, out }) {
         await tap('Appearance');
         await tap('Light');
         await button('Close').click();
+        await checkHomeMark();
         await capture('profile-light');
+        await tab('Home').click();
+        await see('Quick Bites');
+        await checkNavigation();
+        await capture('chapuu-home-light');
         await page.close();
         continue;
       }

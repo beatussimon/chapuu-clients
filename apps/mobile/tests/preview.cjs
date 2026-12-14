@@ -17,7 +17,7 @@ const adapters = {
     'export const SaveFormat={JPEG:"jpeg"};export const manipulateAsync=async()=>({uri:"data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="})',
   'expo-file-system': 'export class File{size=150000;delete(){}}',
   'react-native-svg':
-    'export default "svg"; export const G="g", Path="path", Circle="circle", Ellipse="ellipse"',
+    'export default "svg"; export const Defs="defs", Mask="mask", G="g", Path="path", Circle="circle", Ellipse="ellipse"',
   'expo-router': `import React from 'react'
   export const Nav=React.createContext(null)
   export const useIsFocused=()=>React.useContext(Nav).onHome
