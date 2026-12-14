@@ -888,7 +888,7 @@ function AppLayout() {
             ? "flex-1 w-full bg-dark-950 overflow-hidden" 
             : "flex-1 w-full max-w-[1600px] mx-auto p-4 sm:p-6 lg:p-8"
       }>
-        <Suspense fallback={<PageSkeleton path={(background || location).pathname} />}>
+        <Suspense fallback={<PageSkeleton path={(background || location).pathname} businessInHeader={businessOwner && !hideNavigation} />}>
           <Routes location={background || location}>
             {/* Public App Routes */}
             <Route path="/" element={<DiscoverPage />} />

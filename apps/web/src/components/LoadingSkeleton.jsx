@@ -1,4 +1,5 @@
 import '../pages/seller/PosLayout.css';
+import './SellerNavigation.css';
 
 export function ListSkeleton({ label = 'Loading content', rows = 4 }) {
     return <div role="status" aria-label={label} className="w-full space-y-4 p-4 motion-safe:animate-pulse">
@@ -179,16 +180,62 @@ export function ReportPageSkeleton({ locations = false }) {
     </div>;
 }
 
-export function PageSkeleton({ path }) {
+// Reserve the same columns before the lazy dashboard chunk and its data arrive.
+function SellerDashboardSkeleton({ locations, businessInHeader }) {
+    const widths = ['w-32', 'w-20', 'w-16', 'w-12', 'w-14', 'w-16', 'w-16'];
+    if (!businessInHeader) widths.push('w-24');
+    return <div className="seller-shell no-print">
+        <div aria-hidden="true" className="seller-sidebar hidden self-start motion-safe:animate-pulse lg:block">
+            <div className="mb-2 flex h-[3.25rem] items-center justify-between pb-2 pl-3">
+                <Block className="h-3.5 w-28 rounded-full" />
+                <div className="grid size-11 place-items-center"><Block className="size-[19px] rounded-md" /></div>
+            </div>
+            <div className="grid gap-1">
+                {widths.map((width, i) => <div key={i} className="flex h-11 items-center gap-3 px-3">
+                    <Block className="size-[19px] shrink-0 rounded-md" />
+                    <Block className={`h-3.5 rounded-full ${width}`} />
+                </div>)}
+            </div>
+        </div>
+        <div className="min-w-0">
+            {locations ? <ReportPageSkeleton locations /> : <>
+                <div aria-hidden="true" className="mb-4 flex h-11 items-center gap-2 motion-safe:animate-pulse sm:gap-3 lg:mb-6">
+                    <Block className="size-11 shrink-0 rounded-full lg:hidden" />
+                    <Block className="h-5 min-w-0 flex-1 max-w-56 sm:h-7" />
+                    <Block className="ml-auto h-11 w-12 shrink-0 rounded-full min-[28rem]:w-20 min-[34rem]:w-32" />
+                    <Block className="h-11 w-16 shrink-0 rounded-full sm:w-20" />
+                </div>
+                <div role="status" aria-label="Loading seller dashboard" className="space-y-4 motion-safe:animate-pulse">
+                    <Block className="h-16 rounded-full !bg-ui-panel" />
+                    <Block className="h-[4.75rem] rounded-2xl !bg-ui-panel" />
+                    <div className="flex h-11 items-center justify-between gap-4">
+                        <Block className="h-5 w-28" />
+                        <Block className="h-4 w-1/3 max-w-sm" />
+                    </div>
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-3">
+                        {[0, 1, 2, 3].map(i => <div key={i} aria-hidden="true" className="space-y-4 rounded-2xl bg-ui-panel p-4">
+                            <Block className="h-4 w-1/2" /><Block /><Block className="h-10 rounded-full" />
+                        </div>)}
+                    </div>
+                </div>
+            </>}
+        </div>
+    </div>;
+}
+
+export function PageSkeleton({ path, businessInHeader }) {
+    if (path === '/seller' || path === '/seller/' || path === '/seller/locations') {
+        return <SellerDashboardSkeleton locations={path === '/seller/locations'} businessInHeader={businessInHeader} />;
+    }
     if (path === '/seller/pos') return <PosSkeleton />;
     if (path === '/seller/menu') return <MenuSkeleton />;
     if (path === '/seller/qrcodes') return <QRSkeleton />;
-    if (path === '/seller/analytics' || path === '/seller/locations') return <ReportPageSkeleton locations={path === '/seller/locations'} />;
+    if (path === '/seller/analytics') return <ReportPageSkeleton />;
     if (path === '/orders' || path.startsWith('/order/')) return <div className="mx-auto max-w-3xl"><RowsSkeleton cards label="Loading orders" /></div>;
     if (path === '/' || path === '/menu' || path === '/favorites' || path.startsWith('/@') || path.startsWith('/collections/')) return <ProductSkeleton />;
-    if (path === '/seller' || path.startsWith('/seller/')) return <div className="space-y-5">
+    if (path.startsWith('/seller/')) return <div className="space-y-5">
         <div className="flex items-center justify-between gap-3"><Block className="h-8 w-40" /><Block className="h-11 w-28 rounded-full" /></div>
-        <RowsSkeleton label="Loading workspace" cards={path === '/seller'} />
+        <RowsSkeleton label="Loading workspace" />
     </div>;
     return <ListSkeleton />;
 }

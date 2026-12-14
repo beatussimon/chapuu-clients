@@ -1,4 +1,7 @@
 .seller-shell {
+    display: grid;
+    gap: 1rem;
+    width: 100%;
     grid-template-columns: minmax(0, 1fr);
     color: var(--ui-text);
 }
@@ -156,6 +159,7 @@ html:has(.seller-nav-drawer[open]) {
 
 @media (min-width: 64rem) {
     .seller-shell {
+        gap: 2.5rem;
         grid-template-columns: 13rem minmax(0, 1fr);
     }
 

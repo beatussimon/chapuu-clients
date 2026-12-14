@@ -142,7 +142,7 @@ export default function SellerNavigation({
     );
 
     return (
-        <div className={items.length > 1 ? "seller-shell no-print grid w-full gap-4 lg:gap-10" : "no-print w-full"} data-collapsed={collapsed}>
+        <div className={items.length > 1 ? "seller-shell no-print" : "no-print w-full"} data-collapsed={collapsed}>
             {items.length > 1 && <aside className="seller-sidebar hidden self-start lg:block" aria-label="Seller dashboard">
                 <div className={`mb-2 flex items-center gap-2 pb-2 ${collapsed ? 'justify-center' : 'justify-between pl-3'}`}>
                     {!collapsed && <span className="text-sm font-semibold">Seller dashboard</span>}
