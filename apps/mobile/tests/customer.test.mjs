@@ -93,7 +93,12 @@ test('non-customer sign-in never stores a work session', async (t) => {
   );
   assert.deepEqual(await module.authenticate('seller', 'test'), { work: true });
   assert.equal(map.size, 0);
-  await assert.rejects(module.request('https://chapuu.com/api/'));
+  const otherApi = config.API_URL === 'https://chapuu.com/api/'
+    ? 'http://127.0.0.1:8000/api/'
+    : 'https://chapuu.com/api/';
+  await assert.rejects(module.request(otherApi), /Invalid path/);
+  await assert.rejects(module.request('https://example.org/api/'), /Invalid path/);
+  await assert.rejects(module.request('../admin/'), /Invalid path/);
 });
 test('two expired requests rotate the token once, then sign-out clears the session', async (t) => {
   const { module, map } = session();
