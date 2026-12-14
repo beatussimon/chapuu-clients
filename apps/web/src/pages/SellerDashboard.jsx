@@ -28,7 +28,7 @@ import RecordCell from '../components/RecordCell';
 import PrintOrderSlip from '../components/PackagingSlip';
 import OrderOptions from '../components/OrderOptions';
 import { orderItemName, orderItemPrice } from '../utils/orderItems';
-import SellerKitchen, { CountdownTimer, KitchenOrderCard, OrderPrintCustomer } from './SellerKitchen';
+import SellerKitchen, { CountdownTimer, KitchenOrderCard, OrderAllergy, OrderPrintCustomer } from './SellerKitchen';
 import BusinessAgreement from '../components/BusinessAgreement';
 import SellerNavigation from '../components/SellerNavigation';
 import { ReportPageSkeleton, RowsSkeleton, TicketSkeleton } from '../components/LoadingSkeleton';
@@ -2667,6 +2667,7 @@ const OrderCard = ({ order, kitchenNow, markItemReadyFn, advanceOrderStateFn, on
                         {order.customer_phone && <a className="w-fit underline underline-offset-2" href={`tel:${order.customer_phone}`}>{order.customer_phone}</a>}
                     </div>
                 )}
+                <OrderAllergy order={order} />
                 <ul className="divide-y divide-ui-border">
                     {(Array.isArray(order.items) ? order.items : []).map(item => (
                         <li key={item.id} className="flex items-center justify-between gap-3 py-2">

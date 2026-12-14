@@ -7,6 +7,12 @@ const assert = require('node:assert/strict');
 const out = process.argv[2];
 if (!out) throw Error('Specify the output directory');
 const adapters = {
+  'expo-crypto': 'export const randomUUID=()=>crypto.randomUUID()',
+  'expo-image-picker':
+    'export const launchImageLibraryAsync=async()=>({canceled:false,assets:[{uri:"fixture",width:1000,height:1200}]})',
+  'expo-image-manipulator':
+    'export const SaveFormat={JPEG:"jpeg"};export const manipulateAsync=async()=>({uri:"data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="})',
+  'expo-file-system': 'export class File{size=150000;delete(){}}',
   'react-native-svg':
     'export default "svg"; export const G="g", Path="path", Circle="circle", Ellipse="ellipse"',
   'expo-router': `import React from 'react'
@@ -16,7 +22,7 @@ const adapters = {
   export const useLocalSearchParams=()=>({intro:'1'})`,
   'expo-localization':
     'export const getLocales=()=>navigator.languages.map(languageTag=>({languageTag}))',
-  'expo-secure-store': `export const WHEN_UNLOCKED_THIS_DEVICE_ONLY=1; const data=new Map()
+  'expo-secure-store': `export const WHEN_UNLOCKED_THIS_DEVICE_ONLY=1; const data=new Map([['preferences.guest.v1',JSON.stringify({foods:[],drinks:[],allergies:[],diet:"any",radius_km:5,other_allergy:"",configured:true})]])
  export const getItemAsync=async k=>data.get(k)??null
  export const setItemAsync=async (k,v)=>data.set(k,v)
  export const deleteItemAsync=async k=>data.delete(k)`,
@@ -150,17 +156,27 @@ const adapters = {
         const path = u.pathname;
         const json = path.includes('token/')
           ? { access: 'test', refresh: 'test' }
-          : path.includes('/me/')
+          : path.includes('/preferences/')
             ? {
-                username: 'demo',
-                first_name: 'Demo',
-                id: 1,
-                role: 'CUSTOMER',
-                public_id: 'test-user',
+                foods: [],
+                drinks: [],
+                allergies: [],
+                diet: 'any',
+                radius_km: 5,
+                other_allergy: '',
+                configured: true,
               }
-            : path.includes('/products/')
-              ? item
-              : { quick_bites: [item] };
+            : path.includes('/me/')
+              ? {
+                  username: 'demo',
+                  first_name: 'Demo',
+                  id: 1,
+                  role: 'CUSTOMER',
+                  public_id: 'test-user',
+                }
+              : path.includes('/products/')
+                ? item
+                : { quick_bites: [item] };
         return r.fulfill({ json });
       });
       await page.goto('http://127.0.0.1:8000/');

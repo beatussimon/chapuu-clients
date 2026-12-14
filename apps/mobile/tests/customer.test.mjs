@@ -296,3 +296,95 @@ test('overlapping pages preserve order, refresh prices and keep shops separate',
   });
   assert.deepEqual(more.stores, [{ id: 1 }, { id: 3 }]);
 });
+const pref = load('../src/preferencesData.ts');
+test('preferences prioritize seller tags and chosen tastes in each shelf without hiding items', () => {
+  const food = '10000000-0000-4000-8000-000000000001',
+    drink = '10000000-0000-4000-8000-000000000002';
+  const rows = [
+    { name: 'Pizza', category_public_id: food },
+    { name: 'Kahawa', public_id: drink },
+    { name: 'Fruit', is_vegan: true },
+    { name: 'Vegan cake' },
+    { name: 'Pizza', category_public_id: food, is_vegan: true },
+  ];
+  const p = { ...pref.defaults, diet: 'vegan', foods: [food], drinks: [drink] };
+  assert.equal(pref.validPreferences(p), true);
+  assert.equal(pref.validPreferences({ ...p, radius_km: 30 }), false);
+  assert.equal(pref.validPreferences({ ...p, allergies: ['typo'] }), false);
+  assert.deepEqual(pref.rank(rows, p), [
+    rows[4],
+    rows[2],
+    rows[0],
+    rows[1],
+    rows[3],
+  ]);
+  assert.deepEqual(pref.rank(rows, pref.defaults), rows);
+  assert.deepEqual(pref.rank(undefined, p), []);
+  assert.equal(rows[0].name, 'Pizza');
+});
+test('allergy details require fresh consent and are excluded from discovery queries', () => {
+  const p = {
+    ...pref.defaults,
+    allergies: ['peanuts', 'milk'],
+    other_allergy: '  Kiwi  ',
+  };
+  assert.deepEqual(pref.orderAllergy(p, false), {});
+  assert.deepEqual(pref.orderAllergy(p, true), {
+    allergy_note: 'Allergic to: Peanuts, Milk, Kiwi',
+  });
+  assert.deepEqual(pref.orderAllergy(pref.defaults, true), {});
+  assert.deepEqual(pref.orderAllergy(p, false), {});
+  const { discoveryPath } = load('../src/discoveryData.ts');
+  for (const mode of [undefined, 'popular']) {
+    const path = discoveryPath(
+      'radius=10',
+      { ...p, diet: 'vegetarian' },
+      '',
+      mode,
+    );
+    assert.ok(path.includes('radius=10&diet=vegetarian'));
+    assert.doesNotMatch(path, /Kiwi|milk|peanuts|allerg/i);
+  }
+});
+test('receipt processing keeps only a readable-size result and never deletes the source', async () => {
+  const sizes = new Map(),
+    deleted = [];
+  function picker(bytes) {
+    let i = 0;
+    return load('../src/receipt.ts', {
+      'expo-image-picker': {
+        launchImageLibraryAsync: async () => ({
+          assets: [{ uri: 'original', width: 1800, height: 3200 }],
+        }),
+      },
+      'expo-file-system': {
+        File: class {
+          constructor(uri) {
+            this.uri = uri;
+            this.size = sizes.get(uri);
+          }
+          delete() {
+            deleted.push(this.uri);
+          }
+        },
+      },
+      'expo-image-manipulator': {
+        SaveFormat: { JPEG: 'jpeg' },
+        manipulateAsync: async (source) => {
+          assert.equal(source, 'original');
+          const uri = 'jpg' + i;
+          sizes.set(uri, bytes[i++]);
+          return { uri };
+        },
+      },
+    });
+  }
+  assert.equal(await picker([410000, 285000, 172000]).pickReceipt(), 'jpg2');
+  assert.deepEqual(deleted, ['jpg0', 'jpg1']);
+  assert.equal(
+    await picker([360000, 341000, 321000, 299999]).pickReceipt(),
+    'jpg3',
+  );
+  await assert.rejects(picker([500000, 405000, 310000, 300001]).pickReceipt());
+  assert.ok(!deleted.includes('original'));
+});

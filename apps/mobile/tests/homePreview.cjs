@@ -26,6 +26,24 @@ module.exports = async function homePreview({ browser, bundle, out }) {
       if (['warning', 'error'].includes(m.type()))
         errors.push(m.text().slice(0, 160));
     });
+    const survey = process.argv.includes('--preferences');
+    if (survey && !signedIn) {
+      await page.close();
+      continue;
+    }
+    let profile = survey
+      ? { configured: false }
+      : {
+          foods: [],
+          drinks: [],
+          allergies: [],
+          diet: 'any',
+          radius_km: 5,
+          other_allergy: '',
+          configured: true,
+        };
+    const urls = [];
+    const submissions = [];
     const requests = [];
     const favorites = new Set();
     const item = {
@@ -83,6 +101,38 @@ module.exports = async function homePreview({ browser, bundle, out }) {
       review_count: 12 + id,
       store_is_open: true,
     }));
+    if (survey) {
+      plates[5].is_vegan = true;
+    }
+    const catalogId = (n) =>
+      '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
+    const choices = {
+      foods: [
+        'Biryani & Swahili',
+        'Bites',
+        'Bites & Snacks',
+        'Burgers',
+        'Dessert & Bakery',
+        'Pizza',
+        'Salads & Healthy',
+        'Shops & Groceries',
+        'Sushi & Asian',
+      ].map((name, i) => ({ name, id: catalogId(i + 1) })),
+      drinks: [
+        'Chai ya Maziwa ya Tangawizi & Maandazi',
+        'Coca-Cola Original (500ml Pet)',
+        'Cold Brew Tanzania Peaberry Coffee',
+        'Green Detox Cold-Pressed Juice',
+        'Highland Pure Drinking Water (1.5L)',
+        'Iced Vanilla Caramel Macchiato',
+        'Oreo Crunch Thick Milkshake',
+      ].map((name, i) => ({ name, id: catalogId(21 + i) })),
+    };
+    if (survey) {
+      plates[1].category_public_id = catalogId(6);
+      plates[2].category_public_id = catalogId(1);
+      plates[8].public_id = catalogId(23);
+    }
     const feed = {
       quick_bites: [0, 1, 2, 3, 4, 7, 8, 9, 10, 6, 5].map((i) => plates[i]),
       popular_dishes: plates,
@@ -99,6 +149,12 @@ module.exports = async function homePreview({ browser, bundle, out }) {
         });
       if (u.hostname !== '127.0.0.1') return r.abort();
       const path = u.pathname;
+      urls.push(u.href);
+      if (path.includes('/preferences/')) {
+        if (r.request().method() === 'PUT')
+          profile = { configured: true, ...r.request().postDataJSON() };
+        return r.fulfill({ json: profile });
+      }
       if ([...shops, ...plates].some((it) => it.image_url === path)) {
         if (!process.env.CHAPUU_PREVIEW_MEDIA)
           return r.fulfill({ status: 404 });
@@ -129,12 +185,40 @@ module.exports = async function homePreview({ browser, bundle, out }) {
       if (u.searchParams.has('favorites'))
         return r.fulfill({ json: [plates[0]] });
       const params = u.searchParams;
+      if (params.get('choices')) return r.fulfill({ json: choices });
       if (path.includes('/categories/'))
         return r.fulfill({
           json: ['Burgers', 'Pizza', 'Drinks', 'Breakfast', 'Salads'].map(
             (name, id) => ({ id: id + 1, name }),
           ),
         });
+      if (path.includes('/stores/1/'))
+        return r.fulfill({
+          json: {
+            ...shops[0],
+            checkout_prices: [plates[0]],
+            payment_methods: [
+              {
+                id: 1,
+                provider: 'Test Pay',
+                account_number: '000 000 000',
+                account_name: shops[0].name,
+                is_active: true,
+              },
+            ],
+          },
+        });
+      if (path.includes('/orders/') && r.request().method() === 'POST') {
+        const raw = r.request().postDataBuffer().toString();
+        submissions.push({
+          raw,
+          key: r.request().headers()['idempotency-key'],
+        });
+        return r.fulfill({
+          status: 201,
+          json: { id: 'sample', code: 'CHP-DEMO-001' },
+        });
+      }
       if (path.includes('/orders/'))
         return r.fulfill({
           json: [
@@ -153,6 +237,7 @@ module.exports = async function homePreview({ browser, bundle, out }) {
           q = params.get('q') || '';
         const products = plates.filter(
           (p, i) =>
+            (!params.get('diet') || p.is_vegan) &&
             p.name.toLowerCase().includes(q) &&
             (!type || shops[p.store_id - 1].store_type === type) &&
             (!category || i === 7),
@@ -261,6 +346,114 @@ module.exports = async function homePreview({ browser, bundle, out }) {
       await page.getByLabel('Username', { exact: true }).fill('demo');
       await page.getByLabel('Password', { exact: true }).fill('testaccount');
       await button('Sign in').click();
+      if (survey) {
+        await see('How far is nearby?');
+        await tap('Continue');
+        await see('Select an answer to continue.');
+        await tap('10 km');
+        await tap('Vegan');
+        await capture('pref-distance');
+        await tap('Continue');
+        await tap('Pizza');
+        await tap('Biryani & Swahili');
+        await capture('pref-food');
+        await tap('Continue');
+        await tap('Cold Brew Tanzania Peaberry Coffee');
+        await tap('Green Detox Cold-Pressed Juice');
+        await capture('pref-drinks');
+        await tap('Continue');
+        await tap('Peanuts');
+        await tap('Milk');
+        await capture('pref-allergies');
+        assert.equal(profile.configured, false);
+        await tap('Save and explore');
+        await page.getByText(/all set!/).waitFor();
+        await capture('pref-pulse', 380);
+        await page.getByText(/all set!/).waitFor({ state: 'hidden' });
+        await see('Chicken pizza');
+        assert.deepEqual(profile, {
+          configured: true,
+          foods: [catalogId(6), catalogId(1)],
+          drinks: [catalogId(23), catalogId(24)],
+          diet: 'vegan',
+          radius_km: 10,
+          allergies: ['peanuts', 'milk'],
+          other_allergy: '',
+        });
+        assert.ok(
+          urls.some(
+            (url) => url.includes('/billboard/') && url.includes('radius=10'),
+          ),
+        );
+        await capture('pref-home');
+        assert.match(
+          await page.getByTestId('shelf-quick').innerText(),
+          /Red apples[\s\S]*Chicken pizza/,
+        );
+        await tab('Search').click();
+        await tap('Vegan');
+        await page.waitForTimeout(650);
+        assert.ok(
+          urls.some(
+            (url) =>
+              url.includes('/search/') &&
+              url.includes('diet=vegan') &&
+              url.includes('radius=10'),
+          ),
+        );
+        await see('Red apples');
+        assert.equal(
+          await page
+            .getByText('Avocado toast', { exact: true })
+            .filter({ visible: true })
+            .count(),
+          0,
+        );
+        await capture('pref-search');
+        await tab('Home').click();
+        await button('Add to cart Smash burger').first().click();
+        await see('1 in cart');
+        await page.getByRole('tab', { name: /Cart/ }).click();
+        const consent = page.getByRole('checkbox', {
+          name: 'Share my allergies with this store for this order',
+        });
+        await tap('Review order');
+        await see('Allergic to: Peanuts, Milk');
+        assert.equal(await consent.isChecked(), false);
+        await consent.click();
+        await capture('pref-checkout');
+        await button('Close').click();
+        await tap('Review order');
+        await see('Allergic to: Peanuts, Milk');
+        assert.equal(await consent.isChecked(), false);
+        await consent.click();
+        await page
+          .getByLabel('Transaction ID or payment message')
+          .fill('TEST-ONLY');
+        await tap('Attach payment receipt');
+        await tap('Place order');
+        await see('Waiting for the store to confirm payment.');
+        assert.equal(submissions.length, 1);
+        assert.match(submissions[0].raw, /Allergic to: Peanuts, Milk/);
+        assert.ok(submissions[0].key);
+        await tab('Home').click();
+        await button('Add to cart Smash burger').first().click();
+        await see('1 in cart');
+        await page.getByRole('tab', { name: /Cart/ }).click();
+        await tap('Review order');
+        assert.equal(await consent.isChecked(), false);
+        await page
+          .getByLabel('Transaction ID or payment message')
+          .fill('TEST-ONLY-2');
+        await tap('Attach payment receipt');
+        await tap('Place order');
+        await see('Waiting for the store to confirm payment.');
+        assert.equal(submissions.length, 2);
+        assert.doesNotMatch(submissions[1].raw, /allergy|peanuts|milk/i);
+        assert.notEqual(submissions[1].key, submissions[0].key);
+        await page.close();
+        continue;
+      }
       await see('Smash burger');
       await checkNavigation();
       await capture('account');

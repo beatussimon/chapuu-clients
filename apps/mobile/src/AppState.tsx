@@ -64,6 +64,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [tags, setTags] = useState(deviceTags);
   const [choice, choose] = useState<Preference>('auto');
   const [area, select] = useState<Area | null>(null);
+  const [restored, restore] = useState(false);
   const [ready, init] = useState(false);
   const [user, login] = useState<Customer | null>(null);
   useEffect(() => {
@@ -99,7 +100,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       .then((u) => {
         if (valid && u) login(u);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (valid) restore(true);
+      });
     return () => {
       valid = false;
       sub.remove();
@@ -118,7 +122,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ink: dark ? '#fafafa' : '#121212',
         muted: dark ? '#b0afb7' : '#565863',
         accent: dark ? '#44e4ad' : '#047452',
-        ready,
+        ready: ready && restored,
         area,
         choice,
         locale,

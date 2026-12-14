@@ -106,6 +106,8 @@ export default function MenuBuilder({ activeStoreId }) {
             volume_prices: product.volume_prices || [],
             category: product.category || '',
             requires_kitchen: product.requires_kitchen,
+            is_vegetarian: Boolean(product.is_vegetarian || product.is_vegan),
+            is_vegan: Boolean(product.is_vegan),
             is_active: product.is_active,
             image_url: product.image_url,
             image2_url: product.image2_url,
@@ -115,6 +117,7 @@ export default function MenuBuilder({ activeStoreId }) {
         } : {
             ...offerDraft(), name: '', description: '', price: '', category: '', volume_prices: [],
             requires_kitchen: true, is_active: true, initial_stock: '', options: [],
+            is_vegetarian: false, is_vegan: false,
         });
         setProductImageFile(null);
         setProductImageFile2(null);
@@ -194,6 +197,8 @@ export default function MenuBuilder({ activeStoreId }) {
             formData.append('category', '');
         }
         formData.append('requires_kitchen', editingProduct.requires_kitchen);
+        formData.append('is_vegetarian', editingProduct.is_vegetarian);
+        formData.append('is_vegan', editingProduct.is_vegan);
         formData.append('is_active', editingProduct.is_active);
         if (includeOptions) formData.append('options', JSON.stringify(options));
 
@@ -312,6 +317,27 @@ export default function MenuBuilder({ activeStoreId }) {
                                     onChange={setProductImageFile2}
                                 />
                             </div>
+                            <div className="sm:col-span-2">
+                                <label className="menu-builder-label" htmlFor="menu-product-diet">Dietary label</label>
+                                <select
+                                    id="menu-product-diet"
+                                    aria-describedby="menu-product-diet-hint"
+                                    className="menu-builder-input"
+                                    value={editingProduct.is_vegan ? 'vegan' : editingProduct.is_vegetarian ? 'vegetarian' : ''}
+                                    onChange={e => setEditingProduct({
+                                        ...editingProduct,
+                                        is_vegan: e.target.value === 'vegan',
+                                        is_vegetarian: e.target.value !== '',
+                                    })}
+                                >
+                                    <option value="">No dietary label</option>
+                                    <option value="vegetarian">Vegetarian</option>
+                                    <option value="vegan">Vegan</option>
+                                </select>
+                                <p id="menu-product-diet-hint" className="mt-2 text-sm text-ui-muted">
+                                    Vegan items also appear in vegetarian results. Check ingredients and options before labeling. Check allergies separately.
+                                </p>
+                            </div>
                             <div className="sm:col-span-2 flex flex-wrap items-center gap-x-6 gap-y-3">
                                 <label className="flex items-center gap-2 cursor-pointer text-sm font-medium">
                                     <input type="checkbox" checked={editingProduct.requires_kitchen} onChange={e => setEditingProduct({ ...editingProduct, requires_kitchen: e.target.checked })} className="accent-ui-primary w-4 h-4 rounded" />
@@ -383,6 +409,7 @@ export default function MenuBuilder({ activeStoreId }) {
                                 <div className="menu-builder-product-status">
                                     <span className="menu-builder-status" data-active={Boolean(product.is_active)}>{product.is_active ? 'Active' : 'Hidden'}</span>
                                     {product.requires_kitchen && <span>Kitchen</span>}
+                                    {product.is_vegan ? <span>Vegan</span> : product.is_vegetarian && <span>Vegetarian</span>}
                                 </div>
                                 <div className="menu-builder-actions">
                                     <button type="button" id={`edit-menu-product-${product.id}`} onClick={() => openProductForm(product)} aria-label={`Edit ${product.name}`} className="menu-builder-icon-button"><Edit2 size={16} /></button>

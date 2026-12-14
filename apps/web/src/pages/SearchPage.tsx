@@ -17,7 +17,7 @@ import SearchResults from '../components/SearchResults';
 import type { Category, Store } from '../types';
 import './SearchPage.css';
 
-const filters = ['store_type', 'is_open', 'max_price', 'max_prep', 'min_rating', 'sort'] as const;
+const filters = ['diet', 'store_type', 'is_open', 'max_price', 'max_prep', 'min_rating', 'sort'] as const;
 const kinds = { product: 'Product', store: 'Place', category: 'Category' };
 
 function recordChoice({ id, kind }: SearchChoice) {
@@ -75,7 +75,7 @@ export default function SearchPage({ onChooseLocation, searchHost }: { onChooseL
     }
     function reset() {
         if (hasLocation && radius) setRadius(null);
-        change({ sort: '', type: '', store_type: '', is_open: '', min_rating: '', max_price: '', max_prep: '' });
+        change({ diet: '', sort: '', type: '', store_type: '', is_open: '', min_rating: '', max_price: '', max_prep: '' });
     }
     function search(term: string) {
         const value = term.trim();
@@ -205,6 +205,8 @@ export default function SearchPage({ onChooseLocation, searchHost }: { onChooseL
                 <fieldset>
                     <legend>Availability and rating</legend>
                     <div className="search-chips">
+                        {toggle('diet', 'vegetarian', t('vegetarian'))}
+                        {toggle('diet', 'vegan', t('vegan'))}
                         {toggle('is_open', 'true', 'Open now')}
                         {toggle('min_rating', '4.5', 'Rated 4.5+')}
                     </div>

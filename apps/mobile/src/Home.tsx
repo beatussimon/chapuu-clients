@@ -1,3 +1,5 @@
+import { PreferencesGate, usePreferences } from './PreferencesGate';
+import { Pickup } from './Pickup';
 import { CardProvider } from './CardActions';
 import { Saved } from './Rails';
 import { useState, useEffect, useMemo } from 'react';
@@ -82,12 +84,13 @@ export default function Home() {
     selected: Selections;
   } | null>(null);
   return (
-    <CustomerHome
-      key={user?.public_id || 'guest'}
-      active={!!area}
-      resume={user ? resume : null}
-      remember={remember}
-    />
+    <PreferencesGate key={user?.public_id || 'guest'}>
+      <CustomerHome
+        active={!!area}
+        resume={user ? resume : null}
+        remember={remember}
+      />
+    </PreferencesGate>
   );
 }
 type Selection = { product: Product; selected: Selections };
@@ -109,12 +112,18 @@ function CustomerHome({
   const [product, open] = useState<Product | null>(null),
     [selected, pick] = useState<Selections>({});
   const [history, past] = useState(false);
+  const { prefs, edit } = usePreferences();
+  const [received, confirmOrder] = useState<string>();
   const cart = useCart(user?.public_id);
   const [blocked, block] = useState(false);
   const [intent, choose] = useState<Product | null>(resume?.product ?? null);
-  const geo = area ? 'lat=' + area.lat + '&lng=' + area.lng + '&radius=5' : '';
+  const geo = area
+    ? 'lat=' + area.lat + '&lng=' + area.lng + '&radius=' + prefs.radius_km
+    : '';
   const menu = useResource<Product[] | { results: Product[] }>(
-    shop ? 'products/?store=' + shop.id : '',
+    shop
+      ? 'products/?store=' + shop.id + (shop.diet ? '&diet=' + shop.diet : '')
+      : '',
   );
   const orders = useResource<Order[] | { results: Order[] }>(
     (tab === 'orders' || tab === 'home') && user
@@ -336,6 +345,15 @@ function CustomerHome({
                 <Text style={{ fontWeight: '800', color: ink, fontSize: 24 }}>
                   {shop.name}
                 </Text>
+                {shop.diet && (
+                  <Pressable
+                    onPress={() => openShop({ ...shop, diet: undefined })}
+                    accessibilityRole="button"
+                    style={{ minHeight: 44 }}
+                  >
+                    <Text style={{ color: accent }}>{t(shop.diet)} ×</Text>
+                  </Pressable>
+                )}
                 {items(list)}
                 {list?.length === 0 && mutedText(t('noResults'))}
               </>
@@ -358,6 +376,19 @@ function CustomerHome({
                       {mutedText(t('language'))}
                       <Language />
                     </View>
+                    <Button
+                      secondary
+                      label={
+                        t('prefLabel') +
+                        ' · ' +
+                        prefs.radius_km +
+                        ' ' +
+                        t('km') +
+                        ' · ' +
+                        t(prefs.diet)
+                      }
+                      onPress={edit}
+                    />
                     {user && (
                       <Pressable
                         accessibilityRole="button"
@@ -395,6 +426,24 @@ function CustomerHome({
                 {tab === 'orders' && (
                   <>
                     {title('orders')}
+                    {received && (
+                      <View
+                        style={{
+                          padding: 18,
+                          gap: 8,
+                          borderRadius: 20,
+                          backgroundColor: card,
+                        }}
+                      >
+                        <Text style={{ color: accent, fontWeight: '700' }}>
+                          {t('pickupSuccess')} · {received}
+                        </Text>
+                        <Text style={{ color: muted }}>
+                          {t('paymentPending')}
+                        </Text>
+                        {cart.failed && mutedText(t('storage'))}
+                      </View>
+                    )}
                     <Pressable
                       onPress={() => past(!history)}
                       style={{ paddingVertical: 10 }}
@@ -519,6 +568,15 @@ function CustomerHome({
                           {mutedText(
                             t('subtotal') + ' · ' + money(quote.subtotal),
                           )}
+                          <Pickup
+                            lines={lines}
+                            onDone={(code) => {
+                              cart.clearStore(store.id);
+                              confirmOrder(code);
+                              past(false);
+                              setTab('orders');
+                            }}
+                          />
                         </View>
                       );
                     })}

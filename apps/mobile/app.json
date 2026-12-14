@@ -21,6 +21,7 @@
       "expo-router",
       "expo-secure-store",
       "expo-localization",
+      ["expo-image-picker",{"photosPermission":"Choose a payment receipt to attach to your order.","cameraPermission":false,"microphonePermission":false}],
       [
         "expo-location",
         {

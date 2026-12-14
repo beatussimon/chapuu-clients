@@ -10,6 +10,8 @@ import ProductDetailsModal from '../components/ProductDetailsModal';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import apiClient from '../api/client';
+import { useLanguage } from '../useLanguage';
+import { allergyFields, allergyPreview } from '../utils/checkoutAllergies';
 import { useAppStore } from '../store/useStore';
 import { CreditCard, ShoppingCart, MapPin, Store, Utensils, ArrowLeft, Send, ShoppingBag, Clock, X } from 'lucide-react';
 import { useCurrency } from '../utils/useCurrency';
@@ -81,6 +83,26 @@ export default function Checkout() {
     const [paymentMessage, setPaymentMessage] = useState('');
     const [isCheckingOut, setIsCheckingOut] = useState(false);
     const [isInstantPayment, setIsInstantPayment] = useState(false);
+    const { text } = useLanguage();
+    // Keep consent and the preview in this checkout only, outside the persisted store.
+    const scope = userRole === 'CUSTOMER' && currentUser?.id && selectedStoreId && !isInstantPayment && savedItems.length
+        ? JSON.stringify([currentUser.id, selectedStoreId, activeReservation]) : null;
+    const [allergy, setAllergy] = useState(null);
+    const [attempt, setAttempt] = useState(0);
+    const waitingForAllergy = !!scope && allergy?.scope !== scope;
+    if (allergy && allergy.scope !== scope) setAllergy(null);
+    useEffect(() => {
+        if (!scope) return;
+        const controller = new AbortController();
+        apiClient.get('/auth/users/me/preferences/', { signal: controller.signal, timeout: 8000 })
+            .then(({ data }) => {
+                if (!controller.signal.aborted) setAllergy({ scope, note: allergyPreview(data), checked: false });
+            })
+            .catch(() => {
+                if (!controller.signal.aborted) setAllergy({ scope, note: null, checked: false });
+            });
+        return () => controller.abort();
+    }, [scope, attempt]);
 
     // Scheduling States
     const [isScheduled, setIsScheduled] = useState(false);
@@ -257,7 +279,7 @@ export default function Checkout() {
     const cartTotal = quote.total;
 
     const handleCheckout = async () => {
-        if (isCheckingOut || (!isInstantPayment && receipt.busy)) return;
+        if (isCheckingOut || waitingForAllergy || (!isInstantPayment && receipt.busy)) return;
         if (!isInstantPayment && !verifiedStore) {
             toast.error('Wait for the store payment details to load before submitting.');
             return;
@@ -324,6 +346,7 @@ export default function Checkout() {
 
         const payload = {
             store: selectedStore.id,
+            ...allergyFields(allergy, scope),
             fulfillment_mode: isReservationOrder ? 'RESERVATION' : fulfillmentMode,
             ...(fulfillmentMode === 'DINE_IN' && { table: selectedTable }),
             ...(fulfillmentMode === 'DELIVERY' && { 
@@ -391,6 +414,7 @@ export default function Checkout() {
 
                 requestRef.current = null;
                 try { sessionStorage.removeItem(slot); } catch { /* tab storage disabled */ }
+                setAllergy(null);
                 clearStoreCart(selectedStore.id);
                 try { localStorage.removeItem('scanned_table_id'); } catch { /* storage disabled */ }
                 if (activeReservation) useAppStore.getState().clearActiveReservation();
@@ -653,6 +677,32 @@ export default function Checkout() {
                             ))}
                         </div>
 
+                        {waitingForAllergy && <p role="status" className="mb-4 text-sm text-ui-muted">
+                            {text('Checking allergy preferences…', 'Tunakagua taarifa za mzio…', '正在查看过敏信息…')}
+                        </p>}
+                        {scope && allergy?.scope === scope && allergy.note !== '' && (
+                            <section className="mb-5 rounded-2xl bg-ui-inset px-4 py-3 text-sm">
+                                {allergy.note ? <>
+                                    <CheckoutSwitch
+                                        label={text('Share allergies with this store for this order', 'Mjulishe muuzaji kuhusu mzio wangu kwa oda hii', '仅为本次订单向商家提供过敏信息')}
+                                        checked={allergy.checked} controls="allergy-preview"
+                                        onChange={event => setAllergy({ ...allergy, checked: event.target.checked })} />
+                                    <p id="allergy-preview" lang="en" className="mb-2 break-words font-medium">{allergy.note}</p>
+                                </> : <div role="status">
+                                    {text('Unable to load allergies. No note will be sent.', 'Imeshindikana kupata taarifa za mzio. Hakuna ujumbe utakaotumwa.', '无法加载过敏信息。本次不会发送备注。')}
+                                    <button className="ml-2 min-h-11 font-semibold underline" type="button"
+                                        onClick={() => { setAllergy(null); setAttempt(value => value + 1); }}>
+                                        {text('Retry', 'Jaribu tena', '重试')}
+                                    </button>
+                                </div>}
+                                <p className="leading-5 text-ui-muted">{text(
+                                    'If you have an allergy, confirm directly with the store before ordering.',
+                                    'Ikiwa una mzio, wasiliana moja kwa moja na muuzaji kabla ya kuagiza.',
+                                    '如有过敏情况，请在下单前直接与商家确认。'
+                                )}</p>
+                            </section>
+                        )}
+
                         <OfferSummary quote={quote} formatPrice={formatPrice} />
                         <div className="mb-6 border-t border-ui-border pt-4">
                             <div className="flex items-center justify-between gap-2 text-xl font-bold text-ui-text">
@@ -783,7 +833,7 @@ export default function Checkout() {
                                 triggerHaptic(hapticPatterns.medium);
                                 handleCheckout();
                             }}
-                            disabled={isCheckingOut || (!isInstantPayment && receipt.busy)}
+                            disabled={isCheckingOut || waitingForAllergy || (!isInstantPayment && receipt.busy)}
                             className="w-full bg-ui-primary hover:opacity-90 text-ui-on-primary font-bold py-4 px-6 rounded-full flex items-center justify-center gap-2 transition-all hover:shadow-xl hover:shadow-primary-500/20 disabled:opacity-50 transform hover:-translate-y-0.5 active:translate-y-0"
                         >
                             <Send size={20} /> Place Order

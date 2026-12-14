@@ -70,6 +70,13 @@ export function useCart(owner?: string) {
         ? current.filter((line) => line !== previous)
         : mergeCart(current, item, previous);
     if (!next) return false;
+    return save(next);
+  }
+  function clearStore(id: number) {
+    return save(ref.current.lines.filter((l) => l.store.id !== id));
+  }
+  function save(next: Line[]) {
+    if (!key || ref.current.key !== key) return false;
     try {
       Storage.setItemSync(key, JSON.stringify(next));
     } catch {
@@ -82,5 +89,5 @@ export function useCart(owner?: string) {
     return true;
   }
   const ready = !!key && state.key === key;
-  return { ready, lines: ready ? state.lines : [], change, failed };
+  return { ready, lines: ready ? state.lines : [], change, clearStore, failed };
 }

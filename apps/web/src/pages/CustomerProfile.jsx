@@ -134,7 +134,7 @@ export default function CustomerProfile() {
         const next = !vegMode;
         setVegMode(next);
         localStorage.setItem('chapuu_veg_mode', String(next));
-        toast.success(next ? "Veg-only mode enabled" : "Showing all menus");
+        toast.success(next ? "Vegetarian Home enabled" : "Showing all items on Home");
     };
 
     // Fetch user data & orders count
@@ -503,17 +503,17 @@ export default function CustomerProfile() {
                                 </div>
                                 <div>
                                     <div className="text-sm font-semibold text-neutral-900 dark:text-white">
-                                        Vegetarian / Healthy Mode
+                                        Vegetarian Home
                                     </div>
                                     <div className="text-sm text-ui-muted">
-                                        Prioritize vegetarian and healthy dishes in discovery
+                                        Show only seller-tagged vegetarian and vegan items on Home
                                     </div>
                                 </div>
                             </div>
                             <button
                                 type="button"
                                 role="switch"
-                                aria-label="Vegetarian and healthy mode"
+                                aria-label="Vegetarian Home"
                                 aria-checked={vegMode}
                                 onClick={handleToggleVegMode}
                                 className={`w-11 h-6 shrink-0 rounded-full transition-colors relative cursor-pointer ${

@@ -1,3 +1,4 @@
+import { useLanguage } from '../useLanguage';
 import CustomerSelect from './CustomerSelect';
 import { useState } from 'react';
 import { CategoryScroller } from './CategoryScroller';
@@ -9,13 +10,14 @@ import { LocationModal } from './LocationModal';
 import CatalogImage from './CatalogImage';
 import type { Category } from '../types';
 
-export const filterKeys = ['is_open', 'min_rating', 'max_price', 'max_prep', 'store_type', 'sort'];
+export const filterKeys = ['diet', 'is_open', 'min_rating', 'max_price', 'max_prep', 'store_type', 'sort'];
 export function filterValues(params: URLSearchParams) {
     return Object.fromEntries(filterKeys.filter(key => params.has(key)).map(key => [key, params.get(key)]));
 }
 
 export function BrowseTools({ collection = false, places = false, refresh }: { collection?: boolean; places?: boolean; refresh?: () => void }) {
     const route = useRoute();
+    const { t } = useLanguage();
     const [params, setParams] = useSearchParams();
     const [open, setOpen] = useState(false);
     const [locationOpen, setLocationOpen] = useState(false);
@@ -65,6 +67,8 @@ export function BrowseTools({ collection = false, places = false, refresh }: { c
                     refresh?.();
                 }}>Nearby</button>
                 {choice('is_open', 'true', 'Open now')}
+                {!places && choice('diet', 'vegetarian', t('vegetarian'))}
+                {!places && choice('diet', 'vegan', t('vegan'))}
                 {choice('min_rating', '4.5', 'Rated 4.5+')}
                 {choice('store_type', 'RESTAURANT', 'Restaurants')}
                 {choice('store_type', 'SHOP', 'Shops')}

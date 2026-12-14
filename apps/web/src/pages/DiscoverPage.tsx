@@ -104,7 +104,7 @@ export default function DiscoverPage() {
     const selectedCategoryName = searchParams.get('category') || 'All';
     const hasCategory = selectedCategoryName.toLowerCase() !== 'all';
     const searching = !favorites && (searchParams.has('q') || hasCategory);
-    const hasRefinements = hasCategory || ['sort', 'is_open', 'min_rating', 'max_price', 'max_prep', 'store_type', 'type'].some(key => searchParams.has(key));
+    const hasRefinements = hasCategory || ['diet', 'sort', 'is_open', 'min_rating', 'max_price', 'max_prep', 'store_type', 'type'].some(key => searchParams.has(key));
     const isFilteringOrSearching = Boolean(browseView || searching || hasRefinements);
     const resultsTitle = hasCategory ? selectedCategoryName
         : browseView === 'restaurants' ? t('restaurants') : browseView === 'shops' ? t('stores')
@@ -135,7 +135,8 @@ export default function DiscoverPage() {
         }
     }, []);
 
-    const areaKey = JSON.stringify(hasLocation ? [location.lat, location.lng, storeRadius] : []);
+    const vegetarianHome = localStorage.getItem('chapuu_veg_mode') === 'true';
+    const areaKey = JSON.stringify([vegetarianHome, ...(hasLocation ? [location.lat, location.lng, storeRadius] : [])]);
     const [statsRequest, setStatsRequest] = useState<{ areaKey: string; status: 'ready' | 'error' }>();
     const statsStatus = statsRequest?.areaKey === areaKey ? statsRequest.status : 'loading';
     const statsFailed = statsStatus === 'error';
@@ -168,7 +169,10 @@ export default function DiscoverPage() {
         const controller = new AbortController();
         const { signal } = controller;
         if (isFilteringOrSearching) return;
-        const params = hasLocation ? { lat: location.lat, lng: location.lng, radius: storeRadius || undefined } : {};
+        const params = {
+            ...(hasLocation ? { lat: location.lat, lng: location.lng, radius: storeRadius || undefined } : {}),
+            ...(vegetarianHome ? { diet: 'vegetarian' } : {}),
+        };
         apiClient.get('/stats/billboard/', { params, signal }).then(({ data }) => {
             if (signal.aborted) return;
             setStats({
@@ -182,7 +186,7 @@ export default function DiscoverPage() {
             if (!signal.aborted) setStatsRequest({ areaKey, status: 'error' });
         });
         return () => controller.abort();
-    }, [areaKey, retry, isFilteringOrSearching, availability]);
+    }, [areaKey, vegetarianHome, retry, isFilteringOrSearching, availability]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -241,7 +245,7 @@ export default function DiscoverPage() {
     const search = useCatalogSearch(searching ? JSON.stringify({
         q: effectiveSearch, type: searchType, sort: searchParams.get('sort') || 'relevance',
         category_name: hasCategory ? selectedCategoryName : undefined,
-        ...Object.fromEntries(['is_open', 'min_rating', 'max_price', 'max_prep', 'store_type']
+        ...Object.fromEntries(['diet', 'is_open', 'min_rating', 'max_price', 'max_prep', 'store_type']
             .filter(key => searchParams.has(key)).map(key => [key, searchParams.get(key)])),
         ...(hasLocation ? { lat: location.lat, lng: location.lng, radius: storeRadius ?? 0 } : {}),
     }) : '');

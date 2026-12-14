@@ -1,3 +1,5 @@
+import { usePreferences } from './PreferencesGate';
+import { rank } from './preferencesData';
 import { useState, useEffect } from 'react';
 import {
   Text,
@@ -40,12 +42,13 @@ export function Discovery({
   onOrders,
 }: Props) {
   const { muted, t, ink, accent } = useApp();
+  const { prefs } = usePreferences();
   const { height } = useWindowDimensions();
   const compact = height < 670;
   const [recent, saveRecent] = useState<string[]>([]);
   const [mode, go] = useState<Mode>();
   const [wide, widen] = useState(false);
-  const area = wide ? geo.replace('radius=5', 'radius=15') : geo;
+  const area = wide ? geo.replace(/radius=\d+/, 'radius=15') : geo;
   const feed = useResource<Feed>('stats/billboard/?' + area);
   const { data } = feed;
   const behind = searching || !!mode;
@@ -132,18 +135,26 @@ export function Discovery({
                 {t('noResults')}
               </Text>
             )}
-            <Button
-              secondary
-              label={t(wide ? 'narrow' : 'widen')}
-              onPress={() => widen(!wide)}
-            />
+            {prefs.radius_km !== 15 && (
+              <Button
+                secondary
+                label={t(
+                  wide
+                    ? prefs.radius_km === 5
+                      ? 'narrow'
+                      : 'resetRadius'
+                    : 'widen',
+                )}
+                onPress={() => widen(!wide)}
+              />
+            )}
           </View>
         )}
         {(pending || !!data) && (
           <>
             <DishGrid
               label="quick"
-              data={pending ? undefined : data?.quick_bites || []}
+              data={pending ? undefined : rank(data?.quick_bites, prefs)}
               onOpen={onOpen}
               go={() => go('quick')}
             />
@@ -154,13 +165,13 @@ export function Discovery({
             />
             <DishGrid
               label="popular"
-              data={pending ? undefined : popular || []}
+              data={pending ? undefined : rank(popular, prefs)}
               onOpen={onOpen}
               go={() => go('popular')}
             />
             <DishGrid
               label="rated"
-              data={pending ? undefined : data?.highly_rated || []}
+              data={pending ? undefined : rank(data?.highly_rated, prefs)}
               onOpen={onOpen}
               go={() => go('rated')}
             />

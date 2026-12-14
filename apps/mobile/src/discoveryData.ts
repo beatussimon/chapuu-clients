@@ -2,6 +2,7 @@ import type { Product } from './cart';
 export type Kind = 'restaurants' | 'stores';
 export type Collection = 'quick' | 'popular' | 'rated';
 export type Shop = {
+  diet?: 'vegetarian' | 'vegan';
   id: number;
   public_id?: string;
   is_business?: boolean;
@@ -40,6 +41,7 @@ export type Category = {
 export type Results = { products?: Dish[]; stores?: Shop[] };
 export type Page = { results: Results | Dish[]; next?: string | null };
 export type Filters = {
+  diet?: 'vegetarian' | 'vegan';
   kind?: Kind;
   category?: string;
   open?: boolean;
@@ -53,6 +55,7 @@ export function discoveryPath(
   collection?: Collection,
 ) {
   let params = geo;
+  if (filters.diet) params += '&diet=' + filters.diet;
   if (filters.kind)
     params +=
       '&store_type=' + (filters.kind === 'restaurants' ? 'RESTAURANT' : 'SHOP');

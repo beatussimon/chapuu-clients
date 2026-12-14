@@ -71,6 +71,19 @@ export function CountdownTimer({ targetTime }) {
     return <span>{timeLeft}</span>;
 }
 
+export function OrderAllergy({ order }) {
+    if (!order.allergy_note) return null;
+    return (
+        <div role="note" className="kitchen-alert kitchen-tone-warning print:hidden">
+            <AlertTriangle size={16} aria-hidden="true" />
+            <div className="min-w-0 [overflow-wrap:anywhere]">
+                <strong className="block">Customer allergy</strong>
+                <bdi>{order.allergy_note}</bdi>
+            </div>
+        </div>
+    );
+}
+
 function OrderItems({ order, onItemReady }) {
     const items = Array.isArray(order.items) ? order.items : [];
     const customItems = Array.isArray(order.pos_custom_items) ? order.pos_custom_items : [];
@@ -158,6 +171,7 @@ export function KitchenOrderCard({ order, action, now, isSelected, onSelect, onI
             {order.scheduled_time && (
                 <div className="kitchen-alert kitchen-tone-info"><Clock size={16} /> Scheduled for {formatTime(order.scheduled_time)}</div>
             )}
+            <OrderAllergy order={order} />
             <OrderItems order={order} onItemReady={onItemReady} />
             {order.delivery_location && (
                 <div className="kitchen-delivery">
@@ -217,6 +231,7 @@ function ScheduledOrderCard({ order, isShop, now, onStartNow, onRespondReschedul
                 <span>{formatTime(order.scheduled_time)}</span>
                 <span className="kitchen-store-name">Prep starts in <CountdownTimer targetTime={order.scheduled_start_time} /></span>
             </div>
+            <OrderAllergy order={order} />
             <OrderItems order={order} />
         </article>
     );

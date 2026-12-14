@@ -118,7 +118,7 @@ export function Browse({
   const show = !!mode || !!q.trim() || Object.values(filters).some(Boolean);
   const path = show
     ? discoveryPath(
-        wide ? geo.replace('radius=5', 'radius=15') : geo,
+        wide ? geo.replace(/radius=\d+/, 'radius=15') : geo,
         filters,
         q,
         collection,
@@ -146,6 +146,11 @@ export function Browse({
     }));
   };
   const actions = [
+    ...(['vegan', 'vegetarian'] as const).map((diet) => ({
+      label: t(diet),
+      selected: filters.diet === diet,
+      select: () => choose('diet', diet),
+    })),
     {
       label: t('openNow'),
       selected: !!filters.open,
@@ -369,7 +374,9 @@ export function Browse({
                   style={styles.action}
                   onPress={() => widen(false)}
                 >
-                  <Text style={{ color: accent }}>{t('narrow')}</Text>
+                  <Text style={{ color: accent }}>
+                    {t(geo.endsWith('radius=5') ? 'narrow' : 'resetRadius')}
+                  </Text>
                 </Pressable>
               )}
               {!!stores.length && (
@@ -377,7 +384,7 @@ export function Browse({
                   data={stores}
                   onOpen={(s) => {
                     remember();
-                    onShop(s);
+                    onShop({ ...s, diet: filters.diet });
                   }}
                 />
               )}
@@ -416,7 +423,7 @@ export function Browse({
                   >
                     {t('noResults')}
                   </Text>
-                  {!wide && (
+                  {!wide && !geo.endsWith('radius=15') && (
                     <Button label={t('widen')} onPress={() => widen(true)} />
                   )}
                   <Button
