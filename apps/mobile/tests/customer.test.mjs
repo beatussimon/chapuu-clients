@@ -39,6 +39,8 @@ test('language preference handles device order, Chinese variants and fallback', 
   }
 });
 test('preview accepts loopback and private endpoints only', () => {
+  assert.throws(() => config.localOrigin(''));
+  assert.throws(() => config.localOrigin(undefined));
   assert.equal(
     config.localOrigin('http://192.168.1.4:8000'),
     'http://192.168.1.4:8000/',

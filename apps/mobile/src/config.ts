@@ -1,6 +1,6 @@
 // Local preview builds cannot fall through to the production store.
-export function localOrigin(value: string | undefined): string {
-  const url = new URL(value || 'http://127.0.0.1:8000');
+export function localOrigin(value: string): string {
+  const url = new URL(value);
   const host = url.hostname;
   if (
     !['http:', 'https:'].includes(url.protocol) ||
@@ -21,4 +21,4 @@ export const WEB_URL = production
   : localOrigin(process.env.EXPO_PUBLIC_LOCAL_WEB || 'http://127.0.0.1:5173');
 export const API_URL = production
   ? 'https://chapuu.com/api/'
-  : localOrigin(process.env.EXPO_PUBLIC_LOCAL_BACKEND) + 'api/';
+  : localOrigin(process.env.EXPO_PUBLIC_LOCAL_BACKEND || 'http://127.0.0.1:8000') + 'api/';
