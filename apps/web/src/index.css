@@ -154,6 +154,7 @@ body {
       appearance: base-select;
     }
 
+    :root select:not([multiple], [size]:not([size="1"])) { align-items: center; }
     :root select::picker-icon { display: none; }
     :root select::picker(select) {
       margin-block: .25rem;
