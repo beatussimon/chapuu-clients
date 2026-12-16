@@ -132,9 +132,9 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({ themeControl, 
                 {currentUser?.billing_paused && <span className="block text-sm text-ui-error-text">Seller account expired</span>}
               </span>
             </Link>
-            <LanguagePicker compact />
             {themeControl}
           </div>
+          <LanguagePicker />
           {businessOwner && (
             <section aria-label="Business" className="mt-3">
               <h3 className="px-3 text-sm font-semibold text-ui-muted">Business</h3>

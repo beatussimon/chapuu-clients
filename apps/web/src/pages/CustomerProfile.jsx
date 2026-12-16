@@ -493,7 +493,6 @@ export default function CustomerProfile() {
                     </h3>
                     <div className="rounded-2xl bg-ui-panel divide-y divide-ui-border">
                         <CurrencySetting />
-                        <LanguagePicker />
                         {!merchant && <>
                         {/* Veg Mode Switch */}
                         <div className="flex items-center justify-between gap-3 px-3 py-3.5">
@@ -569,34 +568,37 @@ export default function CustomerProfile() {
                     <h3 className="px-3 text-sm font-semibold text-ui-text">
                         Appearance
                     </h3>
-                    <div className="rounded-2xl bg-ui-panel p-3 flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                            <div className="shrink-0 text-ui-muted">
-                                {isDarkMode ? <Moon size={17} /> : <Sun size={17} />}
-                            </div>
-                            <div>
-                                <div className="text-sm font-semibold text-neutral-900 dark:text-white">
-                                    Dark Mode
+                    <div className="rounded-2xl bg-ui-panel divide-y divide-ui-border">
+                        <div className="p-3 flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-3">
+                                <div className="shrink-0 text-ui-muted">
+                                    {isDarkMode ? <Moon size={17} /> : <Sun size={17} />}
                                 </div>
-                                <div className="text-sm text-ui-muted">
-                                    {isDarkMode ? "Dark theme active" : "Light theme active"}
+                                <div>
+                                    <div className="text-sm font-semibold text-neutral-900 dark:text-white">
+                                        Dark Mode
+                                    </div>
+                                    <div className="text-sm text-ui-muted">
+                                        {isDarkMode ? "Dark theme active" : "Light theme active"}
+                                    </div>
                                 </div>
                             </div>
+                            <button
+                                type="button"
+                                role="switch"
+                                aria-label="Dark mode"
+                                aria-checked={isDarkMode}
+                                onClick={handleToggleTheme}
+                                className={`w-11 h-6 shrink-0 rounded-full transition-colors relative cursor-pointer ${
+                                    isDarkMode ? 'bg-ui-primary' : 'bg-ui-outline'
+                                }`}
+                            >
+                                <div className={`w-5 h-5 rounded-full bg-ui-on-primary transition-transform transform ${
+                                    isDarkMode ? 'translate-x-5.5' : 'translate-x-0.5'
+                                } shadow-xs`} />
+                            </button>
                         </div>
-                        <button
-                            type="button"
-                            role="switch"
-                            aria-label="Dark mode"
-                            aria-checked={isDarkMode}
-                            onClick={handleToggleTheme}
-                            className={`w-11 h-6 shrink-0 rounded-full transition-colors relative cursor-pointer ${
-                                isDarkMode ? 'bg-ui-primary' : 'bg-ui-outline'
-                            }`}
-                        >
-                            <div className={`w-5 h-5 rounded-full bg-ui-on-primary transition-transform transform ${
-                                isDarkMode ? 'translate-x-5.5' : 'translate-x-0.5'
-                            } shadow-xs`} />
-                        </button>
+                        <LanguagePicker />
                     </div>
                 </div>
 

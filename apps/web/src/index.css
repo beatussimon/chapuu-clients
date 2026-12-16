@@ -146,6 +146,44 @@ body {
   :root select:dir(rtl) {
     background-position: left .875rem center;
   }
+
+  /* Let supported browsers theme the open list while keeping native keyboard behavior. */
+  @supports (appearance: base-select) and selector(::picker(select)) {
+    :root select:not([multiple], [size]:not([size="1"])),
+    :root select:not([multiple], [size]:not([size="1"]))::picker(select) {
+      appearance: base-select;
+    }
+
+    :root select::picker-icon { display: none; }
+    :root select::picker(select) {
+      margin-block: .25rem;
+      padding: .375rem;
+      max-width: calc(100vw - 1rem);
+      max-height: min(22rem, 55dvh);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      border: 1px solid var(--ui-border);
+      border-radius: 1rem;
+      background: var(--ui-panel);
+      color: var(--ui-text);
+      box-shadow: 0 8px 28px rgb(0 0 0 / 16%);
+    }
+
+    :root select:not([multiple], [size]:not([size="1"])) option {
+      min-height: 2.75rem;
+      padding: .5rem .75rem;
+      border-radius: .75rem;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    :root select option:is(:checked, :hover, :focus-visible) {
+      background: var(--ui-inset);
+      color: var(--ui-text);
+    }
+    :root select option:checked { font-weight: 600; }
+    :root select option::checkmark { order: 1; margin-inline-start: auto; }
+  }
 }
 
 .app-navigation :focus-visible,

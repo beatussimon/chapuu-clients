@@ -298,7 +298,7 @@ function TopNavigation({ storeId, storeName, storeBusiness, setBellHost, themeSe
             </div>
           ) : (
             <div className="hidden sm:flex items-center gap-2">
-              <LanguagePicker compact />
+              <LanguagePicker compact alignEnd />
               <ThemeToggle {...themeSettings} />
               <Link 
                 to="/login"
@@ -480,7 +480,7 @@ function BottomDrawer({ onClose, onAgreement, storeId, themeSettings }) {
     ...(currentUser?.billing_paused ? [{ heading: 'Seller account', links: [
       { path: '/renew', label: 'Renew seller access', icon: <ShoppingBag size={20} /> }
     ] }] : []),
-    { heading: 'Preferences', links: [
+    { heading: 'Preferences', footer: <LanguagePicker drawer />, links: [
       { label: 'Dark mode', icon: <Moon size={20} />,
         action: () => themeSettings.choosePreference(themeSettings.appearance === 'dark' ? 'light' : 'dark') },
     ] },
@@ -542,7 +542,6 @@ function BottomDrawer({ onClose, onAgreement, storeId, themeSettings }) {
           <X size={19} />
         </button>
       </header>
-      <LanguagePicker />
       {currentUser?.billing_paused && <p className="text-sm font-medium text-ui-error-text">Seller account expired</p>}
       {!token && <>
         <p className="text-sm text-ui-muted">{t('loginIntro')}</p>
@@ -585,6 +584,7 @@ function BottomDrawer({ onClose, onAgreement, storeId, themeSettings }) {
                 </Link>
               );
             })}
+            {group.footer}
           </section>
         ))}
       </nav>
